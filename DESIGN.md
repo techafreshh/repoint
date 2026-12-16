@@ -21,6 +21,16 @@ information.
 Semantic tokens only; components never use raw hex. Light and dark are first
 class, following the OS preference with a manual toggle persisted locally.
 
+Quick reference (light / dark):
+
+- Background: #FBFBFA / #0B0C0F
+- Surface: #FFFFFF / #12141A
+- Text: #16161A / #ECEDEF
+- Accent: #2D5BFF / #6B8CFF
+- Success: #1A7F4B / #3DDC97
+- Warning: #B45309 / #F5A623
+- Danger: #C13333 / #FF6B6B
+
 ### Light
 
 | Token | Value | Use |
@@ -69,6 +79,52 @@ class, following the OS preference with a manual toggle persisted locally.
 | `--chart-swap` | `#B45309` | `#F5A623` | Target swap marker |
 
 Color is never the only signal: every state also carries an icon or a label.
+
+### CSS custom properties (canonical)
+
+```css
+:root {
+  --bg: #FBFBFA;
+  --surface: #FFFFFF;
+  --surface-2: #F4F4F2;
+  --border: #E4E4E0;
+  --border-strong: #CFCFC8;
+  --text: #16161A;
+  --text-muted: #6B6B66;
+  --accent: #2D5BFF;
+  --accent-hover: #1E45D6;
+  --accent-contrast: #FFFFFF;
+  --success: #1A7F4B;
+  --warning: #B45309;
+  --danger: #C13333;
+  --info: #0B6FA4;
+  --chart-human: #2D5BFF;
+  --chart-bot: #9CA3AF;
+  --chart-dupe: #C4B5FD;
+  --chart-swap: #B45309;
+}
+
+[data-theme="dark"] {
+  --bg: #0B0C0F;
+  --surface: #12141A;
+  --surface-2: #191C24;
+  --border: #262A33;
+  --border-strong: #3A404D;
+  --text: #ECEDEF;
+  --text-muted: #9AA0AA;
+  --accent: #6B8CFF;
+  --accent-hover: #86A1FF;
+  --accent-contrast: #0B0C0F;
+  --success: #3DDC97;
+  --warning: #F5A623;
+  --danger: #FF6B6B;
+  --info: #5BC0EB;
+  --chart-human: #6B8CFF;
+  --chart-bot: #6B7280;
+  --chart-dupe: #4C1D95;
+  --chart-swap: #F5A623;
+}
+```
 
 ## 3. Typography
 
