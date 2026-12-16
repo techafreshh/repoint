@@ -8,6 +8,7 @@ data/
 *.sqlite
 *.sqlite-*
 *.db
+public/css/
 coverage/
 playwright-report/
 test-results/

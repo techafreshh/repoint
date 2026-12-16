@@ -1,0 +1,69 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { findSessionUser, SESSION_COOKIE } from '../auth/session.js';
+import type { Config } from '../config.js';
+import type { Db } from '../db/client.js';
+import { isHttpUrl, isValidSlug } from './slug.js';
+import { createLink, SlugTakenError } from './service.js';
+
+const MAX_TARGET_LENGTH = 2048;
+
+const createLinkBody = z
+  .object({
+    slug: z.string(),
+    targetUrl: z.string(),
+  })
+  .strict();
+
+export function registerLinkRoutes(app: FastifyInstance, deps: { db: Db; config: Config }): void {
+  app.post('/api/links', async (request, reply) => {
+    const user = findSessionUser(
+      deps.db,
+      deps.config.sessionSecret,
+      request.cookies[SESSION_COOKIE],
+    );
+    if (!user) {
+      return reply.code(401).send({ error: 'unauthorized', message: 'Sign in before creating a link.' });
+    }
+
+    const parsed = createLinkBody.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'invalid_body',
+        message: 'Expected JSON {"slug":"...","targetUrl":"..."}.',
+      });
+    }
+
+    const { slug } = parsed.data;
+    const targetUrl = parsed.data.targetUrl.trim();
+
+    if (!isValidSlug(slug)) {
+      return reply.code(400).send({
+        error: 'invalid_slug',
+        message: 'Slug must be 3-40 characters of [a-z0-9-] and not a reserved route.',
+      });
+    }
+    if (targetUrl.length === 0 || targetUrl.length > MAX_TARGET_LENGTH || !isHttpUrl(targetUrl)) {
+      return reply.code(400).send({
+        error: 'invalid_target',
+        message: 'Target must be an http(s) URL of at most 2048 characters.',
+      });
+    }
+
+    try {
+      const link = createLink(deps.db, {
+        userId: user.id,
+        slug,
+        targetUrl,
+        baseUrl: deps.config.baseUrl,
+        repointLimit: deps.config.freeRepointLimit,
+      });
+      return reply.code(201).send(link);
+    } catch (error) {
+      if (error instanceof SlugTakenError) {
+        return reply.code(409).send({ error: 'slug_taken', message: error.message });
+      }
+      throw error;
+    }
+  });
+}
