@@ -134,11 +134,11 @@ Wants a small, auditable service they can run on their own VPS with Docker, back
 
 ## 6. Core Architecture & Patterns
 
-### 6.1 Stack decision (gated by evidence)
+### 6.1 Stack decision
 
-The final stack is decided by a Phase 0 bake-off, not by assumption. Candidates: **Shlink**, **Kutt**, **YOURLS**, and a **bespoke service**. Each is run locally under Docker and measured on: redirect status/headers/latency, whether destination editing is genuinely supported, what is recorded per hit, bot handling, restart persistence, and how much custom code the Repoint-specific features (repoint limits, version-aware analytics, health checks, GitHub OAuth) would require.
+**Decided:** the bespoke stack - Caddy 2 + Fastify/TypeScript on Node 22 + SQLite (WAL). `AGENTS.md` is the architecture baseline and locks the commands and module map.
 
-Provisional prior (to be confirmed or rejected): a bespoke stack - **Caddy 2 + Fastify/TypeScript + SQLite** - because none of the three OSS shorteners ships repoint versioning, swap-aware analytics, per-link health checks, or the free/repoint limit model, so a custom layer is needed regardless; and one SQLite container is less to operate than Postgres/MySQL + API + web client. If the bake-off shows an OSS option covers the core with less total effort, this PRD's stack section is revised before implementation.
+Rationale (operator decision, recorded 2026-12-16): none of the OSS shorteners (Shlink, Kutt, YOURLS) ships repoint versioning, swap-aware analytics, per-link health checks or the free/repoint limit model, so a custom layer would be needed regardless; and one SQLite container is less to operate than Postgres/MySQL + API + web client. The earlier plan to run a local bake-off was dropped in favor of committing this baseline; revisit only if a real limitation appears.
 
 ### 6.2 System diagram
 
@@ -315,7 +315,7 @@ Never `301`/`308`: permanent redirects are what leave a returning visitor stuck 
 
 ## 8. Technology Stack
 
-Provisional, pending the Phase 0 bake-off:
+Decided (architecture baseline: `AGENTS.md`):
 
 | Layer | Choice | Notes |
 |---|---|---|
@@ -332,7 +332,7 @@ Provisional, pending the Phase 0 bake-off:
 | Deployment | Docker + Docker Compose v2 | Caddy + app + volumes |
 | Uptime | Any external monitor (UptimeRobot/BetterStack/healthchecks.io) | Hits `/healthz` |
 
-Rejected unless the bake-off overturns it: Postgres/MySQL (no need at this scale), a frontend SPA framework (dashboard is simple), any third-party analytics, any service that stores raw IPs.
+Rejected: Postgres/MySQL (no need at this scale), a frontend SPA framework (dashboard is simple), any third-party analytics, any service that stores raw IPs.
 
 ---
 
@@ -492,18 +492,13 @@ Caveats for target platforms: YouTube may show a consent/interstitial page in so
 
 ## 12. Implementation Phases
 
-### Phase 0 - Discovery & stack bake-off
+### Phase 0 - Stack decision (recorded, no issue)
 
-**Goal:** evidence before architecture.
+**Decision:** bespoke Node/TS stack (section 6.1, `AGENTS.md`). The operator dropped the OSS bake-off, so there is no bake-off issue to slice.
 
-- [ ] Probe real target URLs logged-out (YouTube oEmbed/HEAD, Drive cookie-less, Loom, generic)
-- [ ] Stand up Shlink, Kutt, YOURLS and a throwaway bespoke prototype under local Docker
-- [ ] Measure redirect status/headers/latency, destination editing, per-hit records, bot handling, restart persistence
-- [ ] Test post-swap caching in a real browser; probe unfurler UAs
-- [ ] Reconcile one tool's dashboard against its raw log on synthetic traffic
-- [ ] Write a one-page decision record and update this PRD's stack section
+Discovery that remains real work lives in the health-check issue: probe target URLs logged-out (YouTube oEmbed/HEAD, Drive cookie-less, Loom, generic).
 
-**Validation:** decision record cites measured numbers; the losing options have a concrete reason.
+**Validation:** `AGENTS.md` and this PRD agree on the stack.
 
 ### Phase 1 - Core service
 
@@ -546,7 +541,7 @@ Caveats for target platforms: YouTube may show a consent/interstitial page in so
 
 **Validation:** the success-criteria checklist above, each item linked to an artifact (header dump, log excerpt, screenshot, test output).
 
-Rough sizing: Phase 0 half a day, Phase 1 one day, Phase 2 one to two days, Phase 3 one day - small enough for a single developer, large enough that each phase has observable evidence.
+Rough sizing: Phase 1 one day, Phase 2 one to two days, Phase 3 one day - small enough for a single developer, large enough that each phase has observable evidence.
 
 ---
 
