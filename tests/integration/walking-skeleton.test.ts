@@ -155,6 +155,21 @@ describe('POST /api/links', () => {
     });
     expect(response.statusCode).toBe(401);
   });
+
+  it('rolls the link back when the target insert fails', async () => {
+    db.exec(
+      "CREATE TRIGGER reject_target BEFORE INSERT ON link_targets BEGIN SELECT RAISE(ABORT, 'target rejected'); END;",
+    );
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/links',
+      headers: { cookie: await devCookie(), 'content-type': 'application/json' },
+      payload: { slug: 'walk', targetUrl: 'https://example.com/a' },
+    });
+    expect(response.statusCode).toBe(500);
+    const row = db.prepare('SELECT COUNT(*) AS count FROM links').get() as { count: number };
+    expect(row.count).toBe(0);
+  });
 });
 
 describe('GET|HEAD /:slug', () => {
@@ -174,6 +189,8 @@ describe('GET|HEAD /:slug', () => {
     expect(response.statusCode).toBe(302);
     expect(response.headers.location).toBe('https://example.com/a');
     expect(response.headers['cache-control']).toBe('no-store, no-cache, must-revalidate, max-age=0, private');
+    expect(response.headers.pragma).toBe('no-cache');
+    expect(response.headers.expires).toBe('0');
     expect(response.body).toBe('');
   });
 
@@ -182,5 +199,11 @@ describe('GET|HEAD /:slug', () => {
     expect(response.statusCode).toBe(404);
     expect(response.headers['content-type']).toContain('text/html');
     expect(response.body).toContain('No link here');
+  });
+
+  it('answers HEAD for an unknown slug with a 404 and an empty body', async () => {
+    const response = await app.inject({ method: 'HEAD', url: '/missing' });
+    expect(response.statusCode).toBe(404);
+    expect(response.body).toBe('');
   });
 });
