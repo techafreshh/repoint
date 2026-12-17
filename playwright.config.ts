@@ -1,7 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 3101;
+
+// Ephemeral per run: the e2e server only needs a value long enough for
+// src/config.ts's min(16) check, and no secret of any kind belongs in source.
+const sessionSecret = randomBytes(32).toString('hex');
 
 // Containers and CI machines often ship a Chromium binary without Playwright's
 // downloaded browser; prefer it when present so the suite runs offline.
@@ -28,7 +33,7 @@ export default defineConfig({
       PORT: String(port),
       DATABASE_PATH: './data/e2e.db',
       BASE_URL: `http://127.0.0.1:${port}`,
-      SESSION_SECRET: 'e2e-session-secret-not-for-production',
+      SESSION_SECRET: sessionSecret,
       DEV_AUTH: '1',
       NODE_ENV: 'development',
     },
