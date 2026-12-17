@@ -1,6 +1,13 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 3101;
+
+// Containers and CI machines often ship a Chromium binary without Playwright's
+// downloaded browser; prefer it when present so the suite runs offline.
+const systemChromium =
+  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ??
+  ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find((path) => existsSync(path));
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -10,6 +17,7 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
+    launchOptions: systemChromium ? { executablePath: systemChromium } : {},
   },
   webServer: {
     command: 'npm run dev',
