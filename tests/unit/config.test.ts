@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { loadConfig, parseBooleanFlag } from '../../src/config.js';
 
@@ -19,8 +20,9 @@ describe('loadConfig', () => {
   });
 
   it('honors an explicit SESSION_SECRET outside production', () => {
-    const config = loadConfig({ NODE_ENV: 'development', SESSION_SECRET: 'an-explicit-dev-secret' });
-    expect(config.sessionSecret).toBe('an-explicit-dev-secret');
+    const secret = randomBytes(32).toString('hex');
+    const config = loadConfig({ NODE_ENV: 'development', SESSION_SECRET: secret });
+    expect(config.sessionSecret).toBe(secret);
   });
 
   it('reads PORT into the default BASE_URL and strips trailing slashes', () => {
@@ -39,9 +41,8 @@ describe('loadConfig', () => {
 
   it('requires SESSION_SECRET in production', () => {
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/SESSION_SECRET/);
-    expect(
-      loadConfig({ NODE_ENV: 'production', SESSION_SECRET: 'a-production-secret-value' }).sessionSecret,
-    ).toBe('a-production-secret-value');
+    const secret = randomBytes(32).toString('hex');
+    expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: secret }).sessionSecret).toBe(secret);
   });
 
   it('rejects a non-http BASE_URL', () => {

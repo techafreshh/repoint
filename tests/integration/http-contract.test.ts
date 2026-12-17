@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,7 +21,7 @@ function testConfig(databasePath: string): Config {
     NODE_ENV: 'test',
     DATABASE_PATH: databasePath,
     BASE_URL: 'http://localhost:3000',
-    SESSION_SECRET: 'test-session-secret-0123456789',
+    SESSION_SECRET: randomBytes(32).toString('hex'),
     DEV_AUTH: '1',
     FREE_REPOINT_LIMIT: '3',
   });
