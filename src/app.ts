@@ -9,6 +9,7 @@ import type { Db } from './db/client.js';
 import { registerHealthRoutes } from './health/routes.js';
 import { registerLinkRoutes } from './links/routes.js';
 import { registerRedirectRoutes } from './redirect/handler.js';
+import { registerSecurityHeaders } from './security/headers.js';
 import { renderView } from './views/render.js';
 
 export interface AppDeps {
@@ -43,6 +44,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     prefix: '/static/',
   });
 
+  registerSecurityHeaders(app);
   registerHealthRoutes(app, deps);
   registerDevAuthRoutes(app, deps);
   registerLinkRoutes(app, deps);
