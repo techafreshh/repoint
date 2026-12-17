@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 
@@ -29,9 +30,10 @@ export interface Config {
   adminGithubLogins: string[];
 }
 
-// A clean clone must boot without a .env, but production must never inherit
-// the development secret.
-const DEV_SESSION_SECRET = 'dev-only-insecure-session-secret-change-me';
+// A clean clone must boot without a .env, but no secret value belongs in source.
+// The fallback is generated once per process, so development sessions do not
+// survive a restart; production still refuses to boot without an explicit one.
+const EPHEMERAL_SESSION_SECRET = randomBytes(32).toString('hex');
 
 export function parseBooleanFlag(value: string | undefined, name: string): boolean {
   if (value === undefined || value === '' || value === '0' || value === 'false') return false;
@@ -69,7 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port: data.PORT,
     databasePath: data.DATABASE_PATH,
     baseUrl: normalizeBaseUrl(data.BASE_URL, data.PORT),
-    sessionSecret: data.SESSION_SECRET ?? DEV_SESSION_SECRET,
+    sessionSecret: data.SESSION_SECRET ?? EPHEMERAL_SESSION_SECRET,
     devAuth: parseBooleanFlag(data.DEV_AUTH, 'DEV_AUTH'),
     trustProxy: parseBooleanFlag(data.TRUST_PROXY, 'TRUST_PROXY'),
     retentionDays: data.RETENTION_DAYS,
