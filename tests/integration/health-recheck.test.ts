@@ -144,6 +144,19 @@ describe('recheckActiveTargets', () => {
     expect(healthRow(broken.targetId).checkedAt).toBeNull();
     expect(healthRow(healthy.targetId).checkedAt).toBe(NOW.toISOString());
   });
+
+  it('stores a blocked result for a private target instead of probing it', async () => {
+    const privateTarget = seedTarget('http://127.0.0.1:9/secret');
+
+    const summary = await recheckActiveTargets(db, { now: () => NOW });
+
+    expect(summary).toEqual({ checked: 1, updated: 1, failed: 0 });
+    expect(healthRow(privateTarget.targetId)).toEqual({
+      status: 'error',
+      detail: 'blocked: non-public address',
+      checkedAt: NOW.toISOString(),
+    });
+  });
 });
 
 describe('startHealthRecheck', () => {

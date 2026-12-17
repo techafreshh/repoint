@@ -52,7 +52,7 @@ src/db/              connection, migrations runner, src/db/migrations/*.sql
 src/auth/            GitHub OAuth, session store, CSRF
 src/links/           slug rules, create/delete, repoint transaction, plan limits
 src/redirect/        public GET|HEAD /:slug hot path
-src/security/        response security headers (Content-Security-Policy)
+src/security/        response security headers (CSP), outbound target address policy
 src/hits/            raw hit insert, bot rules, dedupe, retention
 src/health/          target health checks (YouTube, Drive, Loom, generic) and /healthz
 src/dashboard/       server-rendered pages (EJS), app shell (layout.ejs + components/), styles/app.css
@@ -94,6 +94,8 @@ Split modules before they reach the cap.
   React/Next without an operator decision.
 - Logs: structured JSON, no secrets, no raw IPs, no full cookies.
 - Migrations are additive and idempotent; the runner executes at boot.
+- Outbound probes never connect to loopback, private, link-local or metadata
+  addresses; tests opt out explicitly for local fixtures.
 
 ## Testing
 
