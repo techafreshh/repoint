@@ -40,6 +40,13 @@
     return null;
   }
 
+  // Drop the invalid marker as soon as the user edits the field, so the
+  // browser's :invalid styling and screen readers stop reporting it.
+  Object.keys(fields).forEach(function (key) {
+    var field = fields[key];
+    if (field) field.addEventListener('input', function () { markInvalid(field, false); });
+  });
+
   function showError(message, field) {
     if (field) {
       markInvalid(field, true);
