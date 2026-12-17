@@ -4,12 +4,22 @@ import { fileURLToPath } from 'node:url';
 import ejs from 'ejs';
 
 const VIEWS_DIR = fileURLToPath(new URL('../../views', import.meta.url));
+const DASHBOARD_DIR = fileURLToPath(new URL('../dashboard', import.meta.url));
+const LAYOUT_FILE = join(DASHBOARD_DIR, 'layout.ejs');
 
-export function renderView(name: string, data: Record<string, unknown> = {}): string {
-  const filename = join(VIEWS_DIR, `${name}.ejs`);
+function renderFile(filename: string, data: Record<string, unknown>, root: string): string {
   const template = readFileSync(filename, 'utf8');
-  // Shared shell defaults so a page never has to pass navigation state it
-  // does not have (e.g. the 404 rendered by the redirect leaf).
-  const model = { signedIn: false, current: '', ...data };
-  return ejs.render(template, model, { filename, root: VIEWS_DIR });
+  return ejs.render(template, data, { filename, root });
+}
+
+/**
+ * Renders a page body from views/ and injects it into the shared app shell from
+ * src/dashboard/layout.ejs. The shell lives next to the dashboard code it
+ * belongs to; `content` is HTML from our own escaped templates, never user
+ * input.
+ */
+export function renderView(name: string, data: Record<string, unknown> = {}): string {
+  const model = { signedIn: false, current: '', user: null, devAuth: false, ...data };
+  const content = renderFile(join(VIEWS_DIR, `${name}.ejs`), model, VIEWS_DIR);
+  return renderFile(LAYOUT_FILE, { ...model, content }, DASHBOARD_DIR);
 }

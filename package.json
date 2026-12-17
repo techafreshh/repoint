@@ -9,9 +9,10 @@
   },
   "scripts": {
     "dev": "npm run build:css && tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json && npm run copy:migrations && npm run build:css",
-    "build:css": "mkdir -p public/css && tailwindcss -i ./src/styles/app.css -o ./public/css/app.css --minify",
+    "build": "tsc -p tsconfig.build.json && npm run copy:migrations && npm run copy:shell && npm run build:css",
+    "build:css": "mkdir -p public/css && tailwindcss -i ./src/dashboard/styles/app.css -o ./public/css/app.css --minify",
     "copy:migrations": "mkdir -p dist/db/migrations && cp src/db/migrations/*.sql dist/db/migrations/",
+    "copy:shell": "mkdir -p dist/dashboard/components && cp src/dashboard/layout.ejs dist/dashboard/ && cp src/dashboard/components/*.ejs dist/dashboard/components/",
     "start": "node dist/server.js",
     "prestart": "npm run build",
     "migrate": "tsx src/db/migrate-cli.ts",

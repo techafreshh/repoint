@@ -1,49 +1,43 @@
-<%- include('partials/head') %>
-<%- include('partials/header') %>
-<main id="main" class="scroll-mt-4 flex-1">
-  <section class="mx-auto w-full max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 sm:pt-20">
-    <div class="max-w-[720px]">
-      <p class="mb-3 font-mono text-xs tracking-widest text-muted uppercase">Link service for hackathon teams</p>
-      <h1 class="text-2xl leading-8 font-semibold tracking-tight text-balance sm:text-[40px] sm:leading-[48px]">
-        One stable link. Whatever target is current.
-      </h1>
-      <p class="mt-4 max-w-[60ch] text-sm text-muted sm:text-base">
-        Share a submission URL once, then repoint it when the demo, deck or recording changes. Every target is kept as
-        an immutable version so you can tell what was live when someone clicked.
-      </p>
-      <div class="mt-8 flex flex-wrap items-center gap-3">
-        <% if (signedIn) { %>
-        <a href="/dashboard" class="btn btn-primary h-10 px-4">Open dashboard</a>
-        <% } else if (devAuth) { %>
-        <a href="/dev-login" class="btn btn-primary h-10 px-4">Continue as dev user</a>
-        <% } else { %>
-        <button type="button" class="btn btn-secondary h-10 cursor-not-allowed px-4 opacity-60" disabled>
-          Sign in with GitHub
-        </button>
-        <% } %>
-      </div>
-      <% if (!signedIn && !devAuth) { %>
-      <p class="mt-3 text-xs text-muted">GitHub sign-in arrives in a later lap.</p>
+<section class="mx-auto w-full max-w-shell px-4 pt-12 pb-16 sm:px-6 sm:pt-20">
+  <div class="max-w-[720px]">
+    <p class="mb-3 font-mono text-sm tracking-widest text-muted uppercase">Link service for hackathon teams</p>
+    <h1 class="text-2xl leading-8 font-semibold tracking-tight text-balance sm:text-display">
+      One stable link. Whatever target is current.
+    </h1>
+    <p class="mt-4 max-w-[60ch] font-serif text-base text-muted">
+      Share a submission URL once, then repoint it when the demo, deck or recording changes. Every target is kept as an
+      immutable version so you can tell what was live when someone clicked.
+    </p>
+    <div class="mt-8 flex flex-wrap items-center gap-3">
+      <% if (signedIn) { %>
+      <a href="/dashboard" class="btn btn-primary px-4">Open dashboard</a>
+      <% } else if (devAuth) { %>
+      <a href="/dev-login" class="btn btn-primary px-4">Continue as dev user</a>
+      <% } else { %>
+      <button type="button" class="btn btn-secondary px-4" disabled>Sign in with GitHub</button>
       <% } %>
+      <a href="/docs" class="btn btn-ghost px-4">Read the docs</a>
     </div>
+    <% if (!signedIn && !devAuth) { %>
+    <p class="mt-3 text-sm text-muted">GitHub sign-in arrives in a later lap.</p>
+    <% } %>
+  </div>
 
-    <div class="mt-14 grid gap-4 sm:grid-cols-3">
-      <article class="card p-5">
-        <p class="font-mono text-xs text-muted">01</p>
-        <h2 class="mt-3 text-[15px] leading-[22px] font-semibold">Stable by default</h2>
-        <p class="mt-1.5 text-sm text-muted">The URL you share never changes because a target did.</p>
-      </article>
-      <article class="card p-5">
-        <p class="font-mono text-xs text-muted">02</p>
-        <h2 class="mt-3 text-[15px] leading-[22px] font-semibold">Versioned targets</h2>
-        <p class="mt-1.5 text-sm text-muted">Every repoint adds a new immutable version; old evidence stays intact.</p>
-      </article>
-      <article class="card p-5">
-        <p class="font-mono text-xs text-muted">03</p>
-        <h2 class="mt-3 text-[15px] leading-[22px] font-semibold">Honest evidence</h2>
-        <p class="mt-1.5 text-sm text-muted">Clicks are attributed to the version that was live, bots labeled, never deleted.</p>
-      </article>
-    </div>
-  </section>
-</main>
-<%- include('partials/footer') %>
+  <div class="mt-14 grid gap-4 sm:grid-cols-3">
+    <article class="card p-5">
+      <p class="font-mono text-sm text-muted">01</p>
+      <h2 class="mt-3 text-base leading-6 font-semibold">Stable by default</h2>
+      <p class="mt-1.5 text-sm text-muted">The URL you share never changes because a target did.</p>
+    </article>
+    <article class="card p-5">
+      <p class="font-mono text-sm text-muted">02</p>
+      <h2 class="mt-3 text-base leading-6 font-semibold">Versioned targets</h2>
+      <p class="mt-1.5 text-sm text-muted">Every repoint adds a new immutable version; old evidence stays intact.</p>
+    </article>
+    <article class="card p-5">
+      <p class="font-mono text-sm text-muted">03</p>
+      <h2 class="mt-3 text-base leading-6 font-semibold">Honest evidence</h2>
+      <p class="mt-1.5 text-sm text-muted">Clicks are attributed to the version that was live, bots labeled, never deleted.</p>
+    </article>
+  </div>
+</section>

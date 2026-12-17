@@ -1,0 +1,43 @@
+<div id="account-menu" class="hs-dropdown relative" data-account-menu>
+  <button
+    id="account-menu-toggle"
+    type="button"
+    class="hs-dropdown-toggle btn btn-ghost size-10 p-0 sm:size-8"
+    aria-expanded="false"
+    aria-controls="account-menu-panel"
+    aria-label="Account menu"
+    data-account-menu-toggle
+  >
+    <span
+      class="grid size-7 place-items-center rounded-full border border-border bg-surface-2 font-mono text-sm font-semibold text-ink"
+      aria-hidden="true"
+      ><%= signedIn && user ? user.login.slice(0, 1).toUpperCase() : '?' %></span
+    >
+  </button>
+  <div
+    id="account-menu-panel"
+    class="hs-dropdown-menu invisible absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] origin-top-right -translate-y-1 rounded-card border border-border bg-surface opacity-0 shadow-menu transition-[opacity,transform,visibility] duration-150 ease-out motion-reduce:transition-none hs-dropdown-open:visible hs-dropdown-open:translate-y-0 hs-dropdown-open:opacity-100"
+    aria-labelledby="account-menu-toggle"
+    data-account-menu-panel
+  >
+    <div class="border-b border-border px-3 py-2">
+      <p class="text-sm text-muted"><%= signedIn && user ? 'Signed in as' : 'Not signed in' %></p>
+      <% if (signedIn && user) { %>
+      <p class="truncate font-mono text-sm text-ink"><%= user.login %></p>
+      <% } %>
+    </div>
+    <div class="p-1 sm:hidden">
+      <a href="/dashboard" class="menu-item">Dashboard</a>
+      <a href="/docs" class="menu-item">Docs</a>
+    </div>
+    <div class="border-t border-border p-1">
+      <% if (!signedIn && devAuth) { %>
+      <a href="/dev-login" class="menu-item">Continue as dev user</a>
+      <% } else if (!signedIn) { %>
+      <span class="menu-item" aria-disabled="true">GitHub sign-in soon</span>
+      <% } else { %>
+      <a href="/dashboard" class="menu-item">Your links</a>
+      <% } %>
+    </div>
+  </div>
+</div>

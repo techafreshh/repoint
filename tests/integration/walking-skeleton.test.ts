@@ -125,6 +125,22 @@ describe('GET /dashboard', () => {
     expect(response.body).toContain('No links yet');
   });
 
+  it('renders the app shell with primary nav, account menu and a disabled repoint control', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/dashboard',
+      headers: { cookie: await devCookie() },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('id="primary-nav"');
+    expect(response.body).toContain('href="/dashboard"');
+    expect(response.body).toContain('href="/docs"');
+    expect(response.body).toContain('id="account-menu"');
+    expect(response.body).toContain('data-account-menu-toggle');
+    expect(response.body).toMatch(/<button[^>]*id="repoint-disabled"[^>]*\bdisabled\b/);
+    expect(response.body).toContain('No links yet');
+  });
+
   it('renders the created link card with its version', async () => {
     await createWalk();
     const response = await app.inject({
@@ -135,6 +151,27 @@ describe('GET /dashboard', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('href="/walk"');
     expect(response.body).toContain('v1');
+  });
+});
+
+describe('GET /docs', () => {
+  it('renders the design reference with the canonical tokens', async () => {
+    const response = await app.inject({ method: 'GET', url: '/docs' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('Design reference');
+    expect(response.body).toContain('--color-accent');
+    expect(response.body).toContain('#2563EB');
+  });
+
+  it('reserves docs as a slug', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/links',
+      headers: { cookie: await devCookie(), 'content-type': 'application/json' },
+      payload: { slug: 'docs', targetUrl: 'https://example.com' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'invalid_slug' });
   });
 });
 

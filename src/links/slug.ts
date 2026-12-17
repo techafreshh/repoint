@@ -5,6 +5,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'healthz',
   'dev-login',
   'dashboard',
+  'docs',
   'api',
   'auth',
   'login',

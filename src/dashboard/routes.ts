@@ -5,20 +5,31 @@ import type { Db } from '../db/client.js';
 import { listLinks } from '../links/service.js';
 import { renderView } from '../views/render.js';
 
-function currentUser(request: FastifyRequest, deps: { db: Db; config: Config }): SessionUser | null {
+interface DashboardDeps {
+  db: Db;
+  config: Config;
+}
+
+function currentUser(request: FastifyRequest, deps: DashboardDeps): SessionUser | null {
   return findSessionUser(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
 }
 
-export function registerDashboardRoutes(app: FastifyInstance, deps: { db: Db; config: Config }): void {
+/** The shell needs the same navigation/identity model on every page. */
+function shellModel(user: SessionUser | null, deps: DashboardDeps, current: string) {
+  return {
+    signedIn: Boolean(user),
+    user,
+    devAuth: deps.config.devAuth,
+    current,
+  };
+}
+
+export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDeps): void {
   app.get('/', async (request, reply) => {
-    const user = currentUser(request, deps);
     return reply.type('text/html').send(
       renderView('home', {
+        ...shellModel(currentUser(request, deps), deps, 'home'),
         title: 'Repoint - one stable link, any target',
-        signedIn: Boolean(user),
-        user,
-        devAuth: deps.config.devAuth,
-        current: 'home',
       }),
     );
   });
@@ -36,12 +47,18 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: { db: Db; co
     }));
     return reply.type('text/html').send(
       renderView('dashboard', {
+        ...shellModel(user, deps, 'dashboard'),
         title: 'Dashboard - Repoint',
-        signedIn: true,
-        user,
         links,
-        devAuth: deps.config.devAuth,
-        current: 'dashboard',
+      }),
+    );
+  });
+
+  app.get('/docs', async (request, reply) => {
+    return reply.type('text/html').send(
+      renderView('docs', {
+        ...shellModel(currentUser(request, deps), deps, 'docs'),
+        title: 'Docs - Repoint',
       }),
     );
   });

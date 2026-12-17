@@ -26,7 +26,8 @@ cp .env.example .env        # DEV_AUTH=1 lets you sign in without GitHub
 npm run dev                # http://localhost:3000
 ```
 
-Sign in at `/dev-login`, then create a link from `/dashboard`.
+Sign in at `/dev-login`, then create a link from `/dashboard`. The design
+reference (tokens, type scale, components) lives at `/docs`.
 
 ## Commands
 

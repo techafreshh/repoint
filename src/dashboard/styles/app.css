@@ -1,0 +1,192 @@
+@import "tailwindcss";
+@import "preline/variants.css";
+
+/* Theme attribute (set by public/js/theme.js) drives dark: utilities. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* DESIGN.md section 2 - the canonical token vocabulary. Components use these
+   names, never raw hex. `static` keeps every token in the output so the
+   docs page and future screens can reference one without a utility. */
+@theme static {
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-border: #cbd5e1;
+  --color-accent: #2563eb;
+  --color-accent-ink: #ffffff;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+  --color-chart-human: #2563eb;
+  --color-chart-bot: #94a3b8;
+  --color-chart-duplicate: #f59e0b;
+
+  /* Extensions derived from the contract palette; documented in DESIGN.md. */
+  --color-surface-2: #f1f5f9;
+  --color-border-strong: #94a3b8;
+  --color-accent-hover: #1d4ed8;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  --container-shell: 1120px;
+
+  --text-display: 32px;
+  --text-display--line-height: 40px;
+  --text-display--letter-spacing: -0.02em;
+
+  --shadow-menu: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Dark mode is an extension of the same vocabulary, not a second palette. */
+[data-theme="dark"] {
+  --color-bg: #020617;
+  --color-surface: #0f172a;
+  --color-surface-2: #1e293b;
+  --color-ink: #f1f5f9;
+  --color-muted: #94a3b8;
+  --color-border: #334155;
+  --color-border-strong: #475569;
+  --color-accent: #60a5fa;
+  --color-accent-hover: #93c5fd;
+  --color-accent-ink: #0f172a;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --color-chart-human: #60a5fa;
+  --color-chart-bot: #64748b;
+  --color-chart-duplicate: #fbbf24;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-base text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  a,
+  button {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    @apply font-mono;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-control px-3 text-sm font-medium transition-colors duration-150 ease-out motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-60 sm:h-8 sm:text-[13px];
+  }
+
+  .btn-primary {
+    @apply bg-accent text-accent-ink hover:bg-accent-hover;
+  }
+
+  .btn-secondary {
+    @apply border border-border bg-surface text-ink hover:border-border-strong hover:bg-surface-2;
+  }
+
+  .btn-ghost {
+    @apply text-muted hover:bg-surface-2 hover:text-ink;
+  }
+
+  .card {
+    @apply rounded-card border border-border bg-surface;
+  }
+
+  .field {
+    @apply h-10 w-full rounded-control border border-border bg-surface px-3 font-mono text-base text-ink transition-colors duration-150 ease-out placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none motion-reduce:transition-none sm:h-9 sm:text-sm;
+  }
+
+  .field[aria-invalid="true"] {
+    @apply border-danger focus:border-danger focus:ring-danger/30;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm leading-[18px] font-medium text-ink;
+  }
+
+  .hint {
+    @apply mt-1.5 text-sm leading-5 text-muted;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 font-mono text-sm leading-5 text-muted;
+  }
+
+  .badge-ok {
+    @apply border-success/30 bg-success/10 text-success;
+  }
+
+  .badge-warn {
+    @apply border-warning/30 bg-warning/10 text-warning;
+  }
+
+  .badge-error {
+    @apply border-danger/30 bg-danger/10 text-danger;
+  }
+
+  .alert {
+    @apply rounded-control border px-3 py-2 text-sm;
+  }
+
+  .alert-danger {
+    @apply border-danger/40 bg-danger/10 text-danger;
+  }
+
+  .alert-warning {
+    @apply border-warning/40 bg-warning/10 text-warning;
+  }
+
+  .alert-success {
+    @apply border-success/40 bg-success/10 text-success;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-control bg-border motion-reduce:animate-none;
+  }
+
+  .nav-link {
+    @apply inline-flex h-10 items-center rounded-control px-3 text-sm font-medium text-muted transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-ink motion-reduce:transition-none sm:h-8;
+  }
+
+  .nav-link[aria-current="page"] {
+    @apply bg-surface-2 text-ink;
+  }
+
+  .menu-item {
+    @apply flex min-h-10 items-center gap-2 rounded-control px-3 text-sm text-ink transition-colors duration-150 ease-out hover:bg-surface-2 focus-visible:bg-surface-2 motion-reduce:transition-none;
+  }
+
+  .menu-item[aria-disabled="true"] {
+    @apply pointer-events-none text-muted;
+  }
+}

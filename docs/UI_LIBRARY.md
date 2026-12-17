@@ -1,5 +1,26 @@
 # UI library ledger
-## Preline (chosen 2026-12-16, issue #1)
-- Why: the UI is server-rendered EJS + Tailwind CSS v4 with no React, so the `ui` skill routes this repo to the plain-Tailwind lane, where Preline is the approved library. It ships accessible, copyable markup patterns without adding a client-side framework.
-- Installed: `npm install preline` (5.1.0); `src/styles/app.css` imports `preline/variants.css`. Free patterns only - navbar/header, card, input + label, button, badge and alert - used by `views/partials/header.ejs`, `views/home.ejs`, `views/dashboard.ejs` and `views/not-found.ejs`. No Preline Pro block and no Preline JS plugin.
-- Theme: the DESIGN.md tokens are defined in `src/styles/app.css`; Preline markup is restyled with them and Preline's own theme palette is not imported. `components.json` (a shadcn/React registry artifact) and a `@ui-sdk` behavior layer are not applicable: this is an EJS repo and no custom composite widget needs one in this lap.
+
+The approved UI stack for Repoint. This file records the pick, the reason and
+the components actually installed; `DESIGN.md` owns the visual contract.
+
+## Tailwind CSS (chosen 2026-12-16, issue #1; re-baselined in issue #2)
+
+- Why: the UI is server-rendered EJS with no React or Next.js. Tailwind is the factory's required styling foundation for a web frontend and matches the existing template style.
+- Version: **Tailwind CSS 4.3.5**, installed as `tailwindcss@4.3.5` plus `@tailwindcss/cli@4.3.5`.
+- Entry: `src/dashboard/styles/app.css` (`@import "tailwindcss"`), compiled by `npm run build:css` into `public/css/app.css` (generated, not committed).
+- Theme: the DESIGN.md tokens live in one `@theme static` block; dark mode overrides the same `--color-*` names under `[data-theme="dark"]`.
+
+## Preline (chosen 2026-12-16, issue #1; re-baselined in issue #2)
+
+- Why: no React means the `ui` skill routes this repo to the plain-Tailwind lane, where Preline is the approved library. It supplies accessible markup patterns without adding a client-side framework.
+- Version: **Preline 5.1.0**, installed with `npm install preline@5.1.0`.
+- Entry: `src/dashboard/styles/app.css` imports `preline/variants.css` only. Preline's own theme palette is not imported; every pattern is restyled with the DESIGN.md tokens.
+- Installed components (free blocks only): navbar/header, dropdown, card, button, alert, badge, form controls (input, label, hint), skeleton.
+- JavaScript: no Preline JS plugin is bundled. The account-menu dropdown uses Preline's `.hs-dropdown*` markup and `hs-dropdown-open` variant, driven by the first-party `public/js/account-menu.js` disclosure script (toggle, outside click, Escape, focus return).
+
+## Not used
+
+- `components.json` does not apply: it is a shadcn/React registry artifact and this is an EJS app, not React/Next.
+- No `@ui-sdk/*` behavior layer: no custom composite widget in this lap needs one.
+- No Preline Pro block: free blocks only, never vendor paid or license-gated components.
+- No MCP server, no second component library, no React/Next migration.
