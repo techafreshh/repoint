@@ -10,7 +10,7 @@ test('dev login, create a link, see it on the dashboard', async ({ page }) => {
   await page.getByLabel('Target URL').fill(target);
   await page.getByRole('button', { name: 'Create link' }).click();
 
-  const card = page.locator('li', { has: page.getByRole('link', { name: `/${slug}` }) });
+  const card = page.locator('[data-link-row]', { has: page.getByRole('link', { name: slug }) });
   await expect(card).toBeVisible();
   await expect(card.getByText(target)).toBeVisible();
 
@@ -20,7 +20,7 @@ test('dev login, create a link, see it on the dashboard', async ({ page }) => {
   await page.getByLabel('Target URL').fill('https://example.com/reserved');
   await page.getByRole('button', { name: 'Create link' }).click();
 
-  const error = page.locator('#form-error');
+  const error = page.locator('#slug-error');
   await expect(error).toBeVisible();
   await expect(error).toContainText('reserved');
   await expect(page.getByLabel('Slug')).toHaveAttribute('aria-invalid', 'true');

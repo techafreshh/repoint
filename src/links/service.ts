@@ -27,8 +27,10 @@ export interface LinkSummary {
   slug: string;
   targetUrl: string | null;
   version: number | null;
+  healthStatus: string | null;
   repointCount: number;
   repointsRemaining: number;
+  humanClicks: number;
   createdAt: string;
 }
 
@@ -47,7 +49,9 @@ interface LinkRow {
   slug: string;
   targetUrl: string | null;
   version: number | null;
+  healthStatus: string | null;
   repointCount: number;
+  humanClicks: number;
   createdAt: string;
 }
 
@@ -117,7 +121,9 @@ export function listLinks(db: Db, userId: number, repointLimit: number): LinkSum
   const rows = db
     .prepare(
       `SELECT l.slug, l.repoint_count AS repointCount, l.created_at AS createdAt,
-              t.version, t.target_url AS targetUrl
+              t.version, t.target_url AS targetUrl, t.health_status AS healthStatus,
+              (SELECT COUNT(*) FROM hits h
+                WHERE h.link_id = l.id AND h.bot_name IS NULL AND h.is_duplicate = 0) AS humanClicks
        FROM links l
        LEFT JOIN link_targets t ON t.id = l.active_target_id
        WHERE l.user_id = ? AND l.deleted_at IS NULL
@@ -125,12 +131,16 @@ export function listLinks(db: Db, userId: number, repointLimit: number): LinkSum
     )
     .all(userId) as LinkRow[];
 
+  // Human clicks follow PRD 7.7: raw hits minus bot-classified and duplicate
+  // rows, never a pre-aggregated counter that could drift from the log.
   return rows.map((row) => ({
     slug: row.slug,
     targetUrl: row.targetUrl,
     version: row.version,
+    healthStatus: row.healthStatus,
     repointCount: row.repointCount,
     repointsRemaining: Math.max(0, repointLimit - row.repointCount),
+    humanClicks: row.humanClicks,
     createdAt: row.createdAt,
   }));
 }

@@ -191,8 +191,8 @@ tokens above (see `docs/UI_LIBRARY.md`).
 ## 7. App shell & information architecture
 
 The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
-(head, header, account menu, footer). Pages in `views/` are body-only and are
-injected into the shell.
+(head, header, account menu, footer). Page bodies are body-only - public pages in
+`views/`, dashboard pages in `src/dashboard/links/` - and are injected into the shell.
 
 ```
 +--------------------------------------------------------------+
@@ -201,7 +201,7 @@ injected into the shell.
 +--------------------------------------------------------------+
 | main#main                                                     |
 |   /login      -> GitHub sign-in card (signed out)              |
-|   /dashboard  -> your links, create form, shell states         |
+|   /dashboard  -> your links, create form, link list          |
 |   /links/:slug -> per-link evidence (planned, not in this lap) |
 |   /docs       -> design reference                              |
 +--------------------------------------------------------------+
@@ -217,7 +217,7 @@ injected into the shell.
 - `/login` hosts GitHub sign-in and is linked from the home hero and the
   signed-out account menu. A signed-in visitor is sent straight to Dashboard.
 - Footer carries the privacy statement.
-- `/dashboard` requires a session; signed-out visitors land on `/`.
+- `/dashboard` requires a session; signed-out visitors land on `/login`.
 
 ## 8. States
 
@@ -230,6 +230,9 @@ Every screen reuses four states, and the dashboard with no links shows all four:
   `Repoint target` control with the reason nearby.
 - **Error** - an alert that says what happened and what to do next. A live
   form error is `role="alert"`; a static specimen is labeled and `role="note"`.
+  Create-form errors stay next to their input (code plus human copy) and are
+  tied to it with `aria-invalid` and `aria-errormessage`; the target value is
+  preserved so the user only fixes the wrong field.
 - **Disabled** - the control stays visible, carries the `disabled` attribute
   and is explained with `aria-describedby` text.
 
@@ -246,6 +249,8 @@ titled `Sign-in failed`.
   the account menu, and the page has no horizontal scroll. Long values are
   `min-w-0`, `max-w-full`, `break-all` or `truncate`; tables and code scroll
   inside their own container.
+- Dashboard link rows are one semantic table from `sm` (640px) up and stacked
+  cards below it, so all fields stay readable at 360px without sideways scroll.
 - Desktop is the dense view; mobile is the same information, stacked.
 - Touch targets `>= 40px` on mobile.
 

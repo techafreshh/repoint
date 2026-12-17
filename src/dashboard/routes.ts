@@ -9,8 +9,9 @@ import {
 } from '../auth/session.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
-import { listLinks } from '../links/service.js';
-import { renderView } from '../views/render.js';
+import { listLinks, type LinkSummary } from '../links/service.js';
+import { renderDashboardPage, renderView } from '../views/render.js';
+import { toLinksViewModel } from './links/view-model.js';
 
 interface DashboardDeps {
   db: Db;
@@ -47,21 +48,25 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
 
   app.get('/dashboard', async (request, reply) => {
     const session = currentSession(request, reply, deps);
-    if (!session) return reply.code(302).header('location', '/').send();
+    if (!session) return reply.code(302).header('location', '/login').send();
     const user = session.user;
 
-    const links = listLinks(deps.db, user.id, deps.config.freeRepointLimit).map((link) => ({
-      ...link,
-      shortUrl: `${deps.config.baseUrl}/${link.slug}`,
-      createdDate: new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(
-        new Date(link.createdAt),
-      ),
-    }));
+    // A broken list query must not take the whole page down: the form still
+    // works, so render the error state instead of a 500.
+    let links: LinkSummary[] = [];
+    let failed = false;
+    try {
+      links = listLinks(deps.db, user.id, deps.config.freeRepointLimit);
+    } catch (error) {
+      failed = true;
+      request.log.error({ err: error }, 'failed to load dashboard links');
+    }
+
     return reply.type('text/html').send(
-      renderView('dashboard', {
+      renderDashboardPage('links/page', {
         ...shellModel(session, deps, 'dashboard'),
         title: 'Dashboard - Repoint',
-        links,
+        view: toLinksViewModel(links, failed),
       }),
     );
   });

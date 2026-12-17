@@ -44,5 +44,5 @@ test('signing out from the account menu ends the session', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto('/dashboard');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
 });

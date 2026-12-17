@@ -56,6 +56,7 @@ src/security/        response security headers (CSP, nosniff, referrer), rate li
 src/hits/            raw hit insert, bot rules, dedupe, retention
 src/health/          target health checks (YouTube, Drive, Loom, generic) and /healthz
 src/dashboard/       server-rendered pages (EJS), app shell (layout.ejs + components/), styles/app.css
+src/dashboard/links/ dashboard page body and partials (page, create-form, list) + view-model.ts
 src/api/             JSON endpoints (session + CSRF)
 src/views/           EJS renderer that composes page bodies into the shell
 views/               EJS page bodies (no document markup)

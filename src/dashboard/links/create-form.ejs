@@ -1,0 +1,73 @@
+<section id="create-link" aria-labelledby="create-heading" class="min-w-0 max-w-[720px]">
+  <div class="card p-5 sm:p-6">
+    <h2 id="create-heading" class="text-xl leading-7 font-semibold">Create a link</h2>
+    <p class="mt-1 max-w-[60ch] text-sm text-muted">
+      Pick a slug you can say out loud; the target can change later.
+    </p>
+
+    <form id="create-link-form" class="mt-4 space-y-4" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div>
+        <label class="label" for="slug">Slug <span class="font-normal text-muted">(optional)</span></label>
+        <input
+          class="field"
+          id="slug"
+          name="slug"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="acme-demo"
+          aria-describedby="slug-hint"
+        />
+        <p id="slug-hint" class="hint">
+          3-40 characters: a-z, 0-9 and hyphens. Leave blank for a random 8-character slug.
+        </p>
+        <p id="slug-error" aria-live="polite" class="mt-1.5 hidden text-sm text-danger"></p>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="label" for="targetUrl">Target URL</label>
+          <input
+            class="field"
+            id="targetUrl"
+            name="targetUrl"
+            type="url"
+            required
+            maxlength="2048"
+            inputmode="url"
+            autocomplete="url"
+            spellcheck="false"
+            placeholder="https://example.com/demo"
+            aria-describedby="target-hint"
+          />
+          <p id="target-hint" class="hint">http(s) URL, up to 2048 characters.</p>
+          <p id="target-error" aria-live="polite" class="mt-1.5 hidden text-sm text-danger"></p>
+        </div>
+
+        <div>
+          <label class="label" for="expiresAt">Expiry <span class="font-normal text-muted">(optional)</span></label>
+          <input
+            class="field"
+            id="expiresAt"
+            name="expiresAt"
+            type="datetime-local"
+            autocomplete="off"
+            aria-describedby="expires-hint"
+          />
+          <p id="expires-hint" class="hint">
+            Leave blank for a link that never expires. The time is your local timezone.
+          </p>
+          <p id="expires-error" aria-live="polite" class="mt-1.5 hidden text-sm text-danger"></p>
+        </div>
+      </div>
+
+      <div id="form-error" role="alert" class="alert alert-danger hidden"></div>
+
+      <button id="create-submit" type="submit" class="btn btn-primary w-full sm:w-auto sm:px-4">
+        Create link
+      </button>
+    </form>
+  </div>
+</section>
+<script src="/static/js/create-link.js" defer></script>

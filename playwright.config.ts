@@ -39,6 +39,9 @@ export default defineConfig({
       GITHUB_CLIENT_ID: 'e2e-client-id',
       GITHUB_CLIENT_SECRET: 'e2e-client-secret',
       DEV_AUTH: '1',
+      // The suite creates several links per run; the free-plan default of one
+      // would turn later scenarios into limit errors.
+      FREE_LINK_LIMIT: '50',
       NODE_ENV: 'development',
     },
   },

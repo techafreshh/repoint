@@ -110,10 +110,10 @@ describe('GET /dev-login', () => {
 });
 
 describe('GET /dashboard', () => {
-  it('redirects to the home page without a session', async () => {
+  it('redirects to the login page without a session', async () => {
     const response = await app.inject({ method: 'GET', url: '/dashboard' });
     expect(response.statusCode).toBe(302);
-    expect(response.headers.location).toBe('/');
+    expect(response.headers.location).toBe('/login');
   });
 
   it('renders the create form, empty state and theme toggle for a dev session', async () => {
@@ -146,7 +146,7 @@ describe('GET /dashboard', () => {
     expect(response.body).toContain('No links yet');
   });
 
-  it('renders the created link card with its version', async () => {
+  it('renders the created link row with its version', async () => {
     await createWalk();
     const response = await app.inject({
       method: 'GET',
@@ -154,7 +154,8 @@ describe('GET /dashboard', () => {
       headers: { cookie: await devCookie() },
     });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('href="/walk"');
+    expect(response.body).toContain('data-slug="walk"');
+    expect(response.body).toContain('href="/links/walk"');
     expect(response.body).toContain('v1');
   });
 });
