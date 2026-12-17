@@ -3,10 +3,9 @@
 Visual source of truth for the Repoint web UI. Derived from the PRD and the
 operator's design direction. This is an original identity - no brand is imitated.
 
-> **Status:** the onboarding baseline is superseded by issue #2's explicit
-> design direction. The canonical palette, type stacks and layout rules below
-> are the contract every later UI issue reuses. `docs/UI_LIBRARY.md` records the
-> installed libraries and components.
+> **Status:** current. Issue #2 defines the canonical palette, type stacks and
+> layout rules below; every later UI issue reuses them. `docs/UI_LIBRARY.md`
+> records the installed libraries and components.
 
 ## 1. Visual direction
 
@@ -130,7 +129,7 @@ Rules: no text below 14px; `font-variant-numeric: tabular-nums` on all numbers;
 never set a paragraph in mono; truncate URLs with a middle ellipsis and expose
 the full value in `title` and on the detail page.
 
-## 4. Layout & spacing
+## 4. Layout and spacing
 
 - **4px base grid:** `4, 8, 12, 16, 24, 32, 48, 64`.
 - **1120px content container**, centered, with `16px` side gutters on mobile
@@ -163,7 +162,7 @@ tokens above (see `docs/UI_LIBRARY.md`).
   and uses `role="note"`.
 - **Badge** - health and version chips; always a text label (`ok`, `warn`,
   `error`, `unknown`), never color alone.
-- **Skeleton** - loading placeholder shapes, `aria-hidden`, `animate-pulse`
+- **Skeleton** - loading skeleton shapes, `aria-hidden`, `animate-pulse`
   with `motion-reduce:animate-none`.
 - **Link card** - slug in mono, current target truncated, health badge,
   repoints remaining, total human clicks. Clicking opens the detail.
@@ -198,7 +197,7 @@ injected into the shell.
 ```
 +--------------------------------------------------------------+
 | skip link                                                     |
-| Repoint (brand)      Dashboard  Docs       [theme] [account]  |
+| Repoint (brand)      Dashboard  Docs       theme   account    |
 +--------------------------------------------------------------+
 | main#main                                                     |
 |   /dashboard  -> your links, create form, shell states         |
@@ -219,7 +218,7 @@ injected into the shell.
 
 ## 8. States
 
-Every screen reuses four states, and the placeholder dashboard shows all four:
+Every screen reuses four states, and the dashboard with no links shows all four:
 
 - **Loading** - skeleton card with pulsing shapes (`aria-hidden`) and a short
   sentence saying what is loading.
@@ -231,7 +230,7 @@ Every screen reuses four states, and the placeholder dashboard shows all four:
 - **Disabled** - the control stays visible, carries the `disabled` attribute
   and is explained with `aria-describedby` text.
 
-## 9. Responsive
+## 9. Responsive behavior
 
 - Breakpoints: `sm 640px`, `md 768px`, `lg 1024px`, `xl 1280px`.
 - **360px rule:** at 360px the layout is one column, the nav is collapsed into
