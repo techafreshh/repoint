@@ -5,9 +5,11 @@
   var toggle = document.querySelector('[data-theme-toggle]');
 
   if (toggle) {
+    toggle.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
     toggle.addEventListener('click', function () {
       var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
       root.dataset.theme = next;
+      toggle.setAttribute('aria-pressed', String(next === 'dark'));
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', next === 'dark' ? '#0B0C0F' : '#FBFBFA');
       try {
@@ -21,19 +23,41 @@
 
   var errorBox = document.getElementById('form-error');
   var submit = form.querySelector('button[type="submit"]');
+  var fields = {
+    slug: document.getElementById('slug'),
+    targetUrl: document.getElementById('targetUrl'),
+  };
 
-  function showError(message) {
+  function markInvalid(field, invalid) {
+    if (!field) return;
+    if (invalid) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+  }
+
+  function fieldFor(error) {
+    if (error === 'invalid_slug') return fields.slug;
+    if (error === 'invalid_target') return fields.targetUrl;
+    return null;
+  }
+
+  function showError(message, field) {
+    if (field) {
+      markInvalid(field, true);
+      field.focus();
+    }
     if (!errorBox) return;
     errorBox.textContent = message;
     errorBox.classList.remove('hidden');
     errorBox.setAttribute('tabindex', '-1');
-    errorBox.focus();
+    if (!field) errorBox.focus();
   }
 
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     if (!errorBox || !submit) return;
     errorBox.classList.add('hidden');
+    markInvalid(fields.slug, false);
+    markInvalid(fields.targetUrl, false);
     submit.disabled = true;
     submit.textContent = 'Creating…';
 
@@ -50,7 +74,7 @@
         return {};
       });
       if (!response.ok) {
-        showError(payload.message || 'Could not create the link.');
+        showError(payload.message || 'Could not create the link.', fieldFor(payload.error));
         return;
       }
       window.location.reload();

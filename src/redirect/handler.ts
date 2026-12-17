@@ -43,7 +43,7 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: { db: Db }): 
           .send(renderView('not-found', { title: 'Not found', slug: parsed.data.slug }));
       }
 
-      return reply.code(302).headers(NO_CACHE_HEADERS).header('location', row.targetUrl).send();
+      return reply.code(302).headers(NO_CACHE_HEADERS).header('Location', row.targetUrl).send();
     },
   });
 }

@@ -103,6 +103,40 @@ describe('GET /dev-login', () => {
   });
 });
 
+describe('GET /dashboard', () => {
+  it('redirects to the home page without a session', async () => {
+    const response = await app.inject({ method: 'GET', url: '/dashboard' });
+    expect(response.statusCode).toBe(302);
+    expect(response.headers.location).toBe('/');
+  });
+
+  it('renders the create form, empty state and theme toggle for a dev session', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/dashboard',
+      headers: { cookie: await devCookie() },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('id="slug-hint"');
+    expect(response.body).toContain('aria-describedby="slug-hint"');
+    expect(response.body).toContain('aria-pressed="false"');
+    expect(response.body).toContain('role="alert"');
+    expect(response.body).toContain('No links yet');
+  });
+
+  it('renders the created link card with its version', async () => {
+    await createWalk();
+    const response = await app.inject({
+      method: 'GET',
+      url: '/dashboard',
+      headers: { cookie: await devCookie() },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('href="/walk"');
+    expect(response.body).toContain('v1');
+  });
+});
+
 describe('POST /api/links', () => {
   it('creates a link with target version 1', async () => {
     const response = await app.inject({

@@ -31,7 +31,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <a
                 href="/<%= link.slug %>"
-                class="rounded-md font-mono text-sm font-medium text-accent hover:text-accent-hover"
+                class="inline-flex min-h-10 items-center rounded-md font-mono text-sm font-medium text-accent hover:text-accent-hover sm:min-h-0"
                 >/<%= link.slug %></a
               >
               <div class="flex flex-wrap items-center gap-2">
@@ -70,8 +70,9 @@
                 autocomplete="off"
                 spellcheck="false"
                 placeholder="acme-demo"
+                aria-describedby="slug-hint"
               />
-              <p class="hint">3-40 characters: a-z, 0-9 and hyphens.</p>
+              <p id="slug-hint" class="hint">3-40 characters: a-z, 0-9 and hyphens.</p>
             </div>
             <div>
               <label class="label" for="targetUrl">Target URL</label>
@@ -86,7 +87,9 @@
                 autocomplete="url"
                 spellcheck="false"
                 placeholder="https://example.com/demo"
+                aria-describedby="target-hint"
               />
+              <p id="target-hint" class="hint">http(s) URL, up to 2048 characters.</p>
             </div>
             <div
               id="form-error"
