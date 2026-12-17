@@ -7,6 +7,8 @@ export interface HealthResult {
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
+export type CheckFn = (url: string, options?: CheckTargetOptions) => Promise<HealthResult>;
+
 export interface CheckTargetOptions {
   timeoutMs?: number;
   fetchImpl?: FetchLike;

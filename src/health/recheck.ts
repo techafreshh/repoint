@@ -1,7 +1,7 @@
 import type { Db } from '../db/client.js';
 import { checkTarget } from './checker.js';
 import { storeHealthResult } from './store.js';
-import type { CheckTargetOptions, HealthResult } from './types.js';
+import type { CheckFn, CheckTargetOptions } from './types.js';
 
 export const RECHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -15,8 +15,6 @@ export interface RecheckSummary {
   updated: number;
   failed: number;
 }
-
-export type CheckFn = (url: string, options?: CheckTargetOptions) => Promise<HealthResult>;
 
 export interface RecheckOptions {
   check?: CheckFn;
