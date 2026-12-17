@@ -18,6 +18,7 @@ the components actually installed; `DESIGN.md` owns the visual contract.
 - Installed components (free blocks only): navbar/header, dropdown, card, button, alert, badge, form controls (input, label, hint), skeleton.
 - Login page (`/login`, issue #5): reuses the card, button and alert patterns above; no new component or library. The GitHub control is a primary-button link with a click-time `Redirecting...` label from `public/js/login.js`.
 - JavaScript: no Preline JS plugin is bundled. The account-menu dropdown uses Preline's `.hs-dropdown*` markup and `hs-dropdown-open` variant, driven by the first-party `public/js/account-menu.js` disclosure script (toggle, outside click, Escape, focus return).
+- Dashboard (`/dashboard`, issue #8): reuses the installed navbar, card, form-controls, button, alert, badge, skeleton and table patterns - no new library and no `@ui-sdk` layer. The create form posts JSON through `public/js/create-link.js`; the link list is one semantic table that stacks into cards below `sm`.
 
 ## Not used
 
