@@ -1,0 +1,196 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openDb, type Db } from '../../src/db/client.js';
+import { migrate } from '../../src/db/migrate.js';
+import {
+  recheckActiveTargets,
+  startHealthRecheck,
+  type RecheckSummary,
+} from '../../src/health/recheck.js';
+
+const NOW = new Date('2030-01-01T00:00:00.000Z');
+const OLD = '2020-01-01T00:00:00.000Z';
+
+let dir: string;
+let db: Db;
+let userId: number;
+let slugCounter = 0;
+
+interface SeededTarget {
+  linkId: number;
+  targetId: number;
+}
+
+function seedTarget(
+  targetUrl: string,
+  options: { active?: boolean; deletedAt?: string; checkedAt?: string } = {},
+): SeededTarget {
+  slugCounter += 1;
+  const link = db
+    .prepare('INSERT INTO links (user_id, slug) VALUES (?, ?) RETURNING id')
+    .get(userId, `link-${slugCounter}`) as { id: number };
+  const target = db
+    .prepare(
+      `INSERT INTO link_targets (link_id, version, target_url, health_status, health_detail, health_checked_at)
+       VALUES (?, 1, ?, ?, ?, ?) RETURNING id`,
+    )
+    .get(
+      link.id,
+      targetUrl,
+      options.checkedAt === undefined ? null : 'ok',
+      options.checkedAt === undefined ? null : 'old detail',
+      options.checkedAt ?? null,
+    ) as { id: number };
+
+  if (options.active !== false) {
+    db.prepare('UPDATE links SET active_target_id = ? WHERE id = ?').run(target.id, link.id);
+  }
+  if (options.deletedAt !== undefined) {
+    db.prepare('UPDATE links SET deleted_at = ? WHERE id = ?').run(options.deletedAt, link.id);
+  }
+  return { linkId: link.id, targetId: target.id };
+}
+
+function healthRow(targetId: number): { status: string | null; detail: string | null; checkedAt: string | null } {
+  return db
+    .prepare(
+      'SELECT health_status AS status, health_detail AS detail, health_checked_at AS checkedAt FROM link_targets WHERE id = ?',
+    )
+    .get(targetId) as { status: string | null; detail: string | null; checkedAt: string | null };
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'repoint-recheck-'));
+  db = openDb(join(dir, 'test.db'));
+  migrate(db);
+  userId = (
+    db
+      .prepare("INSERT INTO users (github_id, login) VALUES ('1', 'owner') RETURNING id")
+      .get() as { id: number }
+  ).id;
+});
+
+afterEach(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('recheckActiveTargets', () => {
+  it('checks only active targets and leaves inactive ones untouched', async () => {
+    const first = seedTarget('https://fixture.test/a');
+    const second = seedTarget('https://fixture.test/b');
+    const inactive = seedTarget('https://fixture.test/inactive', {
+      active: false,
+      checkedAt: OLD,
+    });
+
+    const seen: string[] = [];
+    const summary = await recheckActiveTargets(db, {
+      check: async (url) => {
+        seen.push(url);
+        return { status: 'ok', detail: `checked ${url}` };
+      },
+      now: () => NOW,
+    });
+
+    expect(seen).toEqual(['https://fixture.test/a', 'https://fixture.test/b']);
+    expect(summary).toEqual({ checked: 2, updated: 2, failed: 0 });
+    for (const target of [first, second]) {
+      expect(healthRow(target.targetId)).toEqual({
+        status: 'ok',
+        detail: expect.stringContaining('checked https://fixture.test/'),
+        checkedAt: NOW.toISOString(),
+      });
+    }
+    expect(healthRow(inactive.targetId)).toEqual({
+      status: 'ok',
+      detail: 'old detail',
+      checkedAt: OLD,
+    });
+  });
+
+  it('skips targets whose link is soft-deleted', async () => {
+    seedTarget('https://fixture.test/live');
+    seedTarget('https://fixture.test/gone', { deletedAt: OLD });
+
+    const seen: string[] = [];
+    const summary = await recheckActiveTargets(db, {
+      check: async (url) => {
+        seen.push(url);
+        return { status: 'warn', detail: 'unverified' };
+      },
+      now: () => NOW,
+    });
+
+    expect(seen).toEqual(['https://fixture.test/live']);
+    expect(summary).toEqual({ checked: 1, updated: 1, failed: 0 });
+  });
+
+  it('counts a failed check without aborting the pass', async () => {
+    const broken = seedTarget('https://fixture.test/broken');
+    const healthy = seedTarget('https://fixture.test/healthy');
+
+    const summary = await recheckActiveTargets(db, {
+      check: async (url) => {
+        if (url.endsWith('/broken')) throw new Error('boom');
+        return { status: 'ok', detail: 'fine' };
+      },
+      now: () => NOW,
+    });
+
+    expect(summary).toEqual({ checked: 2, updated: 1, failed: 1 });
+    expect(healthRow(broken.targetId).checkedAt).toBeNull();
+    expect(healthRow(healthy.targetId).checkedAt).toBe(NOW.toISOString());
+  });
+});
+
+describe('startHealthRecheck', () => {
+  it('runs once at boot and stops on request', async () => {
+    seedTarget('https://fixture.test/boot');
+
+    let runs = 0;
+    let resolveFirst: (summary: RecheckSummary) => void = () => {};
+    const firstRun = new Promise<RecheckSummary>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const handle = startHealthRecheck(db, {
+      intervalMs: 60_000,
+      check: async () => ({ status: 'ok', detail: 'fine' }),
+      now: () => NOW,
+      onRun: (summary) => {
+        runs += 1;
+        resolveFirst(summary);
+      },
+    });
+
+    await expect(firstRun).resolves.toEqual({ checked: 1, updated: 1, failed: 0 });
+    handle.stop();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(runs).toBe(1);
+  });
+
+  it('does not run again after stop even when the interval fires', async () => {
+    seedTarget('https://fixture.test/interval');
+
+    let runs = 0;
+    let resolveFirst: () => void = () => {};
+    const firstRun = new Promise<void>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const handle = startHealthRecheck(db, {
+      intervalMs: 20,
+      check: async () => ({ status: 'ok', detail: 'fine' }),
+      onRun: () => {
+        runs += 1;
+        resolveFirst();
+      },
+    });
+
+    await firstRun;
+    handle.stop();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(runs).toBe(1);
+  });
+});
