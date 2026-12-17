@@ -54,6 +54,7 @@ src/links/           slug rules, create/delete, repoint transaction, plan limits
 src/redirect/        public GET|HEAD /:slug hot path
 src/security/        response security headers (CSP, nosniff, referrer), rate limiting, outbound target address policy
 src/hits/            raw hit insert, bot rules, dedupe, retention
+src/events/          audit event insertion (target_repointed; later link lifecycle events)
 src/health/          target health checks (YouTube, Drive, Loom, generic) and /healthz
 src/dashboard/       server-rendered pages (EJS), app shell (layout.ejs + components/), styles/app.css
 src/dashboard/links/ dashboard page body and partials (page, create-form, list) + view-model.ts

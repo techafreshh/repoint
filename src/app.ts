@@ -11,6 +11,7 @@ import type { Config } from './config.js';
 import { registerDashboardRoutes } from './dashboard/routes.js';
 import type { Db } from './db/client.js';
 import { registerHealthRoutes } from './health/routes.js';
+import type { CheckFn } from './health/types.js';
 import { registerLinkRoutes } from './links/routes.js';
 import { registerRedirectRoutes } from './redirect/handler.js';
 import { registerSecurityHeaders } from './security/headers.js';
@@ -20,6 +21,8 @@ import { renderView } from './views/render.js';
 export interface AppDeps {
   config: Config;
   db: Db;
+  /** Test seam for the outbound health probe; production omits it. */
+  checkTarget?: CheckFn;
 }
 
 /**
