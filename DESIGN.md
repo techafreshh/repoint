@@ -174,8 +174,8 @@ tokens above (see `docs/UI_LIBRARY.md`).
 - **Raw-hit table** - mono, one row per hit, bot rows tinted and labeled,
   duplicates labeled.
 - **Toast** - bottom right, `4s`, success/info/danger.
-- **Dialog** - for repoint confirmation and destructive actions; never for
-  plain info.
+- **Dialog** - for destructive actions; the repoint health confirmation is an
+  inline warning alert with an explicit checkbox, not a dialog.
 
 ## 6. Motion
 
@@ -202,7 +202,7 @@ The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
 | main#main                                                     |
 |   /login      -> GitHub sign-in card (signed out)              |
 |   /dashboard  -> your links, create form, link list          |
-|   /links/:slug -> per-link evidence (planned, not in this lap) |
+|   /links/:slug -> summary, repoint form, target history        |
 |   /docs       -> design reference                              |
 +--------------------------------------------------------------+
 | privacy statement                              self-hosted     |
@@ -214,6 +214,11 @@ The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
 - Below `sm` (640px) the primary nav is hidden and the account menu carries the
   same links.
 - Link creation lives on Dashboard; per-link evidence lives on `/links/:slug`.
+- `/links/:slug` is owner-only: the summary (short URL, current target, health,
+  repoints left, expiry), the repoint form and the target history. A health
+  warning is confirmed inline with a checkbox; the final repoint is flagged
+  before the swap, and a used-up allowance disables the form with an upgrade
+  placeholder.
 - `/login` hosts GitHub sign-in and is linked from the home hero and the
   signed-out account menu. A signed-in visitor is sent straight to Dashboard.
 - Footer carries the privacy statement.
