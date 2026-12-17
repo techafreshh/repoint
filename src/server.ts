@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { loadConfig, loadEnvFile } from './config.js';
 import { openDb } from './db/client.js';
 import { migrate } from './db/migrate.js';
+import { startHealthRecheck } from './health/recheck.js';
 
 async function main(): Promise<void> {
   loadEnvFile();
@@ -10,6 +11,13 @@ async function main(): Promise<void> {
   migrate(db);
 
   const app = await buildApp({ config, db });
+  const recheck = startHealthRecheck(db, {
+    onRun: (summary) => app.log.info(summary, 'target health re-check finished'),
+    onError: (error) => app.log.error({ err: error }, 'target health re-check failed'),
+  });
+  app.addHook('onClose', async () => {
+    recheck.stop();
+  });
 
   process.once('SIGINT', () => {
     void app.close().then(() => {
@@ -28,6 +36,7 @@ async function main(): Promise<void> {
     await app.listen({ port: config.port, host: '0.0.0.0' });
   } catch (error) {
     app.log.error(error);
+    await app.close();
     db.close();
     process.exitCode = 1;
   }
