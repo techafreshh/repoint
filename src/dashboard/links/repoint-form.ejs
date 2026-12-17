@@ -1,0 +1,87 @@
+<section id="repoint" aria-labelledby="repoint-heading" class="min-w-0 max-w-[720px]">
+  <div class="card p-5 sm:p-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="repoint-heading" class="text-xl leading-7 font-semibold">Repoint target</h2>
+        <p class="mt-1 max-w-[60ch] text-sm text-muted">
+          The short URL stays the same. Every future visit goes to the new target.
+        </p>
+      </div>
+      <p class="font-mono text-sm text-muted"><%= view.repointsLabel %></p>
+    </div>
+
+    <% if (view.lastRepointWarning) { %>
+    <div id="last-repoint-warning" role="note" class="alert alert-warning mt-4">
+      <p class="font-medium">Last repoint</p>
+      <p class="mt-1">
+        This is the final repoint on the free plan. Check the new target before you swap - there is no undo, only
+        another repoint.
+      </p>
+    </div>
+    <% } %>
+
+    <form id="repoint-form" data-slug="<%= view.slug %>" class="mt-4 space-y-4" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div>
+        <label class="label" for="repoint-targetUrl">New target URL</label>
+        <input
+          class="field"
+          id="repoint-targetUrl"
+          name="targetUrl"
+          type="url"
+          required
+          maxlength="2048"
+          inputmode="url"
+          autocomplete="url"
+          spellcheck="false"
+          placeholder="https://example.com/new-demo"
+          aria-describedby="repoint-target-hint repoint-target-error"
+          <% if (view.limitReached) { %>disabled<% } %>
+        />
+        <p id="repoint-target-hint" class="hint">
+          <% if (view.limitReached) { %>
+          The free repoint limit is reached. Upgrading is not available yet.
+          <% } else { %>
+          http(s) URL, up to 2048 characters. It is checked before the swap.
+          <% } %>
+        </p>
+        <p id="repoint-target-error" aria-live="polite" class="mt-1.5 hidden text-sm text-danger"></p>
+      </div>
+
+      <div id="health-warning" role="alert" class="alert alert-warning hidden">
+        <p class="font-medium">
+          <span class="font-mono" id="health-warning-code"></span>
+          - the new target did not check out
+        </p>
+        <p class="mt-1">
+          Health: <span id="health-warning-status" class="font-mono"></span>
+          <span id="health-warning-detail"></span>
+        </p>
+        <label class="mt-3 flex items-start gap-2 text-sm" for="confirm-warning">
+          <input
+            id="confirm-warning"
+            name="confirmWarning"
+            value="1"
+            type="checkbox"
+            class="mt-0.5 size-4 rounded border-border accent-accent"
+          />
+          <span>I understand the target may be unreachable and want to repoint anyway.</span>
+        </label>
+      </div>
+
+      <div id="repoint-error" role="alert" class="alert alert-danger hidden"></div>
+      <p id="repoint-loading" role="status" class="hidden text-sm text-muted">Checking the new target…</p>
+
+      <button
+        id="repoint-submit"
+        type="submit"
+        class="btn btn-primary w-full sm:w-auto sm:px-4"
+        <% if (view.limitReached) { %>disabled<% } %>
+      >
+        <% if (view.limitReached) { %>Upgrade to repoint more<% } else { %>Repoint target<% } %>
+      </button>
+    </form>
+  </div>
+</section>
+<script src="/static/js/repoint-link.js" defer></script>
