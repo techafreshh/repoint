@@ -114,6 +114,24 @@ describe('walking skeleton over HTTP', () => {
     expect(await response.text()).toBe('');
   });
 
+  it('keeps a non-ASCII target redirectable by storing its serialized form', async () => {
+    const cookie = await devLogin();
+    const created = await fetch(`${baseUrl}/api/links`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ slug: 'emoji', targetUrl: 'https://example.com/😀' }),
+      redirect: 'manual',
+    });
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as { activeTarget: { version: number; url: string } };
+    expect(body.activeTarget).toEqual({ version: 1, url: 'https://example.com/%F0%9F%98%80' });
+
+    const response = await fetch(`${baseUrl}/emoji`, { redirect: 'manual' });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('https://example.com/%F0%9F%98%80');
+    expect(response.headers.get('cache-control')).toBe(NO_STORE);
+  });
+
   it('404s an unknown slug', async () => {
     const response = await fetch(`${baseUrl}/missing`, { redirect: 'manual' });
     expect(response.status).toBe(404);

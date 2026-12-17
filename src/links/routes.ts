@@ -35,7 +35,7 @@ export function registerLinkRoutes(app: FastifyInstance, deps: { db: Db; config:
     }
 
     const { slug } = parsed.data;
-    const targetUrl = parsed.data.targetUrl.trim();
+    const rawTarget = parsed.data.targetUrl.trim();
 
     if (!isValidSlug(slug)) {
       return reply.code(400).send({
@@ -43,12 +43,16 @@ export function registerLinkRoutes(app: FastifyInstance, deps: { db: Db; config:
         message: 'Slug must be 3-40 characters of [a-z0-9-] and not a reserved route.',
       });
     }
-    if (targetUrl.length === 0 || targetUrl.length > MAX_TARGET_LENGTH || !isHttpUrl(targetUrl)) {
+    if (rawTarget.length === 0 || rawTarget.length > MAX_TARGET_LENGTH || !isHttpUrl(rawTarget)) {
       return reply.code(400).send({
         error: 'invalid_target',
         message: 'Target must be an http(s) URL of at most 2048 characters.',
       });
     }
+
+    // Store the serialized URL: href percent-encodes non-ASCII and IDNA-encodes
+    // the host, so the target is always safe to echo in a Location header.
+    const targetUrl = new URL(rawTarget).href;
 
     try {
       const link = createLink(deps.db, {
