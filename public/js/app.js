@@ -40,7 +40,7 @@
   }
 
   function fieldFor(error) {
-    if (error === 'invalid_slug') return fields.slug;
+    if (error === 'invalid_slug' || error === 'slug_taken') return fields.slug;
     if (error === 'invalid_target') return fields.targetUrl;
     return null;
   }
