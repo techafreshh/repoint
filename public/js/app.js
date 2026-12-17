@@ -27,6 +27,9 @@
     slug: document.getElementById('slug'),
     targetUrl: document.getElementById('targetUrl'),
   };
+  var csrfField = form.elements._csrf;
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  var csrfToken = csrfField ? csrfField.value : csrfMeta ? csrfMeta.getAttribute('content') : '';
 
   function markInvalid(field, invalid) {
     if (!field) return;
@@ -76,7 +79,7 @@
     try {
       var response = await fetch('/api/links', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken || '' },
         body: JSON.stringify({
           slug: form.elements.slug.value.trim(),
           targetUrl: form.elements.targetUrl.value.trim(),

@@ -35,10 +35,16 @@ async function devLogin(): Promise<string> {
   return raw.split(';')[0] ?? '';
 }
 
+async function csrfToken(cookie: string): Promise<string> {
+  const response = await fetch(`${baseUrl}/api/csrf`, { headers: { cookie } });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { csrfToken: string }).csrfToken;
+}
+
 async function createWalk(cookie: string): Promise<Response> {
   return fetch(`${baseUrl}/api/links`, {
     method: 'POST',
-    headers: { cookie, 'content-type': 'application/json' },
+    headers: { cookie, 'content-type': 'application/json', 'x-csrf-token': await csrfToken(cookie) },
     body: JSON.stringify({ slug: 'walk', targetUrl: 'https://example.com/a' }),
     redirect: 'manual',
   });
@@ -133,7 +139,7 @@ describe('walking skeleton over HTTP', () => {
     const cookie = await devLogin();
     const created = await fetch(`${baseUrl}/api/links`, {
       method: 'POST',
-      headers: { cookie, 'content-type': 'application/json' },
+      headers: { cookie, 'content-type': 'application/json', 'x-csrf-token': await csrfToken(cookie) },
       body: JSON.stringify({ slug: 'emoji', targetUrl: 'https://example.com/😀' }),
       redirect: 'manual',
     });
@@ -154,6 +160,12 @@ describe('walking skeleton over HTTP', () => {
 });
 
 describe('security headers', () => {
+  it('sends nosniff and a strict referrer policy on /healthz', async () => {
+    const response = await fetch(`${baseUrl}/healthz`);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+  });
+
   it('sends the same-origin CSP on pages, JSON, redirects, 404s and static assets', async () => {
     await createWalk(await devLogin());
     const responses = [

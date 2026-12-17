@@ -10,7 +10,22 @@ describe('loadConfig', () => {
     expect(config.baseUrl).toBe('http://localhost:3000');
     expect(config.devAuth).toBe(false);
     expect(config.freeRepointLimit).toBe(3);
+    expect(config.createRateLimit).toBe(10);
     expect(config.sessionSecret).toMatch(/^[0-9a-f]{64}$/);
+    expect(config.ipHashSecret).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('honors explicit IP_HASH_SECRET and CREATE_RATE_LIMIT values', () => {
+    const ipHashSecret = randomBytes(32).toString('hex');
+    const config = loadConfig({ NODE_ENV: 'test', IP_HASH_SECRET: ipHashSecret, CREATE_RATE_LIMIT: '5' });
+    expect(config.ipHashSecret).toBe(ipHashSecret);
+    expect(config.createRateLimit).toBe(5);
+  });
+
+  it('treats an empty IP_HASH_SECRET as unset and rejects a short one', () => {
+    expect(loadConfig({ NODE_ENV: 'test', IP_HASH_SECRET: '' }).ipHashSecret).toMatch(/^[0-9a-f]{64}$/);
+    expect(() => loadConfig({ NODE_ENV: 'test', IP_HASH_SECRET: 'short' })).toThrow(/IP_HASH_SECRET/);
+    expect(() => loadConfig({ NODE_ENV: 'test', CREATE_RATE_LIMIT: '0' })).toThrow(/CREATE_RATE_LIMIT/);
   });
 
   it('keeps the ephemeral session secret stable within a process', () => {

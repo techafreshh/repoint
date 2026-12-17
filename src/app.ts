@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import { registerCsrfApiRoutes } from './api/csrf.js';
+import { registerCsrfGuard } from './auth/csrf.js';
 import { registerDevAuthRoutes } from './auth/dev.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
@@ -12,6 +14,7 @@ import { registerHealthRoutes } from './health/routes.js';
 import { registerLinkRoutes } from './links/routes.js';
 import { registerRedirectRoutes } from './redirect/handler.js';
 import { registerSecurityHeaders } from './security/headers.js';
+import { createRateLimits } from './security/rate-limit.js';
 import { renderView } from './views/render.js';
 
 export interface AppDeps {
@@ -60,10 +63,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   registerSecurityHeaders(app);
+  registerCsrfGuard(app, deps.config);
+  // One limiter instance for the process: both policies share the daily-salt
+  // key derivation but keep separate buckets.
+  const limits = createRateLimits({
+    secret: deps.config.ipHashSecret,
+    createLimit: deps.config.createRateLimit,
+  });
   registerHealthRoutes(app, deps);
   registerDevAuthRoutes(app, deps);
-  registerAuthRoutes(app, deps);
-  registerLinkRoutes(app, deps);
+  registerAuthRoutes(app, { ...deps, limits });
+  registerCsrfApiRoutes(app, deps);
+  registerLinkRoutes(app, { ...deps, limits });
   registerDashboardRoutes(app, deps);
 
   app.setNotFoundHandler((request, reply) => {

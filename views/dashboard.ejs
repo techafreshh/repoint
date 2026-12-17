@@ -120,6 +120,7 @@
         <h2 id="create-heading" class="text-xl leading-7 font-semibold">Create a link</h2>
         <p class="mt-1 text-sm text-muted">Pick a slug you can say out loud; the target can change later.</p>
         <form id="create-link-form" class="mt-4 space-y-3" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <div>
             <label class="label" for="slug">Slug</label>
             <input

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isSecureRequest, resolveSession, SESSION_COOKIE, setSessionCookie } from '../auth/session.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
+import { sendRateLimited, type RateLimits } from '../security/rate-limit.js';
 import { isHttpUrl, isValidSlug } from './slug.js';
 import { createLink, SlugTakenError } from './service.js';
 
@@ -12,10 +13,16 @@ const createLinkBody = z
   .object({
     slug: z.string(),
     targetUrl: z.string(),
+    // Accepted so a form-encoded client can carry the CSRF token; the guard
+    // reads it, the handler does not.
+    _csrf: z.string().optional(),
   })
   .strict();
 
-export function registerLinkRoutes(app: FastifyInstance, deps: { db: Db; config: Config }): void {
+export function registerLinkRoutes(
+  app: FastifyInstance,
+  deps: { db: Db; config: Config; limits: RateLimits },
+): void {
   app.post('/api/links', async (request, reply) => {
     const session = resolveSession(
       deps.db,
@@ -27,6 +34,11 @@ export function registerLinkRoutes(app: FastifyInstance, deps: { db: Db; config:
     }
     setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
     const user = session.user;
+
+    // Counted per account before validation: a burst of malformed requests is
+    // still abuse, and the 11th attempt must be 429 even if earlier ones were 409.
+    const limit = deps.limits.createLink(user.id);
+    if (!limit.allowed) return sendRateLimited(reply, limit);
 
     const parsed = createLinkBody.safeParse(request.body);
     if (!parsed.success) {

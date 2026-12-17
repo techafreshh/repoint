@@ -8,6 +8,7 @@ import { buildApp } from '../../src/app.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
+import { csrfHeaders } from '../helpers/csrf.js';
 
 let dir: string;
 let db: Db;
@@ -34,11 +35,15 @@ async function devCookie(): Promise<string> {
   return raw.split(';')[0] ?? '';
 }
 
+async function devJsonHeaders(): Promise<Record<string, string>> {
+  return { ...(await csrfHeaders(app, await devCookie())), 'content-type': 'application/json' };
+}
+
 async function createWalk(): Promise<void> {
   const response = await app.inject({
     method: 'POST',
     url: '/api/links',
-    headers: { cookie: await devCookie(), 'content-type': 'application/json' },
+    headers: await devJsonHeaders(),
     payload: { slug: 'walk', targetUrl: 'https://example.com/a' },
   });
   expect(response.statusCode).toBe(201);
@@ -167,7 +172,7 @@ describe('GET /docs', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/links',
-      headers: { cookie: await devCookie(), 'content-type': 'application/json' },
+      headers: await devJsonHeaders(),
       payload: { slug: 'docs', targetUrl: 'https://example.com' },
     });
     expect(response.statusCode).toBe(400);
@@ -180,7 +185,7 @@ describe('POST /api/links', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/links',
-      headers: { cookie: await devCookie(), 'content-type': 'application/json' },
+      headers: await devJsonHeaders(),
       payload: { slug: 'walk', targetUrl: 'https://example.com/a' },
     });
     expect(response.statusCode).toBe(201);
@@ -197,7 +202,7 @@ describe('POST /api/links', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/links',
-      headers: { cookie: await devCookie(), 'content-type': 'application/json' },
+      headers: await devJsonHeaders(),
       payload: { slug: 'walk', targetUrl: 'https://example.com/b' },
     });
     expect(response.statusCode).toBe(409);
@@ -205,9 +210,9 @@ describe('POST /api/links', () => {
   });
 
   it('rejects invalid slugs, reserved slugs and non-http targets with 400', async () => {
-    const cookie = await devCookie();
+    const headers = await devJsonHeaders();
     const post = async (payload: Record<string, unknown>) =>
-      app.inject({ method: 'POST', url: '/api/links', headers: { cookie, 'content-type': 'application/json' }, payload });
+      app.inject({ method: 'POST', url: '/api/links', headers, payload });
 
     expect((await post({ slug: 'ab', targetUrl: 'https://example.com' })).statusCode).toBe(400);
     expect((await post({ slug: 'Walk', targetUrl: 'https://example.com' })).statusCode).toBe(400);
@@ -235,7 +240,7 @@ describe('POST /api/links', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/links',
-      headers: { cookie: await devCookie(), 'content-type': 'application/json' },
+      headers: await devJsonHeaders(),
       payload: { slug: 'walk', targetUrl: 'https://example.com/a' },
     });
     expect(response.statusCode).toBe(500);
