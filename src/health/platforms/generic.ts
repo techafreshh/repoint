@@ -1,4 +1,4 @@
-import { failureFrom, hostOf, nonOkDetail, probe, ProbeError } from '../http.js';
+import { blockedTargetDetail, failureFrom, hostOf, nonOkDetail, probe, ProbeError } from '../http.js';
 import type { CheckTargetOptions, HealthResult } from '../types.js';
 import { isLoginHost } from './login.js';
 
@@ -26,6 +26,8 @@ export async function checkGeneric(
     if (isOk(head.status)) return { status: 'ok', detail: 'reachable' };
     if (REDIRECT_STATUSES.has(head.status) && head.location !== null) {
       const next = new URL(head.location, head.url);
+      const blocked = await blockedTargetDetail(next, options);
+      if (blocked !== null) return { status: 'error', detail: blocked };
       if (isLoginWall(next)) return { status: 'warn', detail: `login required (${hostOf(next)})` };
       return { status: 'ok', detail: `redirects to ${hostOf(next)}` };
     }

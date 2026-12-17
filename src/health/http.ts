@@ -1,3 +1,10 @@
+import {
+  assertPublicUrl,
+  BlockedTargetError,
+  blockedDetail,
+  type AddressPolicyOptions,
+} from '../security/ssrf.js';
+import { createNodeFetch } from './node-fetch.js';
 import type { CheckTargetOptions, FetchLike, HealthResult } from './types.js';
 
 export const BROWSER_USER_AGENT =
@@ -8,7 +15,7 @@ export const MAX_REDIRECTS = 5;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
-export type ProbeErrorKind = 'timeout' | 'network';
+export type ProbeErrorKind = 'timeout' | 'network' | 'blocked';
 
 export class ProbeError extends Error {
   readonly kind: ProbeErrorKind;
@@ -35,6 +42,23 @@ export interface ProbeOptions extends CheckTargetOptions {
   stopAt?: (url: URL) => boolean;
 }
 
+/**
+ * Guards one URL against the outbound address policy. Returns the fixed,
+ * non-leaking detail when it is blocked and null when it may be fetched.
+ */
+export async function blockedTargetDetail(
+  url: URL,
+  options: AddressPolicyOptions = {},
+): Promise<string | null> {
+  try {
+    await assertPublicUrl(url, options);
+    return null;
+  } catch (error) {
+    if (error instanceof BlockedTargetError) return blockedDetail(error.reason);
+    throw error;
+  }
+}
+
 export function hostOf(value: URL | string): string {
   const host = (value instanceof URL ? value.hostname : new URL(value).hostname).toLowerCase();
   return host.endsWith('.') ? host.slice(0, -1) : host;
@@ -46,7 +70,8 @@ export function hostOf(value: URL | string): string {
  * and refuse to fetch a login page it already recognizes.
  */
 export async function probe(target: string | URL, options: ProbeOptions = {}): Promise<ProbeResult> {
-  const fetchImpl: FetchLike = options.fetchImpl ?? fetch;
+  const policy: AddressPolicyOptions = { allowPrivateTargets: options.allowPrivateTargets };
+  const fetchImpl: FetchLike = options.fetchImpl ?? createNodeFetch(policy);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const followRedirects = options.followRedirects ?? true;
   const controller = new AbortController();
@@ -56,6 +81,8 @@ export async function probe(target: string | URL, options: ProbeOptions = {}): P
 
   try {
     for (;;) {
+      const blocked = await blockedTargetDetail(current, policy);
+      if (blocked !== null) throw new ProbeError('blocked', blocked);
       let response: Response;
       try {
         response = await fetchImpl(current, {
@@ -91,6 +118,8 @@ export async function probe(target: string | URL, options: ProbeOptions = {}): P
       }
 
       const next = new URL(location, current);
+      const blockedNext = await blockedTargetDetail(next, policy);
+      if (blockedNext !== null) throw new ProbeError('blocked', blockedNext);
       // Checked before the next request: a known login host is never fetched.
       if (options.stopAt?.(next)) {
         return {
@@ -112,6 +141,9 @@ export async function probe(target: string | URL, options: ProbeOptions = {}): P
 export function failureFrom(error: unknown, timeoutMs: number = DEFAULT_TIMEOUT_MS): HealthResult {
   if (error instanceof ProbeError && error.kind === 'timeout') {
     return { status: 'warn', detail: `timeout after ${timeoutMs}ms` };
+  }
+  if (error instanceof ProbeError && error.kind === 'blocked') {
+    return { status: 'error', detail: error.message };
   }
   if (error instanceof ProbeError) {
     return { status: 'error', detail: `unreachable: ${error.message}` };

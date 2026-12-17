@@ -102,7 +102,7 @@ describe('checkTarget', () => {
       response.end('<html>ok</html>');
     });
 
-    const result = await checkTarget(`${server.baseUrl}/page`);
+    const result = await checkTarget(`${server.baseUrl}/page`, { allowPrivateTargets: true });
 
     expect(result).toEqual({ status: 'ok', detail: 'reachable' });
     expect(BROWSER_USER_AGENT).toContain('Mozilla/5.0');
@@ -120,7 +120,7 @@ describe('checkTarget', () => {
     const db = database();
     const targetId = seedTarget(db, `${server.baseUrl}/ok`);
 
-    const stored = await checkAndStoreTarget(db, targetId);
+    const stored = await checkAndStoreTarget(db, targetId, { allowPrivateTargets: true });
 
     expect(stored).toMatchObject({ targetId, status: 'ok', detail: 'reachable' });
     const row = db
@@ -143,7 +143,7 @@ describe('checkTarget', () => {
       response.end('<html>partial</html>');
     });
 
-    const result = await checkTarget(`${server.baseUrl}/no-head`);
+    const result = await checkTarget(`${server.baseUrl}/no-head`, { allowPrivateTargets: true });
 
     expect(result).toEqual({ status: 'ok', detail: 'reachable' });
     const get = server.requests.find((request) => request.method === 'GET');
@@ -156,7 +156,7 @@ describe('checkTarget', () => {
       response.end();
     });
 
-    const result = await checkTarget(`${server.baseUrl}/moved`);
+    const result = await checkTarget(`${server.baseUrl}/moved`, { allowPrivateTargets: true });
 
     expect(result.status).toBe('ok');
     expect(result.detail).toContain('redirects to');
@@ -168,7 +168,7 @@ describe('checkTarget', () => {
       response.end();
     });
 
-    const result = await checkTarget(`${server.baseUrl}/walled`);
+    const result = await checkTarget(`${server.baseUrl}/walled`, { allowPrivateTargets: true });
 
     expect(result).toEqual({ status: 'warn', detail: 'login required (accounts.google.com)' });
   });
@@ -180,7 +180,10 @@ describe('checkTarget', () => {
       }, 300);
     });
 
-    const result = await checkTarget(`${server.baseUrl}/slow`, { timeoutMs: 25 });
+    const result = await checkTarget(`${server.baseUrl}/slow`, {
+      timeoutMs: 25,
+      allowPrivateTargets: true,
+    });
 
     expect(['warn', 'error']).toContain(result.status);
     expect(result.detail).toMatch(/timeout/);
@@ -209,7 +212,7 @@ describe('checkTarget platforms', () => {
     const fetchImpl = rewriteFetch({ 'www.youtube.com': server.baseUrl });
     const url = 'https://www.youtube.com/watch?v=abc123';
 
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'ok',
       detail: 'video reachable',
     });
@@ -219,19 +222,19 @@ describe('checkTarget platforms', () => {
     expect(first?.url).toContain(`url=${encodeURIComponent(url)}`);
 
     status = 401;
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'warn',
       detail: 'private',
     });
 
     status = 403;
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'warn',
       detail: 'private',
     });
 
     status = 404;
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'error',
       detail: 'deleted',
     });
@@ -244,7 +247,10 @@ describe('checkTarget platforms', () => {
     });
     const fetchImpl = rewriteFetch({ 'drive.google.com': server.baseUrl });
 
-    const result = await checkTarget('https://drive.google.com/file/d/abc/view', { fetchImpl });
+    const result = await checkTarget('https://drive.google.com/file/d/abc/view', {
+      fetchImpl,
+      allowPrivateTargets: true,
+    });
 
     expect(result).toEqual({ status: 'warn', detail: 'restricted' });
     expect(server.requests).toHaveLength(1);
@@ -259,19 +265,19 @@ describe('checkTarget platforms', () => {
     const fetchImpl = rewriteFetch({ 'drive.google.com': server.baseUrl });
     const url = 'https://drive.google.com/file/d/abc/view';
 
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'ok',
       detail: 'file reachable',
     });
 
     status = 403;
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'warn',
       detail: 'access denied',
     });
 
     status = 404;
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'error',
       detail: 'deleted',
     });
@@ -286,19 +292,19 @@ describe('checkTarget platforms', () => {
     const fetchImpl = rewriteFetch({ 'www.loom.com': server.baseUrl });
     const url = 'https://www.loom.com/share/abc';
 
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'ok',
       detail: 'video reachable',
     });
 
     status = 403;
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'warn',
       detail: 'private',
     });
 
     status = 404;
-    await expect(checkTarget(url, { fetchImpl })).resolves.toEqual({
+    await expect(checkTarget(url, { fetchImpl, allowPrivateTargets: true })).resolves.toEqual({
       status: 'error',
       detail: 'deleted',
     });

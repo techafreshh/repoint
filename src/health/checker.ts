@@ -1,4 +1,4 @@
-import { hostOf } from './http.js';
+import { blockedTargetDetail, hostOf } from './http.js';
 import { checkDrive } from './platforms/drive.js';
 import { checkGeneric } from './platforms/generic.js';
 import { checkLoom } from './platforms/loom.js';
@@ -31,6 +31,8 @@ export async function checkTarget(
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return { status: 'error', detail: 'unsupported protocol' };
   }
+  const blocked = await blockedTargetDetail(parsed, options);
+  if (blocked !== null) return { status: 'error', detail: blocked };
 
   switch (detectPlatform(hostOf(parsed))) {
     case 'youtube':
