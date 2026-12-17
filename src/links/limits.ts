@@ -34,3 +34,15 @@ export function assertCanCreateLink(db: Db, check: LimitCheck): void {
   if (planForUser(db, check.userId) !== 'free') return;
   if (activeLinkCount(db, check.userId) >= check.freeLinkLimit) throw new FreeLinkLimitError();
 }
+
+export interface RepointLimitCheck {
+  userId: number;
+  repointCount: number;
+  repointLimit: number;
+}
+
+/** Creation never counts against the repoint allowance; only swaps do. */
+export function canRepoint(db: Db, check: RepointLimitCheck): boolean {
+  if (planForUser(db, check.userId) !== 'free') return true;
+  return check.repointCount < check.repointLimit;
+}
