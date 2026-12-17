@@ -9,7 +9,18 @@ describe('loadConfig', () => {
     expect(config.baseUrl).toBe('http://localhost:3000');
     expect(config.devAuth).toBe(false);
     expect(config.freeRepointLimit).toBe(3);
-    expect(config.sessionSecret.length).toBeGreaterThan(16);
+    expect(config.sessionSecret).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('keeps the ephemeral session secret stable within a process', () => {
+    expect(loadConfig({ NODE_ENV: 'test' }).sessionSecret).toBe(
+      loadConfig({ NODE_ENV: 'test' }).sessionSecret,
+    );
+  });
+
+  it('honors an explicit SESSION_SECRET outside production', () => {
+    const config = loadConfig({ NODE_ENV: 'development', SESSION_SECRET: 'an-explicit-dev-secret' });
+    expect(config.sessionSecret).toBe('an-explicit-dev-secret');
   });
 
   it('reads PORT into the default BASE_URL and strips trailing slashes', () => {
