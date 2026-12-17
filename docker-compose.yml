@@ -8,6 +8,8 @@ services:
       DATABASE_PATH: /data/repoint.db
       BASE_URL: ${BASE_URL:-http://localhost}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       TRUST_PROXY: "1"
     volumes:
       - repoint-data:/data

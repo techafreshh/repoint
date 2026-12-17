@@ -34,6 +34,8 @@ export default defineConfig({
       DATABASE_PATH: './data/e2e.db',
       BASE_URL: `http://127.0.0.1:${port}`,
       SESSION_SECRET: sessionSecret,
+      GITHUB_CLIENT_ID: 'e2e-client-id',
+      GITHUB_CLIENT_SECRET: 'e2e-client-secret',
       DEV_AUTH: '1',
       NODE_ENV: 'development',
     },

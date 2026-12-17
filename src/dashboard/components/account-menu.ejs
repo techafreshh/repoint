@@ -31,12 +31,16 @@
       <a href="/docs" class="menu-item">Docs</a>
     </div>
     <div class="border-t border-border p-1">
-      <% if (!signedIn && devAuth) { %>
+      <% if (!signedIn) { %>
+      <a href="/login" class="menu-item">Sign in with GitHub</a>
+      <% if (devAuth) { %>
       <a href="/dev-login" class="menu-item">Continue as dev user</a>
-      <% } else if (!signedIn) { %>
-      <span class="menu-item" aria-disabled="true">GitHub sign-in soon</span>
+      <% } %>
       <% } else { %>
       <a href="/dashboard" class="menu-item">Your links</a>
+      <form method="post" action="/logout">
+        <button type="submit" class="menu-item w-full text-left">Sign out</button>
+      </form>
       <% } %>
     </div>
   </div>

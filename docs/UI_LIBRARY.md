@@ -16,6 +16,7 @@ the components actually installed; `DESIGN.md` owns the visual contract.
 - Version: **Preline 5.1.0**, installed with `npm install preline@5.1.0`.
 - Entry: `src/dashboard/styles/app.css` imports `preline/variants.css` only. Preline's own theme palette is not imported; every pattern is restyled with the DESIGN.md tokens.
 - Installed components (free blocks only): navbar/header, dropdown, card, button, alert, badge, form controls (input, label, hint), skeleton.
+- Login page (`/login`, issue #5): reuses the card, button and alert patterns above; no new component or library. The GitHub control is a primary-button link with a click-time `Redirecting...` label from `public/js/login.js`.
 - JavaScript: no Preline JS plugin is bundled. The account-menu dropdown uses Preline's `.hs-dropdown*` markup and `hs-dropdown-open` variant, driven by the first-party `public/js/account-menu.js` disclosure script (toggle, outside click, Escape, focus return).
 
 ## Not used

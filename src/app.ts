@@ -1,8 +1,10 @@
+import { parse as parseQuery } from 'node:querystring';
 import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { registerDevAuthRoutes } from './auth/dev.js';
+import { registerAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { registerDashboardRoutes } from './dashboard/routes.js';
 import type { Db } from './db/client.js';
@@ -30,15 +32,28 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         ? false
         : {
             level: 'info',
-            // Never log client addresses or cookies.
+            // Never log client addresses, cookies or query strings: the
+            // OAuth callback carries a code and state in the query.
             serializers: {
-              req: (request: { method: string; url: string }) => ({ method: request.method, url: request.url }),
+              req: (request: { method: string; url: string }) => ({
+                method: request.method,
+                url: request.url.split('?')[0],
+              }),
               res: (reply: { statusCode: number }) => ({ statusCode: reply.statusCode }),
             },
           },
   });
 
   await app.register(cookie);
+  // HTML forms (the sign-out button) submit urlencoded bodies; Fastify only
+  // parses JSON and text out of the box.
+  app.addContentTypeParser(
+    'application/x-www-form-urlencoded',
+    { parseAs: 'string' },
+    (_request, body, done) => {
+      done(null, parseQuery(typeof body === 'string' ? body : body.toString('utf8')));
+    },
+  );
   await app.register(fastifyStatic, {
     root: fileURLToPath(new URL('../public', import.meta.url)),
     prefix: '/static/',
@@ -47,6 +62,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerSecurityHeaders(app);
   registerHealthRoutes(app, deps);
   registerDevAuthRoutes(app, deps);
+  registerAuthRoutes(app, deps);
   registerLinkRoutes(app, deps);
   registerDashboardRoutes(app, deps);
 
