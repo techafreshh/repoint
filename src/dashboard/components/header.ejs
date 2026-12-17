@@ -1,0 +1,42 @@
+<a
+  href="#main"
+  class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:border focus:border-border focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink"
+  >Skip to content</a
+>
+<header class="border-b border-border bg-surface">
+  <div class="mx-auto flex h-14 w-full max-w-shell items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
+    <a
+      href="/"
+      class="inline-flex shrink-0 items-center gap-2 rounded-control transition-opacity duration-150 ease-out hover:opacity-80 motion-reduce:transition-none"
+      aria-label="Repoint home"
+    >
+      <span
+        class="grid size-8 place-items-center rounded-control bg-accent font-mono text-sm font-semibold text-accent-ink"
+        aria-hidden="true"
+        >R</span
+      >
+      <span class="text-base font-semibold tracking-tight">Repoint</span>
+    </a>
+
+    <nav id="primary-nav" aria-label="Primary" class="hidden items-center gap-1 sm:flex">
+      <a href="/dashboard" class="nav-link" <% if (current === 'dashboard') { %>aria-current="page"<% } %>>Dashboard</a>
+      <a href="/docs" class="nav-link" <% if (current === 'docs') { %>aria-current="page"<% } %>>Docs</a>
+    </nav>
+
+    <div class="flex items-center gap-1">
+      <button
+        type="button"
+        data-theme-toggle
+        class="btn btn-ghost size-10 p-0 sm:size-8"
+        aria-label="Dark theme"
+        aria-pressed="false"
+      >
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none" />
+        </svg>
+      </button>
+      <%- include('account-menu') %>
+    </div>
+  </div>
+</header>
