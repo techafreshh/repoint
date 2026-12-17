@@ -22,6 +22,7 @@ export async function checkTarget(
   url: string,
   options: CheckTargetOptions = {},
 ): Promise<HealthResult> {
+  if (options.signal?.aborted === true) return { status: 'warn', detail: 'check aborted' };
   let parsed: URL;
   try {
     parsed = new URL(url);

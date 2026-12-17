@@ -32,7 +32,7 @@ export async function checkGeneric(
       return { status: 'ok', detail: `redirects to ${hostOf(next)}` };
     }
   } catch (error) {
-    if (error instanceof ProbeError && error.kind === 'timeout') {
+    if (error instanceof ProbeError && (error.kind === 'timeout' || error.kind === 'aborted')) {
       return failureFrom(error, options.timeoutMs);
     }
     // A HEAD that fails at the transport level may still be a live page; the
