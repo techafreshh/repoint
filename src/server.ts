@@ -16,7 +16,7 @@ async function main(): Promise<void> {
     onError: (error) => app.log.error({ err: error }, 'target health re-check failed'),
   });
   app.addHook('onClose', async () => {
-    recheck.stop();
+    await recheck.stop();
   });
 
   process.once('SIGINT', () => {

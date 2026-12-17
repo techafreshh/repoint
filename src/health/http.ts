@@ -15,7 +15,7 @@ export const MAX_REDIRECTS = 5;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
-export type ProbeErrorKind = 'timeout' | 'network' | 'blocked';
+export type ProbeErrorKind = 'timeout' | 'network' | 'blocked' | 'aborted';
 
 export class ProbeError extends Error {
   readonly kind: ProbeErrorKind;
@@ -76,11 +76,16 @@ export async function probe(target: string | URL, options: ProbeOptions = {}): P
   const followRedirects = options.followRedirects ?? true;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const signal =
+    options.signal === undefined
+      ? controller.signal
+      : AbortSignal.any([controller.signal, options.signal]);
   let current = new URL(target);
   let redirects = 0;
 
   try {
     for (;;) {
+      if (aborted(options.signal)) throw new ProbeError('aborted', 'probe aborted');
       const blocked = await blockedTargetDetail(current, policy);
       if (blocked !== null) throw new ProbeError('blocked', blocked);
       let response: Response;
@@ -89,7 +94,7 @@ export async function probe(target: string | URL, options: ProbeOptions = {}): P
           method: options.method ?? 'GET',
           redirect: 'manual',
           credentials: 'omit',
-          signal: controller.signal,
+          signal,
           headers: {
             'user-agent': BROWSER_USER_AGENT,
             accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -98,6 +103,7 @@ export async function probe(target: string | URL, options: ProbeOptions = {}): P
           },
         });
       } catch (error) {
+        if (aborted(options.signal)) throw new ProbeError('aborted', 'probe aborted');
         if (controller.signal.aborted) throw new ProbeError('timeout', `timeout after ${timeoutMs}ms`);
         throw new ProbeError('network', networkCode(error));
       }
@@ -139,6 +145,9 @@ export async function probe(target: string | URL, options: ProbeOptions = {}): P
 }
 
 export function failureFrom(error: unknown, timeoutMs: number = DEFAULT_TIMEOUT_MS): HealthResult {
+  if (error instanceof ProbeError && error.kind === 'aborted') {
+    return { status: 'warn', detail: 'check aborted' };
+  }
   if (error instanceof ProbeError && error.kind === 'timeout') {
     return { status: 'warn', detail: `timeout after ${timeoutMs}ms` };
   }
@@ -164,6 +173,12 @@ async function discardBody(response: Response): Promise<void> {
     // The probe only needs the status line and headers; a body that cannot be
     // cancelled says nothing about target health.
   }
+}
+
+function aborted(signal: AbortSignal | undefined): boolean {
+  // A helper, not `signal?.aborted === true` inline: TypeScript keeps the
+  // loop-top narrowing across awaits, which would hide the post-await check.
+  return signal?.aborted === true;
 }
 
 function networkCode(error: unknown): string {

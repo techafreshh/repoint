@@ -9,9 +9,19 @@ import {
   startHealthRecheck,
   type RecheckSummary,
 } from '../../src/health/recheck.js';
+import type { HealthResult } from '../../src/health/types.js';
 
 const NOW = new Date('2030-01-01T00:00:00.000Z');
 const OLD = '2020-01-01T00:00:00.000Z';
+
+/** Polls a condition instead of guessing a fixed delay. */
+async function until(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 1_000; attempt += 1) {
+    if (condition()) return;
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  throw new Error('condition not met');
+}
 
 let dir: string;
 let db: Db;
@@ -157,6 +167,30 @@ describe('recheckActiveTargets', () => {
       checkedAt: NOW.toISOString(),
     });
   });
+
+  it('does nothing when the signal is already aborted', async () => {
+    const target = seedTarget('https://fixture.test/aborted', { checkedAt: OLD });
+    const controller = new AbortController();
+    controller.abort();
+    const seen: string[] = [];
+
+    const summary = await recheckActiveTargets(db, {
+      signal: controller.signal,
+      check: async (url) => {
+        seen.push(url);
+        return { status: 'ok', detail: 'should not run' };
+      },
+      now: () => NOW,
+    });
+
+    expect(seen).toEqual([]);
+    expect(summary).toEqual({ checked: 0, updated: 0, failed: 0 });
+    expect(healthRow(target.targetId)).toEqual({
+      status: 'ok',
+      detail: 'old detail',
+      checkedAt: OLD,
+    });
+  });
 });
 
 describe('startHealthRecheck', () => {
@@ -204,6 +238,64 @@ describe('startHealthRecheck', () => {
     await firstRun;
     handle.stop();
     await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(runs).toBe(1);
+  });
+
+  it('stop aborts the in-flight pass and resolves only after it settles', async () => {
+    const first = seedTarget('https://fixture.test/first');
+    seedTarget('https://fixture.test/second');
+
+    let release: (result: HealthResult) => void = () => {};
+    const gate = new Promise<HealthResult>((resolve) => {
+      release = resolve;
+    });
+    const seen: Array<{ url: string; signal: AbortSignal | undefined }> = [];
+    const handle = startHealthRecheck(db, {
+      intervalMs: 60_000,
+      now: () => NOW,
+      check: async (url, options) => {
+        seen.push({ url, signal: options?.signal });
+        return gate;
+      },
+    });
+
+    await until(() => seen.length === 1);
+    let stopped = false;
+    const stop = handle.stop().then(() => {
+      stopped = true;
+    });
+
+    expect(seen[0]?.signal?.aborted).toBe(true);
+    expect(stopped).toBe(false);
+
+    release({ status: 'ok', detail: 'late' });
+    await stop;
+
+    expect(stopped).toBe(true);
+    expect(seen.map((entry) => entry.url)).toEqual(['https://fixture.test/first']);
+    expect(healthRow(first.targetId)).toEqual({ status: null, detail: null, checkedAt: null });
+  });
+
+  it('stop is idempotent', async () => {
+    seedTarget('https://fixture.test/idempotent');
+
+    let runs = 0;
+    let resolveFirst: () => void = () => {};
+    const firstRun = new Promise<void>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const handle = startHealthRecheck(db, {
+      intervalMs: 60_000,
+      check: async () => ({ status: 'ok', detail: 'fine' }),
+      onRun: () => {
+        runs += 1;
+        resolveFirst();
+      },
+    });
+
+    await firstRun;
+    await expect(handle.stop()).resolves.toBeUndefined();
+    await expect(handle.stop()).resolves.toBeUndefined();
     expect(runs).toBe(1);
   });
 });

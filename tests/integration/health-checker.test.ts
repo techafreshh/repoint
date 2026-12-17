@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import { checkTarget } from '../../src/health/checker.js';
@@ -199,6 +199,26 @@ describe('checkTarget', () => {
       status: 'error',
       detail: 'unsupported protocol',
     });
+  });
+
+  it('cancels an in-flight probe when the caller aborts', async () => {
+    const server = await fixture((_request, _response) => {
+      // Never answer: only the caller's abort can end this probe.
+    });
+    const controller = new AbortController();
+
+    const pending = checkTarget(`${server.baseUrl}/hang`, {
+      allowPrivateTargets: true,
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(server.requests).toHaveLength(1));
+
+    const started = Date.now();
+    controller.abort();
+    await expect(pending).resolves.toEqual({ status: 'warn', detail: 'check aborted' });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    // The aborted HEAD must not fall back to the ranged GET.
+    expect(server.requests).toHaveLength(1);
   });
 });
 
