@@ -8,6 +8,7 @@ FROM deps AS build
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 COPY views ./views
+COPY public ./public
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runtime
