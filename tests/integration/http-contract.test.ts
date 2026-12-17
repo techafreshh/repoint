@@ -43,6 +43,20 @@ async function createWalk(cookie: string): Promise<Response> {
   });
 }
 
+function directives(header: string | null): Record<string, string> {
+  if (!header) throw new Error('missing content-security-policy header');
+  return Object.fromEntries(
+    header
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const [name, ...values] = part.split(/\s+/);
+        return [name, values.join(' ')];
+      }),
+  );
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-http-'));
   db = openDb(join(dir, 'test.db'));
@@ -135,5 +149,48 @@ describe('walking skeleton over HTTP', () => {
   it('404s an unknown slug', async () => {
     const response = await fetch(`${baseUrl}/missing`, { redirect: 'manual' });
     expect(response.status).toBe(404);
+  });
+});
+
+describe('security headers', () => {
+  it('sends the same-origin CSP on pages, JSON, redirects, 404s and static assets', async () => {
+    await createWalk(await devLogin());
+    const responses = [
+      await fetch(`${baseUrl}/`),
+      await fetch(`${baseUrl}/healthz`),
+      await fetch(`${baseUrl}/walk`, { redirect: 'manual' }),
+      await fetch(`${baseUrl}/missing`, { redirect: 'manual' }),
+      await fetch(`${baseUrl}/static/js/theme.js`),
+    ];
+
+    for (const response of responses) {
+      const raw = response.headers.get('content-security-policy');
+      const policy = directives(raw);
+      expect(policy['default-src']).toBe("'self'");
+      expect(policy['script-src']).toBe("'self'");
+      expect(policy['style-src']).toBe("'self'");
+      expect(policy['form-action']).toBe("'self'");
+      expect(policy['object-src']).toBe("'none'");
+      expect(policy['base-uri']).toBe("'none'");
+      expect(policy['frame-ancestors']).toBe("'none'");
+      expect(raw).not.toMatch(/unsafe-inline|unsafe-eval/);
+      expect(raw).not.toContain('*');
+    }
+  });
+
+  it('renders no inline scripts', async () => {
+    const cookie = await devLogin();
+    const pages: { path: string; headers: Record<string, string> }[] = [
+      { path: '/', headers: {} },
+      { path: '/dashboard', headers: { cookie } },
+      { path: '/missing', headers: {} },
+    ];
+
+    for (const page of pages) {
+      const response = await fetch(`${baseUrl}${page.path}`, { headers: page.headers });
+      const body = await response.text();
+      expect(body).toContain('/static/js/theme.js');
+      expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    }
   });
 });

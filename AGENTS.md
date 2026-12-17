@@ -52,6 +52,7 @@ src/db/              connection, migrations runner, src/db/migrations/*.sql
 src/auth/            GitHub OAuth, session store, CSRF
 src/links/           slug rules, create/delete, repoint transaction, plan limits
 src/redirect/        public GET|HEAD /:slug hot path
+src/security/        response security headers (Content-Security-Policy)
 src/hits/            raw hit insert, bot rules, dedupe, retention
 src/health/          target health checks (YouTube, Drive, Loom, generic) and /healthz
 src/dashboard/       server-rendered pages (EJS)
@@ -86,6 +87,8 @@ Split modules before they reach the cap.
 - SQLite: `journal_mode=WAL`, `foreign_keys=ON`, prepared statements only.
 - Auth: `HttpOnly; Secure; SameSite=Lax` session cookie, CSRF token on every
   mutation, ownership check on every link mutation.
+- Every response carries the same-origin CSP from `src/security`; inline
+  scripts are not allowed (the theme bootstrap lives in `public/js/theme.js`).
 - HTML: escaped EJS output (`<%=`); never `<%-` with user data.
 - UI: Tailwind only, follow `DESIGN.md`; the approved component library and its
   rationale live in `docs/UI_LIBRARY.md`. Dashboard is EJS - do not introduce

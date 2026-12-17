@@ -34,3 +34,30 @@ test('changed routes fit a 390px viewport', async ({ page }) => {
     expect(overflow, `${path} overflows horizontally`).toBeLessThanOrEqual(0);
   }
 });
+
+test('the strict CSP raises no violations and the theme still persists', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /content security policy|refused to/i.test(message.text())) {
+      violations.push(message.text());
+    }
+  });
+  page.on('pageerror', (error) => violations.push(error.message));
+
+  await page.goto('/dev-login');
+  const html = page.locator('html');
+  const initial = await html.getAttribute('data-theme');
+  expect(['dark', 'light']).toContain(initial);
+  const flipped = initial === 'dark' ? 'light' : 'dark';
+
+  await page.locator('[data-theme-toggle]').click();
+  await expect(html).toHaveAttribute('data-theme', flipped);
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', flipped);
+
+  for (const path of ['/', '/dashboard', '/no-such-link-xyz']) {
+    await page.goto(path);
+  }
+
+  expect(violations).toEqual([]);
+});
