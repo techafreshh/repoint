@@ -19,7 +19,7 @@ function renderFile(filename: string, data: Record<string, unknown>, root: strin
  * input.
  */
 export function renderView(name: string, data: Record<string, unknown> = {}): string {
-  const model = { signedIn: false, current: '', user: null, devAuth: false, ...data };
+  const model = { signedIn: false, current: '', user: null, devAuth: false, csrfToken: '', ...data };
   const content = renderFile(join(VIEWS_DIR, `${name}.ejs`), model, VIEWS_DIR);
   return renderFile(LAYOUT_FILE, { ...model, content }, DASHBOARD_DIR);
 }

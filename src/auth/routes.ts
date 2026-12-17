@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
+import { sendRateLimited, type RateLimits } from '../security/rate-limit.js';
 import { renderView } from '../views/render.js';
 import {
   buildAuthorizeUrl,
@@ -28,6 +29,7 @@ const OAUTH_STATE_TTL_SECONDS = 10 * 60;
 interface AuthDeps {
   db: Db;
   config: Config;
+  limits: RateLimits;
 }
 
 interface LoginError {
@@ -85,6 +87,9 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   });
 
   app.get('/auth/github', async (request, reply) => {
+    const limit = deps.limits.authAttempt(request.ip);
+    if (!limit.allowed) return sendRateLimited(reply, limit);
+
     const state = randomBytes(32).toString('base64url');
     reply.setCookie(OAUTH_STATE_COOKIE, state, {
       path: OAUTH_STATE_PATH,
@@ -108,6 +113,9 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   });
 
   app.get('/auth/github/callback', async (request, reply) => {
+    const limit = deps.limits.authAttempt(request.ip);
+    if (!limit.allowed) return sendRateLimited(reply, limit);
+
     // Single-use: the state cookie is cleared on every callback outcome.
     reply.clearCookie(OAUTH_STATE_COOKIE, { path: OAUTH_STATE_PATH });
 

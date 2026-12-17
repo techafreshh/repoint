@@ -9,6 +9,7 @@ import { createSession, SESSION_TTL_MS } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
+import { fetchCsrfToken } from '../helpers/csrf.js';
 
 type InjectResponse = Awaited<ReturnType<FastifyInstance['inject']>>;
 
@@ -289,7 +290,11 @@ describe('POST /logout', () => {
     expect(cookie).toMatch(/^repoint_session=.+/);
     expect(count('sessions')).toBe(1);
 
-    const logout = await app.inject({ method: 'POST', url: '/logout', headers: { cookie } });
+    const logout = await app.inject({
+      method: 'POST',
+      url: '/logout',
+      headers: { cookie, 'x-csrf-token': await fetchCsrfToken(app, cookie) },
+    });
     expect(logout.statusCode).toBe(302);
     expect(logout.headers.location).toBe('/');
     expect(cookiePair(setCookies(logout), 'repoint_session')).toBe('repoint_session=');
@@ -313,7 +318,7 @@ describe('POST /logout', () => {
       method: 'POST',
       url: '/logout',
       headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
-      payload: '',
+      payload: `_csrf=${encodeURIComponent(await fetchCsrfToken(app, cookie))}`,
     });
     expect(response.statusCode).toBe(302);
     expect(response.headers.location).toBe('/');

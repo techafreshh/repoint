@@ -69,7 +69,7 @@ docker compose down
 Names only - values are never committed. See `.env.example`:
 `DATABASE_PATH`, `BASE_URL`, `PORT`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
 `SESSION_SECRET`, `IP_HASH_SECRET`, `RETENTION_DAYS`, `FREE_LINK_LIMIT`,
-`FREE_REPOINT_LIMIT`, `DEV_AUTH`, `TRUST_PROXY`, `ADMIN_GITHUB_LOGINS`.
+`FREE_REPOINT_LIMIT`, `CREATE_RATE_LIMIT`, `DEV_AUTH`, `TRUST_PROXY`, `ADMIN_GITHUB_LOGINS`.
 
 `SESSION_SECRET` is required when `NODE_ENV=production`; development and test
 fall back to an ephemeral per-process secret so a clean clone boots (dev

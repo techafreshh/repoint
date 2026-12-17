@@ -8,6 +8,9 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().min(1).default('./data/repoint.db'),
   BASE_URL: z.string().optional(),
   SESSION_SECRET: z.string().min(16).optional(),
+  // An empty value means "not configured", not "the empty secret".
+  IP_HASH_SECRET: z.preprocess((value) => (value === '' ? undefined : value), z.string().min(16).optional()),
+  CREATE_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   GITHUB_CLIENT_ID: z.string().trim().optional(),
   GITHUB_CLIENT_SECRET: z.string().trim().optional(),
   DEV_AUTH: z.string().optional(),
@@ -24,6 +27,8 @@ export interface Config {
   databasePath: string;
   baseUrl: string;
   sessionSecret: string;
+  ipHashSecret: string;
+  createRateLimit: number;
   githubClientId: string;
   githubClientSecret: string;
   devAuth: boolean;
@@ -38,6 +43,8 @@ export interface Config {
 // The fallback is generated once per process, so development sessions do not
 // survive a restart; production still refuses to boot without an explicit one.
 const EPHEMERAL_SESSION_SECRET = randomBytes(32).toString('hex');
+// Independent of SESSION_SECRET so rotating sessions does not reset rate-limit keys.
+const EPHEMERAL_IP_HASH_SECRET = randomBytes(32).toString('hex');
 
 export function parseBooleanFlag(value: string | undefined, name: string): boolean {
   if (value === undefined || value === '' || value === '0' || value === 'false') return false;
@@ -82,6 +89,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     databasePath: data.DATABASE_PATH,
     baseUrl: normalizeBaseUrl(data.BASE_URL, data.PORT),
     sessionSecret: data.SESSION_SECRET ?? EPHEMERAL_SESSION_SECRET,
+    ipHashSecret: data.IP_HASH_SECRET ?? EPHEMERAL_IP_HASH_SECRET,
+    createRateLimit: data.CREATE_RATE_LIMIT,
     githubClientId: data.GITHUB_CLIENT_ID ?? '',
     githubClientSecret: data.GITHUB_CLIENT_SECRET ?? '',
     devAuth,

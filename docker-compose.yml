@@ -10,6 +10,8 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      IP_HASH_SECRET: ${IP_HASH_SECRET:-}
+      CREATE_RATE_LIMIT: ${CREATE_RATE_LIMIT:-10}
       TRUST_PROXY: "1"
     volumes:
       - repoint-data:/data
