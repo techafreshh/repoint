@@ -176,7 +176,7 @@ describe('GET /docs', () => {
       payload: { slug: 'docs', targetUrl: 'https://example.com' },
     });
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toMatchObject({ error: 'invalid_slug' });
+    expect(response.json()).toEqual({ error: 'reserved_slug' });
   });
 });
 
@@ -214,13 +214,14 @@ describe('POST /api/links', () => {
     const post = async (payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: '/api/links', headers, payload });
 
-    expect((await post({ slug: 'ab', targetUrl: 'https://example.com' })).statusCode).toBe(400);
-    expect((await post({ slug: 'Walk', targetUrl: 'https://example.com' })).statusCode).toBe(400);
-    expect((await post({ slug: 'healthz', targetUrl: 'https://example.com' })).statusCode).toBe(400);
-    expect((await post({ slug: 'walk', targetUrl: 'javascript:alert(1)' })).statusCode).toBe(400);
-    expect((await post({ slug: 'walk', targetUrl: 'ftp://example.com' })).statusCode).toBe(400);
-    expect((await post({ slug: 'walk', targetUrl: `https://example.com/${'a'.repeat(2048)}` })).statusCode).toBe(400);
-    expect((await post({ targetUrl: 'https://example.com' })).statusCode).toBe(400);
+    expect((await post({ slug: 'ab', targetUrl: 'https://example.com' })).json()).toEqual({ error: 'invalid_slug' });
+    expect((await post({ slug: '-walk', targetUrl: 'https://example.com' })).json()).toEqual({ error: 'invalid_slug' });
+    expect((await post({ slug: 'healthz', targetUrl: 'https://example.com' })).json()).toEqual({ error: 'reserved_slug' });
+    expect((await post({ slug: 'walk', targetUrl: 'javascript:alert(1)' })).json()).toEqual({ error: 'invalid_target' });
+    expect((await post({ slug: 'walk', targetUrl: 'ftp://example.com' })).json()).toEqual({ error: 'invalid_target' });
+    expect((await post({ slug: 'walk', targetUrl: `https://example.com/${'a'.repeat(2048)}` })).json()).toEqual({
+      error: 'invalid_target',
+    });
   });
 
   it('requires a session', async () => {

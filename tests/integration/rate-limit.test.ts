@@ -24,6 +24,7 @@ function testConfig(databasePath: string): Config {
     SESSION_SECRET: randomBytes(32).toString('hex'),
     IP_HASH_SECRET: randomBytes(32).toString('hex'),
     DEV_AUTH: '1',
+    FREE_LINK_LIMIT: '100',
     FREE_REPOINT_LIMIT: '3',
   });
 }

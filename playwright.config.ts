@@ -31,7 +31,9 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       PORT: String(port),
-      DATABASE_PATH: './data/e2e.db',
+      // In-memory: a persisted e2e database would accumulate links and hit the
+      // free-plan limit on the second local run.
+      DATABASE_PATH: ':memory:',
       BASE_URL: `http://127.0.0.1:${port}`,
       SESSION_SECRET: sessionSecret,
       GITHUB_CLIENT_ID: 'e2e-client-id',

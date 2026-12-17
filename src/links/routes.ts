@@ -4,15 +4,16 @@ import { isSecureRequest, resolveSession, SESSION_COOKIE, setSessionCookie } fro
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { sendRateLimited, type RateLimits } from '../security/rate-limit.js';
-import { isHttpUrl, isValidSlug } from './slug.js';
+import { FreeLinkLimitError } from './limits.js';
+import { parseSlug } from './slug.js';
 import { createLink, SlugTakenError } from './service.js';
-
-const MAX_TARGET_LENGTH = 2048;
+import { parseExpiresAt, validateTarget } from './validation.js';
 
 const createLinkBody = z
   .object({
-    slug: z.string(),
+    slug: z.string().optional(),
     targetUrl: z.string(),
+    expiresAt: z.unknown().optional(),
     // Accepted so a form-encoded client can carry the CSRF token; the guard
     // reads it, the handler does not.
     _csrf: z.string().optional(),
@@ -48,39 +49,36 @@ export function registerLinkRoutes(
       });
     }
 
-    const { slug } = parsed.data;
-    const rawTarget = parsed.data.targetUrl.trim();
+    const { slug: rawSlug, targetUrl: rawTarget, expiresAt: rawExpiresAt } = parsed.data;
 
-    if (!isValidSlug(slug)) {
-      return reply.code(400).send({
-        error: 'invalid_slug',
-        message: 'Slug must be 3-40 characters of [a-z0-9-] and not a reserved route.',
-      });
+    // Validate in precedence order (slug, target, expiry) before the service's
+    // duplicate and plan checks, so the most specific error wins.
+    let slug: string | undefined;
+    if (rawSlug !== undefined) {
+      const parsedSlug = parseSlug(rawSlug);
+      if (!parsedSlug.ok) return reply.code(400).send({ error: parsedSlug.error });
+      slug = parsedSlug.slug;
     }
-    if (rawTarget.length === 0 || rawTarget.length > MAX_TARGET_LENGTH || !isHttpUrl(rawTarget)) {
-      return reply.code(400).send({
-        error: 'invalid_target',
-        message: 'Target must be an http(s) URL of at most 2048 characters.',
-      });
-    }
-
-    // Store the serialized URL: href percent-encodes non-ASCII and IDNA-encodes
-    // the host, so the target is always safe to echo in a Location header.
-    const targetUrl = new URL(rawTarget).href;
+    const target = validateTarget(rawTarget);
+    if (!target.ok) return reply.code(400).send({ error: target.error });
+    const expires = parseExpiresAt(rawExpiresAt);
+    if (!expires.ok) return reply.code(400).send({ error: expires.error });
 
     try {
       const link = createLink(deps.db, {
         userId: user.id,
         slug,
-        targetUrl,
+        targetUrl: target.url,
+        expiresAt: expires.expiresAt,
         baseUrl: deps.config.baseUrl,
         repointLimit: deps.config.freeRepointLimit,
+        freeLinkLimit: deps.config.freeLinkLimit,
       });
       return reply.code(201).send(link);
     } catch (error) {
-      if (error instanceof SlugTakenError) {
-        return reply.code(409).send({ error: 'slug_taken', message: error.message });
-      }
+      // Creation errors carry only the code; the UI owns the human copy.
+      if (error instanceof SlugTakenError) return reply.code(409).send({ error: 'slug_taken' });
+      if (error instanceof FreeLinkLimitError) return reply.code(409).send({ error: 'free_link_limit' });
       throw error;
     }
   });

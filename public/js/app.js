@@ -42,8 +42,19 @@
     }
   }
 
+  // Server codes are the contract; this is the only place they become copy.
+  var ERROR_COPY = {
+    invalid_slug: 'Slug must be 3-40 characters of a-z, 0-9 and hyphens, with no leading or trailing hyphen.',
+    reserved_slug: 'That slug is reserved. Pick another name.',
+    slug_taken: 'That slug is already taken. Pick another name.',
+    invalid_target: 'Target must be an http(s) URL of at most 2048 characters.',
+    invalid_expires_at: 'Expiry must be an ISO-8601 timestamp with a time zone.',
+    free_link_limit: 'The free plan allows one active link. Delete it or upgrade to create another.',
+    rate_limited: 'Too many attempts. Try again later.'
+  };
+
   function fieldFor(error) {
-    if (error === 'invalid_slug' || error === 'slug_taken') return fields.slug;
+    if (error === 'invalid_slug' || error === 'reserved_slug' || error === 'slug_taken') return fields.slug;
     if (error === 'invalid_target') return fields.targetUrl;
     return null;
   }
@@ -56,15 +67,16 @@
   });
 
   function showError(message, field) {
-    if (field) {
-      markInvalid(field, true);
-      field.focus();
+    if (field) markInvalid(field, true);
+    if (errorBox) {
+      // Show the live region before inserting text so assistive tech
+      // announces it; then move focus to the field or the alert.
+      errorBox.classList.remove('hidden');
+      errorBox.setAttribute('tabindex', '-1');
+      errorBox.textContent = message;
     }
-    if (!errorBox) return;
-    errorBox.textContent = message;
-    errorBox.classList.remove('hidden');
-    errorBox.setAttribute('tabindex', '-1');
-    if (!field) errorBox.focus();
+    if (field) field.focus();
+    else if (errorBox) errorBox.focus();
   }
 
   form.addEventListener('submit', async function (event) {
@@ -77,19 +89,22 @@
     submit.textContent = 'Creating…';
 
     try {
+      var payload = { targetUrl: form.elements.targetUrl.value.trim() };
+      var slug = form.elements.slug.value.trim();
+      if (slug) payload.slug = slug;
+
       var response = await fetch('/api/links', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken || '' },
-        body: JSON.stringify({
-          slug: form.elements.slug.value.trim(),
-          targetUrl: form.elements.targetUrl.value.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
-      var payload = await response.json().catch(function () {
+      var result = await response.json().catch(function () {
         return {};
       });
       if (!response.ok) {
-        showError(payload.message || 'Could not create the link.', fieldFor(payload.error));
+        var message =
+          (result.error && ERROR_COPY[result.error]) || result.message || 'Could not create the link.';
+        showError(message, fieldFor(result.error));
         return;
       }
       window.location.reload();
