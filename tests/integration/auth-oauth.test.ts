@@ -302,7 +302,7 @@ describe('POST /logout', () => {
 
     const after = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
     expect(after.statusCode).toBe(302);
-    expect(after.headers.location).toBe('/');
+    expect(after.headers.location).toBe('/login');
   });
 
   it('is idempotent without a session', async () => {
@@ -331,7 +331,7 @@ describe('session expiry', () => {
     const cookie = sessionCookieFor(insertUser(), Date.now() - SESSION_TTL_MS - 1_000);
     const response = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
     expect(response.statusCode).toBe(302);
-    expect(response.headers.location).toBe('/');
+    expect(response.headers.location).toBe('/login');
   });
 
   it('extends a near-expiry session on an authenticated request and re-issues the cookie', async () => {

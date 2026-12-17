@@ -1,0 +1,29 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const LINKS_DIR = join(ROOT, 'src', 'dashboard', 'links');
+
+describe('dashboard link templates', () => {
+  it.each(['page.ejs', 'create-form.ejs', 'list.ejs'])('ships %s', (file) => {
+    expect(existsSync(join(LINKS_DIR, file))).toBe(true);
+  });
+
+  it('copy:shell mirrors them into dist so the production image can render them', () => {
+    const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(scripts['copy:shell']).toContain('src/dashboard/links/*.ejs');
+    expect(scripts['copy:shell']).toContain('dist/dashboard/links');
+  });
+
+  it('keeps SQL and session logic out of the page body', () => {
+    for (const file of ['page.ejs', 'create-form.ejs', 'list.ejs']) {
+      const source = readFileSync(join(LINKS_DIR, file), 'utf8');
+      expect(source, file).not.toMatch(/\bSELECT\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b/);
+      expect(source, file).not.toContain('resolveSession');
+    }
+  });
+});

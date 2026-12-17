@@ -12,14 +12,29 @@ function renderFile(filename: string, data: Record<string, unknown>, root: strin
   return ejs.render(template, data, { filename, root });
 }
 
+/** Injects a page body into the shared app shell from src/dashboard/layout.ejs. */
+function renderWithLayout(
+  filename: string,
+  root: string,
+  data: Record<string, unknown>,
+): string {
+  const model = { signedIn: false, current: '', user: null, devAuth: false, csrfToken: '', ...data };
+  const content = renderFile(filename, model, root);
+  return renderFile(LAYOUT_FILE, { ...model, content }, DASHBOARD_DIR);
+}
+
 /**
- * Renders a page body from views/ and injects it into the shared app shell from
- * src/dashboard/layout.ejs. The shell lives next to the dashboard code it
- * belongs to; `content` is HTML from our own escaped templates, never user
- * input.
+ * Renders a page body from views/. `content` is HTML from our own escaped
+ * templates, never user input.
  */
 export function renderView(name: string, data: Record<string, unknown> = {}): string {
-  const model = { signedIn: false, current: '', user: null, devAuth: false, csrfToken: '', ...data };
-  const content = renderFile(join(VIEWS_DIR, `${name}.ejs`), model, VIEWS_DIR);
-  return renderFile(LAYOUT_FILE, { ...model, content }, DASHBOARD_DIR);
+  return renderWithLayout(join(VIEWS_DIR, `${name}.ejs`), VIEWS_DIR, data);
+}
+
+/**
+ * Renders a dashboard-owned page body (src/dashboard/links/) so its partials
+ * ship with the dashboard code in the production image.
+ */
+export function renderDashboardPage(name: string, data: Record<string, unknown> = {}): string {
+  return renderWithLayout(join(DASHBOARD_DIR, `${name}.ejs`), DASHBOARD_DIR, data);
 }
