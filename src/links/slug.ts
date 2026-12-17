@@ -1,36 +1,60 @@
-export const SLUG_PATTERN = /^[a-z0-9-]{3,40}$/;
+import { randomInt } from 'node:crypto';
 
-// Route names a link must never shadow.
+/**
+ * One testable grammar: 3-40 characters of [a-z0-9-], no leading or trailing
+ * hyphen. Callers normalize case first, so the pattern itself is strict.
+ */
+export const SLUG_PATTERN = /^(?=.{3,40}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])$/;
+
+// Route names a link must never shadow: the issue's list plus paths this app
+// actually serves (docs is a page, css/js/robots.txt/favicon.ico are assets).
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'healthz',
-  'dev-login',
-  'dashboard',
-  'docs',
-  'api',
   'auth',
-  'login',
-  'logout',
+  'api',
+  'dashboard',
   'admin',
   'static',
+  'favicon',
+  'favicon.ico',
+  'manage',
+  'login',
+  'logout',
+  'links',
+  'dev-login',
+  'docs',
   'css',
   'js',
-  'favicon.ico',
   'robots.txt',
-  'manage',
 ]);
 
-export function isValidSlug(slug: string): boolean {
-  return SLUG_PATTERN.test(slug) && !RESERVED_SLUGS.has(slug);
+export type SlugError = 'invalid_slug' | 'reserved_slug';
+
+export type SlugResult = { ok: true; slug: string } | { ok: false; error: SlugError };
+
+export const GENERATED_SLUG_LENGTH = 8;
+const GENERATED_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/** Case is the only normalization: surrounding whitespace stays invalid. */
+export function normalizeSlug(raw: string): string {
+  return raw.toLowerCase();
 }
 
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+export function parseSlug(raw: string): SlugResult {
+  const slug = normalizeSlug(raw);
+  if (!SLUG_PATTERN.test(slug)) return { ok: false, error: 'invalid_slug' };
+  if (RESERVED_SLUGS.has(slug)) return { ok: false, error: 'reserved_slug' };
+  return { ok: true, slug };
+}
 
-export function isHttpUrl(value: string): boolean {
-  if (CONTROL_CHARS.test(value)) return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
+/** Random 8-character slug; collision retries belong to the creation service. */
+export function generateSlug(): string {
+  let slug: string;
+  do {
+    slug = '';
+    for (let index = 0; index < GENERATED_SLUG_LENGTH; index += 1) {
+      slug += GENERATED_ALPHABET.charAt(randomInt(GENERATED_ALPHABET.length));
+    }
+  } while (RESERVED_SLUGS.has(slug));
+  return slug;
 }

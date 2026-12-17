@@ -127,16 +127,14 @@
               class="field"
               id="slug"
               name="slug"
-              required
-              minlength="3"
-              maxlength="40"
-              pattern="[a-z0-9-]{3,40}"
               autocomplete="off"
               spellcheck="false"
               placeholder="acme-demo"
               aria-describedby="slug-hint"
             />
-            <p id="slug-hint" class="hint">3-40 characters: a-z, 0-9 and hyphens.</p>
+            <p id="slug-hint" class="hint">
+              3-40 characters: a-z, 0-9 and hyphens. Leave blank for a random 8-character slug.
+            </p>
           </div>
           <div>
             <label class="label" for="targetUrl">Target URL</label>
