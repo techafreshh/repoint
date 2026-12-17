@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig, parseBooleanFlag } from '../../src/config.js';
+
+describe('loadConfig', () => {
+  it('applies development defaults for a clean clone', () => {
+    const config = loadConfig({ NODE_ENV: 'test' });
+    expect(config.port).toBe(3000);
+    expect(config.databasePath).toBe('./data/repoint.db');
+    expect(config.baseUrl).toBe('http://localhost:3000');
+    expect(config.devAuth).toBe(false);
+    expect(config.freeRepointLimit).toBe(3);
+    expect(config.sessionSecret.length).toBeGreaterThan(16);
+  });
+
+  it('reads PORT into the default BASE_URL and strips trailing slashes', () => {
+    const config = loadConfig({ NODE_ENV: 'test', PORT: '4100', BASE_URL: 'https://repoint.example.com///' });
+    expect(config.port).toBe(4100);
+    expect(config.baseUrl).toBe('https://repoint.example.com');
+    expect(loadConfig({ NODE_ENV: 'test', PORT: '4100' }).baseUrl).toBe('http://localhost:4100');
+  });
+
+  it('accepts 1/true for DEV_AUTH and rejects other values', () => {
+    expect(loadConfig({ NODE_ENV: 'test', DEV_AUTH: '1' }).devAuth).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'test', DEV_AUTH: 'true' }).devAuth).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'test', DEV_AUTH: '0' }).devAuth).toBe(false);
+    expect(() => parseBooleanFlag('yes', 'DEV_AUTH')).toThrow(/DEV_AUTH/);
+  });
+
+  it('requires SESSION_SECRET in production', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/SESSION_SECRET/);
+    expect(
+      loadConfig({ NODE_ENV: 'production', SESSION_SECRET: 'a-production-secret-value' }).sessionSecret,
+    ).toBe('a-production-secret-value');
+  });
+
+  it('rejects a non-http BASE_URL', () => {
+    expect(() => loadConfig({ NODE_ENV: 'test', BASE_URL: 'ftp://example.com' })).toThrow(/BASE_URL/);
+  });
+});

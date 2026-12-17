@@ -1,0 +1,84 @@
+import { existsSync } from 'node:fs';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_PATH: z.string().min(1).default('./data/repoint.db'),
+  BASE_URL: z.string().optional(),
+  SESSION_SECRET: z.string().min(16).optional(),
+  DEV_AUTH: z.string().optional(),
+  TRUST_PROXY: z.string().optional(),
+  RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+  FREE_LINK_LIMIT: z.coerce.number().int().nonnegative().default(1),
+  FREE_REPOINT_LIMIT: z.coerce.number().int().nonnegative().default(3),
+  ADMIN_GITHUB_LOGINS: z.string().default(''),
+});
+
+export interface Config {
+  nodeEnv: 'development' | 'test' | 'production';
+  port: number;
+  databasePath: string;
+  baseUrl: string;
+  sessionSecret: string;
+  devAuth: boolean;
+  trustProxy: boolean;
+  retentionDays: number;
+  freeLinkLimit: number;
+  freeRepointLimit: number;
+  adminGithubLogins: string[];
+}
+
+// A clean clone must boot without a .env, but production must never inherit
+// the development secret.
+const DEV_SESSION_SECRET = 'dev-only-insecure-session-secret-change-me';
+
+export function parseBooleanFlag(value: string | undefined, name: string): boolean {
+  if (value === undefined || value === '' || value === '0' || value === 'false') return false;
+  if (value === '1' || value === 'true') return true;
+  throw new Error(`${name} must be one of 1, 0, true or false`);
+}
+
+function normalizeBaseUrl(raw: string | undefined, port: number): string {
+  const value = (raw ?? `http://localhost:${port}`).replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error('BASE_URL must be an absolute http(s) URL');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('BASE_URL must be an absolute http(s) URL');
+  }
+  return value;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv): Config {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(`Invalid environment: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
+  }
+  const data = parsed.data;
+
+  if (data.NODE_ENV === 'production' && !data.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET is required when NODE_ENV=production');
+  }
+
+  return {
+    nodeEnv: data.NODE_ENV,
+    port: data.PORT,
+    databasePath: data.DATABASE_PATH,
+    baseUrl: normalizeBaseUrl(data.BASE_URL, data.PORT),
+    sessionSecret: data.SESSION_SECRET ?? DEV_SESSION_SECRET,
+    devAuth: parseBooleanFlag(data.DEV_AUTH, 'DEV_AUTH'),
+    trustProxy: parseBooleanFlag(data.TRUST_PROXY, 'TRUST_PROXY'),
+    retentionDays: data.RETENTION_DAYS,
+    freeLinkLimit: data.FREE_LINK_LIMIT,
+    freeRepointLimit: data.FREE_REPOINT_LIMIT,
+    adminGithubLogins: data.ADMIN_GITHUB_LOGINS.split(',').map((login) => login.trim()).filter(Boolean),
+  };
+}
+
+export function loadEnvFile(path = '.env'): void {
+  if (existsSync(path)) process.loadEnvFile(path);
+}

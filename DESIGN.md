@@ -128,7 +128,7 @@ Color is never the only signal: every state also carries an icon or a label.
 
 ## 3. Typography
 
-- **UI:** `Inter`, fallback `system-ui, -apple-system, "Segoe UI", sans-serif`.
+- **UI:** `Inter`, fallback `ui-sans-serif, -apple-system, "Segoe UI", sans-serif`.
 - **Data:** `JetBrains Mono`, fallback `ui-monospace, "Cascadia Code", Consolas, monospace`.
   Used for slugs, URLs, target versions (`v2`), visitor hashes, timestamps,
   status codes and the raw-hit table.

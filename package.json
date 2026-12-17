@@ -1,0 +1,46 @@
+{
+  "name": "repoint",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One stable short link per submission, repointable to whatever target is current.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run build:css && tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json && npm run copy:migrations && npm run build:css",
+    "build:css": "mkdir -p public/css && tailwindcss -i ./src/styles/app.css -o ./public/css/app.css --minify",
+    "copy:migrations": "mkdir -p dist/db/migrations && cp src/db/migrations/*.sql dist/db/migrations/",
+    "start": "node dist/server.js",
+    "prestart": "npm run build",
+    "migrate": "tsx src/db/migrate-cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "better-sqlite3": "^13.2.0",
+    "ejs": "^3.1.10",
+    "fastify": "^5.12.10",
+    "preline": "^5.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/ejs": "^3.1.5",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}
