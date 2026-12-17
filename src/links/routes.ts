@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { findSessionUser, SESSION_COOKIE } from '../auth/session.js';
+import { isSecureRequest, resolveSession, SESSION_COOKIE, setSessionCookie } from '../auth/session.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { isHttpUrl, isValidSlug } from './slug.js';
@@ -17,14 +17,16 @@ const createLinkBody = z
 
 export function registerLinkRoutes(app: FastifyInstance, deps: { db: Db; config: Config }): void {
   app.post('/api/links', async (request, reply) => {
-    const user = findSessionUser(
+    const session = resolveSession(
       deps.db,
       deps.config.sessionSecret,
       request.cookies[SESSION_COOKIE],
     );
-    if (!user) {
+    if (!session) {
       return reply.code(401).send({ error: 'unauthorized', message: 'Sign in before creating a link.' });
     }
+    setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
+    const user = session.user;
 
     const parsed = createLinkBody.safeParse(request.body);
     if (!parsed.success) {

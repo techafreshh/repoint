@@ -22,12 +22,30 @@ Node.js 22 LTS, TypeScript (strict), Fastify 5, SQLite via `better-sqlite3`
 
 ```sh
 npm ci
-cp .env.example .env        # DEV_AUTH=1 lets you sign in without GitHub
+cp .env.example .env        # set GitHub OAuth credentials or keep DEV_AUTH=1
 npm run dev                # http://localhost:3000
 ```
 
-Sign in at `/dev-login`, then create a link from `/dashboard`. The design
-reference (tokens, type scale, components) lives at `/docs`.
+Sign in at `/login` with GitHub, or at `/dev-login` when `DEV_AUTH=1`. Then
+create a link from `/dashboard`. The design reference (tokens, type scale,
+components) lives at `/docs`.
+
+## Signing in
+
+Accounts come from a GitHub OAuth app with the `read:user` scope only. In
+GitHub, create the app with homepage `BASE_URL` and authorization callback
+`BASE_URL/auth/github/callback`, then set `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET`.
+
+- `GET /auth/github` starts the flow with a single-use `state` cookie.
+- `GET /auth/github/callback` validates `state`, exchanges the code server-side
+  and creates a session row.
+- Sessions live in SQLite and expire after 30 days of inactivity; each
+  authenticated request slides the expiry forward.
+- `POST /logout` deletes the session row and clears the cookie.
+
+`DEV_AUTH=1` adds `/dev-login` for local work only. Production startup fails
+with `DEV_AUTH is not allowed in production`.
 
 ## Commands
 

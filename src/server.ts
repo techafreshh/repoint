@@ -42,4 +42,9 @@ async function main(): Promise<void> {
   }
 }
 
-void main();
+void main().catch((error: unknown) => {
+  // Config and startup failures must be the visible log line and a non-zero
+  // exit, not an unhandled rejection with a stack trace.
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

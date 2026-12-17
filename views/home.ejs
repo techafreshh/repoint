@@ -11,16 +11,11 @@
     <div class="mt-8 flex flex-wrap items-center gap-3">
       <% if (signedIn) { %>
       <a href="/dashboard" class="btn btn-primary px-4">Open dashboard</a>
-      <% } else if (devAuth) { %>
-      <a href="/dev-login" class="btn btn-primary px-4">Continue as dev user</a>
       <% } else { %>
-      <button type="button" class="btn btn-secondary px-4" disabled>Sign in with GitHub</button>
+      <a href="/login" class="btn btn-primary px-4">Sign in with GitHub</a>
       <% } %>
       <a href="/docs" class="btn btn-ghost px-4">Read the docs</a>
     </div>
-    <% if (!signedIn && !devAuth) { %>
-    <p class="mt-3 text-sm text-muted">GitHub sign-in arrives in a later lap.</p>
-    <% } %>
   </div>
 
   <div class="mt-14 grid gap-4 sm:grid-cols-3">

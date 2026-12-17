@@ -45,6 +45,31 @@ describe('loadConfig', () => {
     expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: secret }).sessionSecret).toBe(secret);
   });
 
+  it('parses optional GitHub OAuth credentials', () => {
+    const config = loadConfig({
+      NODE_ENV: 'test',
+      GITHUB_CLIENT_ID: ' client-id ',
+      GITHUB_CLIENT_SECRET: 'client-secret',
+    });
+    expect(config.githubClientId).toBe('client-id');
+    expect(config.githubClientSecret).toBe('client-secret');
+
+    const unset = loadConfig({ NODE_ENV: 'test' });
+    expect(unset.githubClientId).toBe('');
+    expect(unset.githubClientSecret).toBe('');
+  });
+
+  it('refuses DEV_AUTH in production before checking SESSION_SECRET', () => {
+    const message = 'DEV_AUTH is not allowed in production';
+    expect(() => loadConfig({ NODE_ENV: 'production', DEV_AUTH: '1' })).toThrow(message);
+    expect(() =>
+      loadConfig({ NODE_ENV: 'production', DEV_AUTH: '1', SESSION_SECRET: randomBytes(32).toString('hex') }),
+    ).toThrow(message);
+    expect(loadConfig({ NODE_ENV: 'production', DEV_AUTH: '0', SESSION_SECRET: randomBytes(32).toString('hex') }).devAuth).toBe(
+      false,
+    );
+  });
+
   it('rejects a non-http BASE_URL', () => {
     expect(() => loadConfig({ NODE_ENV: 'test', BASE_URL: 'ftp://example.com' })).toThrow(/BASE_URL/);
   });

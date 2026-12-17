@@ -1,5 +1,5 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { findSessionUser, SESSION_COOKIE, type SessionUser } from '../auth/session.js';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { isSecureRequest, resolveSession, SESSION_COOKIE, setSessionCookie, type SessionUser } from '../auth/session.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { listLinks } from '../links/service.js';
@@ -10,8 +10,11 @@ interface DashboardDeps {
   config: Config;
 }
 
-function currentUser(request: FastifyRequest, deps: DashboardDeps): SessionUser | null {
-  return findSessionUser(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
+function currentUser(request: FastifyRequest, reply: FastifyReply, deps: DashboardDeps): SessionUser | null {
+  const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
+  if (!session) return null;
+  setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
+  return session.user;
 }
 
 /** The shell needs the same navigation/identity model on every page. */
@@ -28,14 +31,14 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
   app.get('/', async (request, reply) => {
     return reply.type('text/html').send(
       renderView('home', {
-        ...shellModel(currentUser(request, deps), deps, 'home'),
+        ...shellModel(currentUser(request, reply, deps), deps, 'home'),
         title: 'Repoint - one stable link, any target',
       }),
     );
   });
 
   app.get('/dashboard', async (request, reply) => {
-    const user = currentUser(request, deps);
+    const user = currentUser(request, reply, deps);
     if (!user) return reply.code(302).header('location', '/').send();
 
     const links = listLinks(deps.db, user.id, deps.config.freeRepointLimit).map((link) => ({
@@ -57,7 +60,7 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
   app.get('/docs', async (request, reply) => {
     return reply.type('text/html').send(
       renderView('docs', {
-        ...shellModel(currentUser(request, deps), deps, 'docs'),
+        ...shellModel(currentUser(request, reply, deps), deps, 'docs'),
         title: 'Docs - Repoint',
       }),
     );

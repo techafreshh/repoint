@@ -200,6 +200,7 @@ injected into the shell.
 | Repoint (brand)      Dashboard  Docs       theme   account    |
 +--------------------------------------------------------------+
 | main#main                                                     |
+|   /login      -> GitHub sign-in card (signed out)              |
 |   /dashboard  -> your links, create form, shell states         |
 |   /links/:slug -> per-link evidence (planned, not in this lap) |
 |   /docs       -> design reference                              |
@@ -213,6 +214,8 @@ injected into the shell.
 - Below `sm` (640px) the primary nav is hidden and the account menu carries the
   same links.
 - Link creation lives on Dashboard; per-link evidence lives on `/links/:slug`.
+- `/login` hosts GitHub sign-in and is linked from the home hero and the
+  signed-out account menu. A signed-in visitor is sent straight to Dashboard.
 - Footer carries the privacy statement.
 - `/dashboard` requires a session; signed-out visitors land on `/`.
 
@@ -229,6 +232,12 @@ Every screen reuses four states, and the dashboard with no links shows all four:
   form error is `role="alert"`; a static specimen is labeled and `role="note"`.
 - **Disabled** - the control stays visible, carries the `disabled` attribute
   and is explained with `aria-describedby` text.
+
+The sign-in screen (`/login`) uses the same vocabulary: the GitHub control is
+replaced by a disabled button with a reason when `GITHUB_CLIENT_ID` /
+`GITHUB_CLIENT_SECRET` are missing, its click-time loading label is
+`Redirecting...`, and a failed callback renders a `role="alert"` danger alert
+titled `Sign-in failed`.
 
 ## 9. Responsive behavior
 

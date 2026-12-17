@@ -8,6 +8,8 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().min(1).default('./data/repoint.db'),
   BASE_URL: z.string().optional(),
   SESSION_SECRET: z.string().min(16).optional(),
+  GITHUB_CLIENT_ID: z.string().trim().optional(),
+  GITHUB_CLIENT_SECRET: z.string().trim().optional(),
   DEV_AUTH: z.string().optional(),
   TRUST_PROXY: z.string().optional(),
   RETENTION_DAYS: z.coerce.number().int().positive().default(30),
@@ -22,6 +24,8 @@ export interface Config {
   databasePath: string;
   baseUrl: string;
   sessionSecret: string;
+  githubClientId: string;
+  githubClientSecret: string;
   devAuth: boolean;
   trustProxy: boolean;
   retentionDays: number;
@@ -61,7 +65,13 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error(`Invalid environment: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
   }
   const data = parsed.data;
+  const devAuth = parseBooleanFlag(data.DEV_AUTH, 'DEV_AUTH');
 
+  // Checked before SESSION_SECRET so the failure names the real problem: the
+  // dev bypass must never be reachable in production.
+  if (data.NODE_ENV === 'production' && devAuth) {
+    throw new Error('DEV_AUTH is not allowed in production');
+  }
   if (data.NODE_ENV === 'production' && !data.SESSION_SECRET) {
     throw new Error('SESSION_SECRET is required when NODE_ENV=production');
   }
@@ -72,7 +82,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     databasePath: data.DATABASE_PATH,
     baseUrl: normalizeBaseUrl(data.BASE_URL, data.PORT),
     sessionSecret: data.SESSION_SECRET ?? EPHEMERAL_SESSION_SECRET,
-    devAuth: parseBooleanFlag(data.DEV_AUTH, 'DEV_AUTH'),
+    githubClientId: data.GITHUB_CLIENT_ID ?? '',
+    githubClientSecret: data.GITHUB_CLIENT_SECRET ?? '',
+    devAuth,
     trustProxy: parseBooleanFlag(data.TRUST_PROXY, 'TRUST_PROXY'),
     retentionDays: data.RETENTION_DAYS,
     freeLinkLimit: data.FREE_LINK_LIMIT,
