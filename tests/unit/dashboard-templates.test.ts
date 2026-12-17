@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const LINKS_DIR = join(ROOT, 'src', 'dashboard', 'links');
 
+const LINKS_TEMPLATES = ['page.ejs', 'create-form.ejs', 'list.ejs', 'detail.ejs', 'repoint-form.ejs', 'history-table.ejs'];
+
 describe('dashboard link templates', () => {
-  it.each(['page.ejs', 'create-form.ejs', 'list.ejs'])('ships %s', (file) => {
+  it.each(LINKS_TEMPLATES)('ships %s', (file) => {
     expect(existsSync(join(LINKS_DIR, file))).toBe(true);
   });
 
@@ -20,7 +22,7 @@ describe('dashboard link templates', () => {
   });
 
   it('keeps SQL and session logic out of the page body', () => {
-    for (const file of ['page.ejs', 'create-form.ejs', 'list.ejs']) {
+    for (const file of LINKS_TEMPLATES) {
       const source = readFileSync(join(LINKS_DIR, file), 'utf8');
       expect(source, file).not.toMatch(/\bSELECT\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b/);
       expect(source, file).not.toContain('resolveSession');

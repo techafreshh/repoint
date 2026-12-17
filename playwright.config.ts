@@ -42,6 +42,9 @@ export default defineConfig({
       // The suite creates several links per run; the free-plan default of one
       // would turn later scenarios into limit errors.
       FREE_LINK_LIMIT: '50',
+      // Several spec files create links against the same dev account; the
+      // production default of 10 per day is too low for one full suite run.
+      CREATE_RATE_LIMIT: '100',
       NODE_ENV: 'development',
     },
   },

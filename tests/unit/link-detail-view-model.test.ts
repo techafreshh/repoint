@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import {
+  formatTimestamp,
+  toLinkDetailViewModel,
+} from '../../src/dashboard/links/view-model.js';
+import type { TargetRepointEventRow } from '../../src/events/audit.js';
+import type { LinkDetail } from '../../src/links/detail.js';
+import type { TargetHistoryRow } from '../../src/links/targets.js';
+
+const OPTIONS = { baseUrl: 'https://repoint.test', repointLimit: 3 };
+
+function target(overrides: Partial<TargetHistoryRow> = {}): TargetHistoryRow {
+  return {
+    id: 1,
+    version: 1,
+    targetUrl: 'https://example.com/a',
+    healthStatus: 'ok',
+    healthDetail: 'reachable',
+    createdBy: 7,
+    creatorLogin: 'dev',
+    createdAt: '2026-01-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function event(overrides: Partial<TargetRepointEventRow> = {}): TargetRepointEventRow {
+  return {
+    id: 1,
+    userId: 7,
+    actorLogin: 'dev',
+    oldVersion: 1,
+    newVersion: 2,
+    healthStatus: 'ok',
+    healthDetail: 'reachable',
+    createdAt: '2026-01-02T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function detail(overrides: Partial<LinkDetail> = {}): LinkDetail {
+  return {
+    linkId: 1,
+    ownerId: 7,
+    ownerLogin: 'dev',
+    ownerPlan: 'free',
+    slug: 'acme-demo',
+    repointCount: 1,
+    createdAt: '2026-01-01T10:00:00.000Z',
+    expiresAt: null,
+    activeTargetId: 2,
+    activeVersion: 2,
+    activeTargetUrl: 'https://example.com/b',
+    activeHealthStatus: 'ok',
+    activeHealthDetail: 'reachable',
+    targets: [
+      target(),
+      target({ id: 2, version: 2, targetUrl: 'https://example.com/b', createdAt: '2026-01-02T10:00:00.000Z' }),
+    ],
+    events: [event()],
+    ...overrides,
+  };
+}
+
+describe('formatTimestamp', () => {
+  it('formats an ISO timestamp as UTC mono metadata', () => {
+    expect(formatTimestamp('2026-01-02T03:04:05.000Z')).toBe('2026-01-02 03:04 UTC');
+  });
+
+  it.each([null, '', 'not-a-date'])('returns null for %j', (value) => {
+    expect(formatTimestamp(value)).toBeNull();
+  });
+});
+
+describe('toLinkDetailViewModel summary', () => {
+  it('shows the short URL, active target and N of M repoints left', () => {
+    const view = toLinkDetailViewModel(detail(), OPTIONS);
+    expect(view.shortUrl).toBe('https://repoint.test/acme-demo');
+    expect(view.currentTargetUrl).toBe('https://example.com/b');
+    expect(view.currentVersionLabel).toBe('v2');
+    expect(view.health).toBe('ok');
+    expect(view.healthBadgeClass).toBe('badge badge-ok');
+    expect(view.repointsLeft).toBe(2);
+    expect(view.repointsLabel).toBe('2 of 3 repoints left');
+    expect(view.lastRepointWarning).toBe(false);
+    expect(view.limitReached).toBe(false);
+  });
+
+  it('warns on the final repoint', () => {
+    const view = toLinkDetailViewModel(detail({ repointCount: 2 }), OPTIONS);
+    expect(view.repointsLabel).toBe('1 of 3 repoints left');
+    expect(view.lastRepointWarning).toBe(true);
+    expect(view.limitReached).toBe(false);
+  });
+
+  it('reaches the limit state at the cap and never goes negative', () => {
+    const view = toLinkDetailViewModel(detail({ repointCount: 3 }), OPTIONS);
+    expect(view.repointsLabel).toBe('0 of 3 repoints left');
+    expect(view.repointsLeft).toBe(0);
+    expect(view.lastRepointWarning).toBe(false);
+    expect(view.limitReached).toBe(true);
+
+    expect(toLinkDetailViewModel(detail({ repointCount: 9 }), OPTIONS).repointsLeft).toBe(0);
+  });
+
+  it('shows unlimited repoints for a paid plan even past the free cap', () => {
+    const view = toLinkDetailViewModel(detail({ ownerPlan: 'pro', repointCount: 3 }), OPTIONS);
+    expect(view.repointsLabel).toBe('Unlimited repoints');
+    expect(view.unlimitedRepoints).toBe(true);
+    expect(view.lastRepointWarning).toBe(false);
+    expect(view.limitReached).toBe(false);
+  });
+
+  it('renders an expiry badge only when an expiry is set', () => {
+    expect(toLinkDetailViewModel(detail({ expiresAt: '2030-01-02T03:04:00.000Z' }), OPTIONS).expiresLabel).toBe(
+      '2030-01-02 03:04 UTC',
+    );
+    expect(toLinkDetailViewModel(detail({ expiresAt: null }), OPTIONS).expiresLabel).toBeNull();
+  });
+
+  it('maps an unknown health status to the neutral badge', () => {
+    const view = toLinkDetailViewModel(detail({ activeHealthStatus: 'degraded' }), OPTIONS);
+    expect(view.health).toBe('unknown');
+    expect(view.healthBadgeClass).toBe('badge');
+  });
+});
+
+describe('toLinkDetailViewModel history', () => {
+  it('joins each target with its audit event transition', () => {
+    const view = toLinkDetailViewModel(detail(), OPTIONS);
+    expect(view.history.map((item) => item.version)).toEqual([1, 2]);
+    expect(view.history[0]?.transitionLabel).toBeNull();
+    expect(view.history[1]?.transitionLabel).toBe('v1 → v2');
+    expect(view.hasRepoints).toBe(true);
+    expect(view.historyCount).toBe(2);
+  });
+
+  it('marks only the active target as current', () => {
+    const view = toLinkDetailViewModel(detail(), OPTIONS);
+    expect(view.history.map((item) => item.isCurrent)).toEqual([false, true]);
+  });
+
+  it('prefers the event actor, then the target creator, then unknown', () => {
+    const view = preferActor();
+    expect(view.history[1]?.actorLabel).toBe('repointer');
+    expect(view.history[2]?.actorLabel).toBe('creator');
+    expect(view.history[3]?.actorLabel).toBe('unknown');
+  });
+
+  it('shows no repoints yet for a single target', () => {
+    const view = toLinkDetailViewModel(
+      detail({ targets: [target()], events: [], activeTargetId: 1, activeVersion: 1, repointCount: 0 }),
+      OPTIONS,
+    );
+    expect(view.hasRepoints).toBe(false);
+    expect(view.history).toHaveLength(1);
+  });
+
+  it('keeps a row with an unreadable event but drops its transition', () => {
+    const view = toLinkDetailViewModel(
+      detail({ events: [event({ oldVersion: null, newVersion: null })] }),
+      OPTIONS,
+    );
+    expect(view.history[1]?.transitionLabel).toBeNull();
+    expect(view.history[1]?.actorLabel).toBe('dev');
+  });
+});
+
+function preferActor() {
+  return toLinkDetailViewModel(
+    detail({
+      targets: [
+        target(),
+        target({ id: 2, version: 2, creatorLogin: 'creator' }),
+        target({ id: 3, version: 3, creatorLogin: 'creator' }),
+        target({ id: 4, version: 4, creatorLogin: null }),
+      ],
+      events: [
+        event({ id: 1, newVersion: 2, actorLogin: 'repointer' }),
+        event({ id: 2, newVersion: 3, actorLogin: null }),
+        event({ id: 3, newVersion: 4, actorLogin: null }),
+      ],
+    }),
+    OPTIONS,
+  );
+}
