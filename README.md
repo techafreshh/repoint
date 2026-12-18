@@ -45,6 +45,8 @@ GitHub, create the app with homepage `BASE_URL` and authorization callback
   and creates a session row.
 - Sessions live in SQLite and expire after 30 days of inactivity; each
   authenticated request slides the expiry forward.
+- Expired sessions are pruned at boot and every 24 hours; presenting an expired
+  session cookie deletes its row immediately.
 - `POST /logout` deletes the session row and clears the cookie.
 
 `DEV_AUTH=1` adds `/dev-login` for local work only. Production startup fails

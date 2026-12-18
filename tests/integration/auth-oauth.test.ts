@@ -332,6 +332,30 @@ describe('session expiry', () => {
     const response = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
     expect(response.statusCode).toBe(302);
     expect(response.headers.location).toBe('/login');
+    // Presenting the dead cookie removes its row instead of waiting for a sweep.
+    expect(count('sessions')).toBe(0);
+  });
+
+  it('deletes only the presented expired session and leaves a live one alone', async () => {
+    const userId = insertUser();
+    const expiredCookie = sessionCookieFor(userId, Date.now() - SESSION_TTL_MS - 1_000);
+    const liveCookie = sessionCookieFor(userId);
+    const before = db.prepare('SELECT id, expires_at AS expiresAt FROM sessions ORDER BY expires_at').all() as Array<{
+      id: string;
+      expiresAt: string;
+    }>;
+    expect(before).toHaveLength(2);
+    const liveId = before[1]?.id;
+    expect(liveId).toBeDefined();
+
+    const expired = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie: expiredCookie } });
+    expect(expired.statusCode).toBe(302);
+    expect((db.prepare('SELECT id FROM sessions').all() as Array<{ id: string }>).map((row) => row.id)).toEqual([
+      liveId,
+    ]);
+
+    const live = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie: liveCookie } });
+    expect(live.statusCode).toBe(200);
   });
 
   it('extends a near-expiry session on an authenticated request and re-issues the cookie', async () => {
