@@ -17,6 +17,7 @@
     "prestart": "npm run build",
     "migrate": "tsx src/db/migrate-cli.ts",
     "admin": "tsx scripts/admin.ts",
+    "loadtest": "tsx scripts/loadtest.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

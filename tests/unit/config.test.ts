@@ -54,6 +54,26 @@ describe('loadConfig', () => {
     expect(() => parseBooleanFlag('yes', 'DEV_AUTH')).toThrow(/DEV_AUTH/);
   });
 
+  it('parses LOADTEST_SKIP_HITS like a boolean flag and rejects other values', () => {
+    expect(loadConfig({ NODE_ENV: 'test' }).loadtestSkipHits).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'test', LOADTEST_SKIP_HITS: '1' }).loadtestSkipHits).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'test', LOADTEST_SKIP_HITS: 'true' }).loadtestSkipHits).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'test', LOADTEST_SKIP_HITS: '0' }).loadtestSkipHits).toBe(false);
+    expect(() => loadConfig({ NODE_ENV: 'test', LOADTEST_SKIP_HITS: 'yes' })).toThrow(/LOADTEST_SKIP_HITS/);
+  });
+
+  it('refuses LOADTEST_SKIP_HITS in production before checking SESSION_SECRET', () => {
+    const message = 'LOADTEST_SKIP_HITS is not allowed in production';
+    expect(() => loadConfig({ NODE_ENV: 'production', LOADTEST_SKIP_HITS: '1' })).toThrow(message);
+    expect(() =>
+      loadConfig({
+        NODE_ENV: 'production',
+        LOADTEST_SKIP_HITS: '1',
+        SESSION_SECRET: randomBytes(32).toString('hex'),
+      }),
+    ).toThrow(message);
+  });
+
   it('requires SESSION_SECRET in production', () => {
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/SESSION_SECRET/);
     expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow(/SESSION_SECRET is required/);

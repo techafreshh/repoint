@@ -13,3 +13,13 @@ export function openDb(path: string): Db {
   db.pragma('synchronous = NORMAL');
   return db;
 }
+
+/**
+ * Observe an existing database without creating it or switching its journal:
+ * operator tooling must not mutate the app's file just by looking at it.
+ */
+export function openReadOnlyDb(path: string): Db {
+  const db = new Database(path, { readonly: true, fileMustExist: true });
+  db.pragma('busy_timeout = 5000');
+  return db;
+}
