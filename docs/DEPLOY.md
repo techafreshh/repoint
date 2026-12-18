@@ -51,10 +51,10 @@ docker compose config --quiet
 - optionally `FREE_LINK_LIMIT`, `FREE_REPOINT_LIMIT`, `RETENTION_DAYS`,
   `CREATE_RATE_LIMIT` and `ADMIN_GITHUB_LOGINS` (comma-separated GitHub logins)
 
-Production refuses to boot without `SESSION_SECRET`. Set `IP_HASH_SECRET`
-explicitly too: without it the process invents one at startup, so visitor
-dedupe keys change on every restart. Values are never committed - `.env` is
-the only place they live on the host.
+Production refuses to boot without `SESSION_SECRET` and `IP_HASH_SECRET`.
+Both must be set explicitly: an invented per-process secret silently resets
+rate-limit buckets and visitor dedupe keys on every restart. Values are never
+committed - `.env` is the only place they live on the host.
 
 `docker compose config --quiet` validates the stack and the interpolated
 environment before anything starts.

@@ -13,6 +13,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      # Empty means unset: the app refuses to start in production without one.
       IP_HASH_SECRET: ${IP_HASH_SECRET:-}
       CREATE_RATE_LIMIT: ${CREATE_RATE_LIMIT:-10}
       RETENTION_DAYS: ${RETENTION_DAYS:-30}

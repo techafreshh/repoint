@@ -60,6 +60,28 @@ describe('startup guards', () => {
     expect(result.stderr).toContain('SESSION_SECRET');
   });
 
+  it('refuses to boot in production without IP_HASH_SECRET', () => {
+    const result = startServer({
+      NODE_ENV: 'production',
+      DEV_AUTH: '0',
+      SESSION_SECRET: randomBytes(32).toString('hex'),
+      IP_HASH_SECRET: undefined,
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('IP_HASH_SECRET is required when NODE_ENV=production');
+  });
+
+  it('names every missing production secret in one message', () => {
+    const result = startServer({
+      NODE_ENV: 'production',
+      DEV_AUTH: '0',
+      SESSION_SECRET: undefined,
+      IP_HASH_SECRET: undefined,
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('SESSION_SECRET and IP_HASH_SECRET are required when NODE_ENV=production');
+  });
+
   it('refuses to boot with RETENTION_DAYS=0 instead of deleting every hit', () => {
     const result = startServer({ NODE_ENV: 'test', RETENTION_DAYS: '0' });
     expect(result.status).not.toBe(0);
