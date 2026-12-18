@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,14 @@ function columnNames(db: Db, table: string): string[] {
 function indexNames(db: Db, table: string): string[] {
   const rows = db.prepare(`PRAGMA index_list('${table}')`).all() as Array<{ name: string }>;
   return rows.map((row) => row.name);
+}
+
+function foreignKeyActions(db: Db, table: string): Array<{ table: string; onDelete: string }> {
+  const rows = db.prepare(`PRAGMA foreign_key_list('${table}')`).all() as Array<{
+    table: string;
+    on_delete: string;
+  }>;
+  return rows.map((row) => ({ table: row.table, onDelete: row.on_delete }));
 }
 
 function seededDb(): Db {
@@ -211,6 +219,120 @@ describe('migrate', () => {
       db.prepare('INSERT INTO hits (link_id, target_id) VALUES (?, ?)').run(linkId, targetId),
     ).not.toThrow();
     db.close();
+  });
+
+  it('cascades hits when their link is hard-deleted and keeps events detached', () => {
+    const db = seededDb();
+    const { linkId, targetId } = seedTarget(db);
+    db.prepare(
+      "INSERT INTO link_targets (link_id, version, target_url) VALUES (?, 2, 'https://second.example')",
+    ).run(linkId);
+    const secondTarget = db
+      .prepare('SELECT id FROM link_targets WHERE link_id = ? AND version = 2')
+      .get(linkId) as { id: number };
+    db.prepare('UPDATE links SET active_target_id = ? WHERE id = ?').run(secondTarget.id, linkId);
+    db.prepare('INSERT INTO hits (link_id, target_id) VALUES (?, ?)').run(linkId, targetId);
+    db.prepare('INSERT INTO hits (link_id, target_id) VALUES (?, ?)').run(linkId, secondTarget.id);
+    db.prepare("INSERT INTO events (link_id, user_id, type) VALUES (?, 1, 'target_repointed')").run(linkId);
+
+    db.prepare("INSERT INTO links (user_id, slug) VALUES (1, 'other')").run();
+    const otherLink = db.prepare("SELECT id FROM links WHERE slug = 'other'").get() as { id: number };
+    db.prepare(
+      "INSERT INTO link_targets (link_id, version, target_url) VALUES (?, 1, 'https://other.example')",
+    ).run(otherLink.id);
+    const otherTarget = db
+      .prepare('SELECT id FROM link_targets WHERE link_id = ? AND version = 1')
+      .get(otherLink.id) as { id: number };
+    db.prepare('INSERT INTO hits (link_id, target_id) VALUES (?, ?)').run(otherLink.id, otherTarget.id);
+
+    expect(() => db.prepare('DELETE FROM links WHERE id = ?').run(linkId)).not.toThrow();
+
+    expect(db.prepare('SELECT COUNT(*) AS count FROM hits WHERE link_id = ?').get(linkId)).toEqual({
+      count: 0,
+    });
+    expect(db.prepare('SELECT COUNT(*) AS count FROM link_targets WHERE link_id = ?').get(linkId)).toEqual({
+      count: 0,
+    });
+    expect(db.prepare('SELECT COUNT(*) AS count FROM hits WHERE link_id = ?').get(otherLink.id)).toEqual({
+      count: 1,
+    });
+    expect(db.prepare('SELECT COUNT(*) AS count FROM links').get()).toEqual({ count: 1 });
+    expect(db.prepare('SELECT link_id AS linkId, user_id AS userId FROM events').get()).toEqual({
+      linkId: null,
+      userId: 1,
+    });
+    expect(foreignKeyActions(db, 'hits')).toEqual(
+      expect.arrayContaining([
+        { table: 'links', onDelete: 'CASCADE' },
+        { table: 'link_targets', onDelete: 'CASCADE' },
+      ]),
+    );
+    db.close();
+  });
+
+  it('preserves hits, ids and the id high-water mark when upgrading a pre-cascade database', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'repoint-upgrade-'));
+    const db = openDb(':memory:');
+    try {
+      for (const file of migrationFiles().filter((name) => name < '005')) {
+        copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+      }
+      migrate(db, dir);
+      db.prepare("INSERT INTO users (github_id, login) VALUES ('u1', 'alice')").run();
+      const { linkId, targetId } = seedTarget(db);
+      const insert = db.prepare(`
+        INSERT INTO hits
+          (link_id, target_id, ts, method, path, status, user_agent, referer,
+           device_class, bot_name, visitor_hash, is_duplicate)
+        VALUES
+          (@linkId, @targetId, @ts, @method, @path, @status, @userAgent, @referer,
+           @deviceClass, @botName, @visitorHash, @isDuplicate)
+      `);
+      for (let n = 1; n <= 3; n++) {
+        insert.run({
+          linkId,
+          targetId,
+          ts: `2026-01-0${n}T00:00:00.000Z`,
+          method: n === 2 ? 'HEAD' : 'GET',
+          path: `/p${n}`,
+          status: 200 + n,
+          userAgent: `agent-${n}`,
+          referer: `https://ref.example/${n}`,
+          deviceClass: n === 3 ? 'bot' : 'desktop',
+          botName: `bot-${n}`,
+          visitorHash: `hash-${n}`,
+          isDuplicate: 1,
+        });
+      }
+      db.prepare('DELETE FROM hits WHERE id = 3').run();
+      const before = db.prepare('SELECT * FROM hits ORDER BY id').all();
+
+      copyFileSync(
+        join(MIGRATIONS_DIR, '005_hits_referential_actions.sql'),
+        join(dir, '005_hits_referential_actions.sql'),
+      );
+      expect(migrate(db, dir)).toEqual(['005_hits_referential_actions.sql']);
+
+      expect(db.prepare('SELECT * FROM hits ORDER BY id').all()).toEqual(before);
+      expect(foreignKeyActions(db, 'hits')).toEqual(
+        expect.arrayContaining([
+          { table: 'links', onDelete: 'CASCADE' },
+          { table: 'link_targets', onDelete: 'CASCADE' },
+        ]),
+      );
+      expect(indexNames(db, 'hits')).toEqual(
+        expect.arrayContaining(['hits_link_id_ts_idx', 'hits_target_id_idx', 'hits_ts_idx']),
+      );
+
+      const inserted = db.prepare('INSERT INTO hits (target_id) VALUES (?)').run(targetId);
+      expect(inserted.lastInsertRowid).toBe(4);
+
+      expect(() => db.prepare('DELETE FROM links WHERE id = ?').run(linkId)).not.toThrow();
+      expect(db.prepare('SELECT COUNT(*) AS count FROM hits').get()).toEqual({ count: 0 });
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('exposes the contract indexes', () => {
