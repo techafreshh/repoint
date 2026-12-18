@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const LINKS_DIR = join(ROOT, 'src', 'dashboard', 'links');
 
-const LINKS_TEMPLATES = ['page.ejs', 'create-form.ejs', 'list.ejs', 'detail.ejs', 'repoint-form.ejs', 'history-table.ejs'];
+const LINKS_TEMPLATES = ['page.ejs', 'create-form.ejs', 'list.ejs', 'detail.ejs', 'repoint-form.ejs', 'history-table.ejs', 'delete-dialog.ejs'];
 
 describe('dashboard link templates', () => {
   it.each(LINKS_TEMPLATES)('ships %s', (file) => {

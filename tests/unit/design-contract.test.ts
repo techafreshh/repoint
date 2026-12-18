@@ -71,7 +71,7 @@ describe('docs/UI_LIBRARY.md', () => {
   });
 
   it('lists the installed components', () => {
-    for (const component of ['navbar', 'dropdown', 'card', 'button', 'alert', 'badge', 'form controls', 'skeleton']) {
+    for (const component of ['navbar', 'dropdown', 'card', 'button', 'alert', 'badge', 'form controls', 'modal', 'skeleton']) {
       expect(library.toLowerCase()).toContain(component);
     }
   });

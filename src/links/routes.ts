@@ -1,10 +1,17 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { isSecureRequest, resolveSession, SESSION_COOKIE, setSessionCookie } from '../auth/session.js';
+import {
+  isSecureRequest,
+  resolveSession,
+  SESSION_COOKIE,
+  setSessionCookie,
+  type ResolvedSession,
+} from '../auth/session.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import type { CheckFn } from '../health/types.js';
 import { sendRateLimited, type RateLimits } from '../security/rate-limit.js';
+import { deleteLink } from './delete.js';
 import { FreeLinkLimitError } from './limits.js';
 import { repointLink } from './repoint.js';
 import { parseSlug } from './slug.js';
@@ -22,7 +29,7 @@ const createLinkBody = z
   })
   .strict();
 
-const repointParams = z.object({ slug: z.string().min(1) });
+const linkParams = z.object({ slug: z.string().min(1) });
 
 const repointBody = z
   .object({
@@ -33,20 +40,32 @@ const repointBody = z
   })
   .strict();
 
+interface LinkRouteDeps {
+  db: Db;
+  config: Config;
+}
+
+/** Resolves the caller's session and slides its cookie; null means signed out. */
+function requestSession(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  deps: LinkRouteDeps,
+): ResolvedSession | null {
+  const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
+  if (!session) return null;
+  setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
+  return session;
+}
+
 export function registerLinkRoutes(
   app: FastifyInstance,
   deps: { db: Db; config: Config; limits: RateLimits; checkTarget?: CheckFn },
 ): void {
   app.post('/api/links', async (request, reply) => {
-    const session = resolveSession(
-      deps.db,
-      deps.config.sessionSecret,
-      request.cookies[SESSION_COOKIE],
-    );
+    const session = requestSession(request, reply, deps);
     if (!session) {
       return reply.code(401).send({ error: 'unauthorized', message: 'Sign in before creating a link.' });
     }
-    setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
     const user = session.user;
 
     // Counted per account before validation: a burst of malformed requests is
@@ -97,15 +116,10 @@ export function registerLinkRoutes(
   });
 
   app.patch('/api/links/:slug/target', async (request, reply) => {
-    const session = resolveSession(
-      deps.db,
-      deps.config.sessionSecret,
-      request.cookies[SESSION_COOKIE],
-    );
+    const session = requestSession(request, reply, deps);
     if (!session) return reply.code(401).send({ error: 'unauthorized' });
-    setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
 
-    const params = repointParams.safeParse(request.params);
+    const params = linkParams.safeParse(request.params);
     if (!params.success) return reply.code(404).send({ error: 'not_found' });
 
     const body = repointBody.safeParse(request.body);
@@ -137,6 +151,26 @@ export function registerLinkRoutes(
         return reply.code(409).send({ error: 'repoint_limit' });
       case 'health_warning':
         return reply.code(422).send({ error: 'health_warning', health: outcome.health });
+    }
+  });
+
+  app.delete('/api/links/:slug', async (request, reply) => {
+    const session = requestSession(request, reply, deps);
+    if (!session) return reply.code(401).send({ error: 'unauthorized' });
+
+    const params = linkParams.safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: 'not_found' });
+
+    const outcome = deleteLink(deps.db, { slug: params.data.slug, userId: session.user.id });
+    switch (outcome.status) {
+      case 'deleted':
+        return reply.code(204).send();
+      case 'not_found':
+        return reply.code(404).send({ error: 'not_found' });
+      case 'forbidden':
+        return reply.code(403).send({ error: 'forbidden' });
+      case 'gone':
+        return reply.code(410).send({ error: 'gone' });
     }
   });
 }

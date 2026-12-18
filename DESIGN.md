@@ -72,6 +72,7 @@ invent a hex value:
 | `--color-surface-2` | `#F1F5F9` | Table stripes, hover fills, code blocks |
 | `--color-border-strong` | `#94A3B8` | Focused inputs, table header rule |
 | `--color-accent-hover` | `#1D4ED8` | Accent hover / pressed |
+| `--color-scrim` | `rgb(15 23 42 / 0.5)` | Modal backdrop (dark mode `rgb(2 6 23 / 0.7)`) |
 
 ### Dark override
 
@@ -152,7 +153,8 @@ tokens above (see `docs/UI_LIBRARY.md`).
 - **Dropdown** - the account menu; disclosure semantics (`aria-expanded`,
   `aria-controls`), Escape closes and returns focus, outside click closes.
 - **Button** - primary (accent fill), secondary (surface + border), ghost (text
-  only). Height `40px` on mobile (touch target), `32px` from `sm`.
+  only), danger (danger fill for destructive actions). Height `40px` on mobile
+  (touch target), `32px` from `sm`.
 - **Input / label / hint** - `32-40px` height, `--color-surface` fill,
   `--color-border`, focus ring `2px` accent at 30% opacity. Error text in
   `--color-danger`, helper in muted.
@@ -175,7 +177,12 @@ tokens above (see `docs/UI_LIBRARY.md`).
   duplicates labeled.
 - **Toast** - bottom right, `4s`, success/info/danger.
 - **Dialog** - for destructive actions; the repoint health confirmation is an
-  inline warning alert with an explicit checkbox, not a dialog.
+  inline warning alert with an explicit checkbox, not a dialog. The delete-link
+  dialog is a native dialog element with the Preline modal layout: a danger-tinted
+  card opens it, the body explains the immediate removal, and the confirm
+  button stays disabled until the owner types the exact slug. At 360px the
+  dialog is `calc(100% - 2rem)` wide, scrolls internally and stacks its footer
+  buttons so nothing scrolls sideways.
 
 ## 6. Motion
 
@@ -218,7 +225,11 @@ The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
   repoints left, expiry), the repoint form and the target history. A health
   warning is confirmed inline with a checkbox; the final repoint is flagged
   before the swap, and a used-up allowance disables the form with an upgrade
-  placeholder.
+  hint. The danger zone at the bottom soft-deletes the link after a
+  type-the-slug confirmation.
+- `/:slug` is public: `302` to the active target while the link is live, `410`
+  with a `This link was removed` page once its owner deletes it, `404` when the
+  slug never existed.
 - `/login` hosts GitHub sign-in and is linked from the home hero and the
   signed-out account menu. A signed-in visitor is sent straight to Dashboard.
 - Footer carries the privacy statement.
@@ -244,7 +255,8 @@ Every screen reuses four states, and the dashboard with no links shows all four:
 The sign-in screen (`/login`) uses the same vocabulary: the GitHub control is
 replaced by a disabled button with a reason when `GITHUB_CLIENT_ID` /
 `GITHUB_CLIENT_SECRET` are missing, its click-time loading label is
-`Redirecting...`, and a failed callback renders a `role="alert"` danger alert
+`Redirecting` with a trailing ellipsis, and a failed callback renders a
+`role="alert"` danger alert
 titled `Sign-in failed`.
 
 ## 9. Responsive behavior
