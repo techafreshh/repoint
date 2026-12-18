@@ -18,6 +18,8 @@ const DESKTOP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const SLACKBOT_UA = 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)';
+const WHATSAPP_UA = 'WhatsApp/2.23.20.0 A';
 
 let dir: string;
 let db: Db;
@@ -171,7 +173,40 @@ describe('raw hit logging on the redirect path', () => {
 
     await app.inject({ method: 'GET', url: '/walk', headers: { 'user-agent': IPHONE_UA } });
 
-    expect(hitRows()[0]).toMatchObject({ device_class: 'mobile' });
+    expect(hitRows()[0]).toMatchObject({ device_class: 'mobile', bot_name: null });
+  });
+
+  it('stores bot-labeled hits with bot_name and leaves is_duplicate unchanged', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'walk', 'https://example.com/a');
+
+    const slack = await app.inject({
+      method: 'GET',
+      url: '/walk',
+      headers: { 'user-agent': SLACKBOT_UA },
+    });
+    const whatsapp = await app.inject({
+      method: 'GET',
+      url: '/walk',
+      headers: { 'user-agent': WHATSAPP_UA },
+    });
+    expect(slack.statusCode).toBe(302);
+    expect(whatsapp.statusCode).toBe(302);
+
+    const rows = hitRows();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      user_agent: SLACKBOT_UA,
+      bot_name: 'Slackbot-LinkExpanding',
+      device_class: 'bot',
+      is_duplicate: 0,
+    });
+    expect(rows[1]).toMatchObject({
+      user_agent: WHATSAPP_UA,
+      bot_name: 'WhatsApp',
+      device_class: 'bot',
+      is_duplicate: 0,
+    });
   });
 
   it('never stores the client address, even from a trusted proxy header', async () => {
