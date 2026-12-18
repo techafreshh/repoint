@@ -101,8 +101,15 @@ sessions do not survive a restart).
 
 ## Deployment
 
-`docker compose up --build -d` runs the app behind Caddy (`Caddyfile`), with the
-SQLite database on the `repoint-data` volume. Set `SITE_ADDRESS` to the public
-hostname and provide a real `SESSION_SECRET` in `.env` on the VPS.
+`docker compose up --build -d` runs the app behind Caddy (`Caddyfile`) on
+`repoint.techa.pro`: Caddy terminates automatic HTTPS on the published ports 80
+and 443 and proxies to `app:3000` over the internal network, while the app port
+stays unpublished. State lives on the `app_data` volume (SQLite at
+`/data/repoint.db`), `caddy_data` and `caddy_config`.
+
+On the VPS, copy `.env.example` to `.env` and set `BASE_URL`
+(`https://repoint.techa.pro`), a real `SESSION_SECRET`, `IP_HASH_SECRET` and the
+GitHub OAuth pair; keep `DEV_AUTH=0`. `docker compose config --quiet` validates
+the stack before you bring it up.
 
 Built with the pi-dark-factory.

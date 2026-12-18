@@ -7,8 +7,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_PATH: z.string().min(1).default('./data/repoint.db'),
   BASE_URL: z.string().optional(),
-  SESSION_SECRET: z.string().min(16).optional(),
   // An empty value means "not configured", not "the empty secret".
+  SESSION_SECRET: z.preprocess((value) => (value === '' ? undefined : value), z.string().min(16).optional()),
   IP_HASH_SECRET: z.preprocess((value) => (value === '' ? undefined : value), z.string().min(16).optional()),
   CREATE_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   GITHUB_CLIENT_ID: z.string().trim().optional(),

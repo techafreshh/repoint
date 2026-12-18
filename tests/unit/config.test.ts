@@ -56,8 +56,13 @@ describe('loadConfig', () => {
 
   it('requires SESSION_SECRET in production', () => {
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/SESSION_SECRET/);
+    expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow(/SESSION_SECRET is required/);
     const secret = randomBytes(32).toString('hex');
     expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: secret }).sessionSecret).toBe(secret);
+  });
+
+  it('treats an empty SESSION_SECRET as unset outside production', () => {
+    expect(loadConfig({ NODE_ENV: 'test', SESSION_SECRET: '' }).sessionSecret).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('parses optional GitHub OAuth credentials', () => {
