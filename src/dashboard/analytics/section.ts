@@ -1,0 +1,215 @@
+import type { Db } from '../../db/client.js';
+import { formatTimestamp } from '../format.js';
+import { renderAnalyticsChart, type RenderedChart } from './chart.js';
+import {
+  dateInputValue,
+  parseAnalyticsFilters,
+  type AnalyticsFilters,
+  type AnalyticsKind,
+} from './filters.js';
+import { analyticsExtent, listTargetMarkers, loadAnalytics } from './queries.js';
+
+export const ANALYTICS_CAVEAT =
+  'A click proves an HTTP request reached the redirect - not that the video was watched.';
+
+const CHART_TITLES: Record<AnalyticsKind, string> = {
+  human: 'Human clicks over time',
+  bot: 'Bot hits over time',
+  all: 'All hits over time',
+};
+
+export interface AnalyticsSectionInput {
+  db: Db;
+  linkId: number;
+  slug: string;
+  query: unknown;
+  now?: Date;
+}
+
+export interface AnalyticsKindOption {
+  value: AnalyticsKind;
+  label: string;
+  checked: boolean;
+}
+
+export interface AnalyticsVersionOption {
+  value: string;
+  label: string;
+  selected: boolean;
+}
+
+export interface AnalyticsFiltersView {
+  action: string;
+  resetHref: string;
+  from: string;
+  to: string;
+  kindOptions: AnalyticsKindOption[];
+  versionOptions: AnalyticsVersionOption[];
+  active: boolean;
+  /** The rejected filter, so its control can carry aria-invalid. */
+  errorField: string | null;
+}
+
+export interface AnalyticsSummaryView {
+  human: number;
+  bot: number;
+  duplicate: number;
+}
+
+export interface MarkerLegendItem {
+  version: number;
+  versionLabel: string;
+  timestampLabel: string;
+  selected: boolean;
+}
+
+export interface BucketTableRow {
+  label: string;
+  versionLabel: string;
+  human: number;
+  bot: number;
+  duplicate: number;
+}
+
+export interface AnalyticsSectionView {
+  state: 'error' | 'empty' | 'ready';
+  errorMessage: string | null;
+  errorField: string | null;
+  resetHref: string;
+  filters: AnalyticsFiltersView | null;
+  summary: AnalyticsSummaryView | null;
+  chartTitle: string;
+  unitLabel: string;
+  rangeLabel: string | null;
+  chart: RenderedChart | null;
+  markerLegend: MarkerLegendItem[];
+  bucketRows: BucketTableRow[];
+  caveat: string;
+}
+
+function filtersView(
+  base: string,
+  filters: AnalyticsFilters,
+  versions: number[],
+  errorField: string | null = null,
+): AnalyticsFiltersView {
+  return {
+    action: `${base}#analytics`,
+    resetHref: `${base}#analytics`,
+    from: dateInputValue(filters.from),
+    to: dateInputValue(filters.to),
+    kindOptions: [
+      { value: 'human', label: 'Humans', checked: filters.kind === 'human' },
+      { value: 'bot', label: 'Bots', checked: filters.kind === 'bot' },
+      { value: 'all', label: 'All (stacked)', checked: filters.kind === 'all' },
+    ],
+    versionOptions: [
+      { value: '', label: 'All versions', selected: filters.version === null },
+      ...versions.map((version) => ({
+        value: String(version),
+        label: `v${version}`,
+        selected: filters.version === version,
+      })),
+    ],
+    active: filters.active,
+    errorField,
+  };
+}
+
+function defaultFilters(from: string, to: string): AnalyticsFilters {
+  return { from, to, kind: 'human', version: null, active: false };
+}
+
+function emptyView(base: string): AnalyticsSectionView {
+  return {
+    state: 'error',
+    errorMessage: 'The analytics query failed. Reload the page to try again.',
+    errorField: null,
+    resetHref: `${base}#analytics`,
+    filters: null,
+    summary: null,
+    chartTitle: CHART_TITLES.human,
+    unitLabel: '',
+    rangeLabel: null,
+    chart: null,
+    markerLegend: [],
+    bucketRows: [],
+    caveat: ANALYTICS_CAVEAT,
+  };
+}
+
+/**
+ * One analytics section for the link detail page: extent -> filters -> query ->
+ * chart. Filter and query failures degrade to an inline error; the repoint form
+ * and target history on the same page are never taken down by analytics.
+ */
+export function loadAnalyticsSection(input: AnalyticsSectionInput): AnalyticsSectionView {
+  const base = `/links/${encodeURIComponent(input.slug)}`;
+  const now = input.now ?? new Date();
+
+  try {
+    const extent = analyticsExtent(input.db, input.linkId, now);
+    const versions = listTargetMarkers(input.db, input.linkId).map((marker) => marker.version);
+    const parsed = parseAnalyticsFilters(input.query, { extent, versions });
+
+    if (!parsed.ok) {
+      return {
+        ...emptyView(base),
+        errorMessage: parsed.error.message,
+        errorField: parsed.error.field,
+        filters: filtersView(
+          base,
+          defaultFilters(extent.from, extent.to),
+          versions,
+          parsed.error.field,
+        ),
+      };
+    }
+
+    const filters = parsed.filters;
+    const data = loadAnalytics(input.db, { linkId: input.linkId, filters });
+    const chart = renderAnalyticsChart({
+      kind: filters.kind,
+      unit: data.unit,
+      buckets: data.buckets,
+      markers: data.markers,
+      selectedVersion: filters.version,
+      range: { from: filters.from, to: filters.to },
+    });
+    const summary: AnalyticsSummaryView = {
+      human: data.totals.human,
+      bot: data.totals.bot,
+      duplicate: data.totals.duplicate,
+    };
+    const common = {
+      resetHref: `${base}#analytics`,
+      filters: filtersView(base, filters, versions),
+      summary,
+      chartTitle: CHART_TITLES[filters.kind],
+      unitLabel: data.unit === 'hour' ? 'hourly' : 'daily',
+      rangeLabel: `${formatTimestamp(filters.from) ?? filters.from} - ${formatTimestamp(filters.to) ?? filters.to}`,
+      chart,
+      markerLegend: data.markers.map((marker) => ({
+        version: marker.version,
+        versionLabel: `v${marker.version}`,
+        timestampLabel: formatTimestamp(marker.createdAt) ?? marker.createdAt,
+        selected: marker.version === filters.version,
+      })),
+      bucketRows: data.buckets.map((bucket) => ({
+        label: formatTimestamp(bucket.start) ?? bucket.start,
+        versionLabel: bucket.version === null ? '-' : `v${bucket.version}`,
+        human: bucket.human,
+        bot: bucket.bot,
+        duplicate: bucket.duplicate,
+      })),
+      caveat: ANALYTICS_CAVEAT,
+    };
+
+    if (summary.human + summary.bot + summary.duplicate === 0) {
+      return { ...common, state: 'empty', errorMessage: null, errorField: null };
+    }
+    return { ...common, state: 'ready', errorMessage: null, errorField: null };
+  } catch {
+    return emptyView(base);
+  }
+}

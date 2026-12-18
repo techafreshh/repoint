@@ -1,0 +1,17 @@
+<dl class="mt-3 grid min-w-0 gap-3 sm:grid-cols-3" data-analytics-summary>
+  <div class="card min-w-0 p-4">
+    <dt class="text-sm text-muted">Human clicks</dt>
+    <dd class="mt-1 font-mono text-display leading-10 font-semibold tabular-nums" data-human-clicks="<%= summary.human %>"><%= summary.human %></dd>
+    <p class="mt-1 text-sm text-muted">Not bot-labeled, not a 30-second repeat.</p>
+  </div>
+  <div class="card min-w-0 p-4">
+    <dt class="text-sm text-muted">Bot hits</dt>
+    <dd class="mt-1 font-mono text-display leading-10 font-semibold tabular-nums" data-bot-hits="<%= summary.bot %>"><%= summary.bot %></dd>
+    <p class="mt-1 text-sm text-muted">Preview unfurlers and crawlers, labeled best-effort.</p>
+  </div>
+  <div class="card min-w-0 p-4">
+    <dt class="text-sm text-muted">Duplicates</dt>
+    <dd class="mt-1 font-mono text-display leading-10 font-semibold tabular-nums" data-duplicates="<%= summary.duplicate %>"><%= summary.duplicate %></dd>
+    <p class="mt-1 text-sm text-muted">Same visitor hash within 30 seconds.</p>
+  </div>
+</dl>
