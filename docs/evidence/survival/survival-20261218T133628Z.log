@@ -1,0 +1,29 @@
+# repoint survival check
+timestamp=2026-12-18T13:36:28Z
+project=repoint-survival slug=survival-check
+evidence=docs/evidence/survival/survival-20261218T133628Z.log
+RUN docker compose down --volumes --remove-orphans (start clean)
+RUN docker compose up -d --build app
+RUN seed one link (survival-check)
+SEED links=1 hits=3
+STEP restart
+BEFORE links=1 hits=3
+RUN docker compose restart app
+AFTER links=1 hits=3
+OK restart
+STEP recreate
+BEFORE links=1 hits=3
+RUN docker compose down
+RUN docker compose up -d app
+AFTER links=1 hits=3
+OK recreate
+STEP redeploy
+BEFORE links=1 hits=3
+RUN docker compose up -d --build --force-recreate app
+AFTER links=1 hits=3
+OK redeploy
+MIGRATIONS applied=4 files=4
+STEP daemon-restart
+SKIP daemon-restart (opt in with SURVIVAL_DAEMON_RESTART=1)
+MANUAL see docs/RUNBOOK.md
+PASS survival links=1 hits=3

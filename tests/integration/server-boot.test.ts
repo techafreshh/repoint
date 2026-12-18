@@ -217,4 +217,149 @@ describe('the real server entrypoint', () => {
     },
     30_000,
   );
+
+  it(
+    'never writes a forwarded client address to the database or the app log',
+    async () => {
+      const port = await reservePort();
+      const baseUrl = `http://127.0.0.1:${port}`;
+      const databasePath = join(dir, 'privacy.db');
+      // Documentation-range addresses: the sweep proves they are dropped, so
+      // they must never be mistaken for a real client.
+      const sweptAddress = '203.0.113.7';
+      const secondAddress = '203.0.113.8';
+      const identityUa = 'PrivacySweep/1.0 (fixture)';
+
+      const seed = openDb(databasePath);
+      try {
+        migrate(seed);
+        const user = seed
+          .prepare("INSERT INTO users (github_id, login) VALUES ('dev-local', 'dev') RETURNING id")
+          .get() as { id: number };
+        const link = seed
+          .prepare("INSERT INTO links (user_id, slug) VALUES (?, 'privacy-sweep') RETURNING id")
+          .get(user.id) as { id: number };
+        const target = seed
+          .prepare(
+            "INSERT INTO link_targets (link_id, version, target_url) VALUES (?, 1, 'https://example.com/privacy') RETURNING id",
+          )
+          .get(link.id) as { id: number };
+        seed.prepare('UPDATE links SET active_target_id = ? WHERE id = ?').run(target.id, link.id);
+      } finally {
+        seed.close();
+      }
+
+      let stdout = '';
+      let stderr = '';
+      const process_ = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          // development keeps Fastify's request logging on, which is half the sweep.
+          NODE_ENV: 'development',
+          PORT: String(port),
+          DATABASE_PATH: databasePath,
+          BASE_URL: baseUrl,
+          TRUST_PROXY: '1',
+          DEV_AUTH: '1',
+          SESSION_SECRET: randomBytes(32).toString('hex'),
+          IP_HASH_SECRET: randomBytes(32).toString('hex'),
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      child = process_;
+      process_.stdout?.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString();
+      });
+      process_.stderr?.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString();
+      });
+
+      const health = await waitForHealth(baseUrl, process_, () => stderr);
+      expect(health.status).toBe(200);
+
+      const request = (path: string, init: RequestInit = {}): Promise<Response> =>
+        fetch(`${baseUrl}${path}`, {
+          redirect: 'manual',
+          ...init,
+          headers: { 'x-forwarded-for': sweptAddress, ...(init.headers ?? {}) },
+        });
+
+      const login = await request('/dev-login');
+      expect(login.status).toBe(302);
+      const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+      expect(cookie).toContain('repoint_session=');
+      const authed = { cookie };
+
+      const csrf = await request('/api/csrf', { headers: authed });
+      expect(csrf.status).toBe(200);
+
+      // Every route class that observes a client address, each carrying the address.
+      const sweep: Array<{ path: string; init?: RequestInit }> = [
+        { path: '/privacy-sweep' },
+        { path: '/privacy-sweep', init: { method: 'HEAD' } },
+        { path: '/healthz' },
+        { path: '/dashboard', init: { headers: authed } },
+        { path: '/links/privacy-sweep', init: { headers: authed } },
+        { path: '/api/links/privacy-sweep/hits.csv', init: { headers: authed } },
+        { path: '/api/links/privacy-sweep/hits.json', init: { headers: authed } },
+        { path: '/api/links/privacy-sweep/qr.svg', init: { headers: authed } },
+        { path: '/missing-link' },
+        { path: '/login' },
+        { path: '/auth/github' },
+        { path: '/auth/github/callback?code=sweep&state=sweep' },
+      ];
+      for (const { path, init } of sweep) {
+        const response = await request(path, init);
+        expect(response.status, path).toBeLessThan(500);
+        await response.body?.cancel();
+      }
+
+      // Same UA from two addresses: the hash must differ, which proves the
+      // forwarded address really is the identity input and not ignored.
+      for (const address of [sweptAddress, secondAddress]) {
+        const response = await request('/privacy-sweep', {
+          headers: { 'user-agent': identityUa, 'x-forwarded-for': address },
+        });
+        expect(response.status).toBe(302);
+        await response.body?.cancel();
+      }
+
+      await until(() => stdout.includes('incoming request'));
+      await stopChild(process_);
+      child = null;
+
+      expect(stdout).toContain('incoming request');
+      expect(stdout).not.toContain('code=sweep');
+
+      const check = openDb(databasePath);
+      try {
+        const tables = check
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+          )
+          .all() as Array<{ name: string }>;
+        expect(tables.length).toBeGreaterThan(0);
+        const dump = tables
+          .map(({ name }) => `${name}: ${JSON.stringify(check.prepare(`SELECT * FROM "${name}"`).all())}`)
+          .join('\n');
+        expect(dump.length).toBeGreaterThan(0);
+
+        for (const address of [sweptAddress, secondAddress]) {
+          expect(dump, 'database dump').not.toContain(address);
+          expect(stdout, 'stdout').not.toContain(address);
+          expect(stderr, 'stderr').not.toContain(address);
+        }
+
+        const identities = check
+          .prepare('SELECT visitor_hash AS hash FROM hits WHERE user_agent = ? ORDER BY id')
+          .all(identityUa) as Array<{ hash: string }>;
+        expect(identities).toHaveLength(2);
+        expect(new Set(identities.map((row) => row.hash)).size).toBe(2);
+      } finally {
+        check.close();
+      }
+    },
+    30_000,
+  );
 });

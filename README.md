@@ -13,6 +13,7 @@ swapped without resubmitting the link.
 - Visual brief: [DESIGN.md](DESIGN.md)
 - UI library ledger: [docs/UI_LIBRARY.md](docs/UI_LIBRARY.md)
 - Operator docs: [DEPLOY.md](docs/DEPLOY.md), [RUNBOOK.md](docs/RUNBOOK.md), [ANALYTICS.md](docs/ANALYTICS.md), [ONBOARDING.md](docs/ONBOARDING.md)
+- Acceptance evidence: [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
 ## Stack
 
