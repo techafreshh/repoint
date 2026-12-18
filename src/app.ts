@@ -72,7 +72,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   registerSecurityHeaders(app);
-  registerCsrfGuard(app, deps.config);
+  // One request-scoped renderer for every error page, so a 403/404 keeps the
+  // visitor's identity and navigation instead of a signed-out shell.
+  const renderPage = createShellPageRenderer(deps);
+  registerCsrfGuard(app, { config: deps.config, renderPage });
   // One limiter instance for the process: both policies share the daily-salt
   // key derivation but keep separate buckets.
   const limits = createRateLimits({
@@ -88,10 +91,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerLinkRoutes(app, { ...deps, limits });
   registerDashboardRoutes(app, deps);
   registerSessionRoutes(app, { ...deps, limits });
-  // One request-scoped renderer for every error page, so a 404 keeps the
-  // visitor's identity and navigation instead of a signed-out shell.
-  const renderPage = createShellPageRenderer(deps);
-
   app.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith('/api/')) {
       return reply.code(404).send({ error: 'not_found', message: 'No such API route.' });

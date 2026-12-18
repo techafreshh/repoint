@@ -138,6 +138,46 @@ describe('CSRF guard on HTML forms', () => {
     expect(response.headers['content-type']).toContain('text/html');
     expect(response.body).toContain('Request blocked');
     expect(response.body).not.toContain('"error":"csrf"');
+    // The resolved state, not just the absence of the old one: signed-in shell.
+    expect(response.body).toContain('Signed in as');
+    expect(response.body).toContain('>dev</p>');
+    expect(response.body).toContain('Open dashboard');
+    expect(response.body).toContain('Sign out');
+    expect(response.body).not.toContain('Sign in with GitHub');
+  });
+
+  it('hands the signed-in visitor a fresh token on the blocked page', async () => {
+    const cookie = await devCookie();
+    const blocked = await app.inject({
+      method: 'POST',
+      url: '/logout',
+      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      payload: '',
+    });
+    expect(blocked.statusCode).toBe(403);
+    const token = /name="_csrf" value="([^"]+)"/.exec(blocked.body)?.[1];
+    expect(token).toBeTruthy();
+
+    const retry = await app.inject({
+      method: 'POST',
+      url: '/logout',
+      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      payload: `_csrf=${encodeURIComponent(token ?? '')}`,
+    });
+    expect(retry.statusCode).toBe(302);
+    expect(retry.headers.location).toBe('/');
+  });
+
+  it('still renders the signed-out shell for an unknown session cookie', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/logout',
+      headers: { cookie: 'repoint_session=unknown', 'content-type': 'application/x-www-form-urlencoded' },
+      payload: '',
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.body).toContain('Sign in with GitHub');
+    expect(response.body).not.toContain('Open dashboard');
   });
 
   it('accepts the logout form with _csrf', async () => {

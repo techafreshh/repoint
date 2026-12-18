@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
-import { renderView } from '../views/render.js';
+import type { HtmlPageRenderer } from '../views/render.js';
 import { SESSION_COOKIE } from './session.js';
 
 /** Header and form field the browser may present the token in. */
@@ -43,19 +43,25 @@ export function readCsrfToken(request: FastifyRequest): string | undefined {
   return undefined;
 }
 
+export interface CsrfGuardDeps {
+  config: Config;
+  /** Request-scoped renderer: a blocked form keeps the visitor's real identity. */
+  renderPage: HtmlPageRenderer;
+}
+
 /**
  * One global guard instead of a check per route. Requests without a session
  * cookie keep their route's own 401/302 answer; only a present session is
  * checked, and only for state-changing methods.
  */
-export function registerCsrfGuard(app: FastifyInstance, config: Config): void {
+export function registerCsrfGuard(app: FastifyInstance, deps: CsrfGuardDeps): void {
   app.addHook('preHandler', async (request, reply) => {
     if (SAFE_METHODS.has(request.method)) return;
 
     const sessionToken = request.cookies[SESSION_COOKIE];
     if (!sessionToken) return;
     // preHandler runs after body parsing, so the `_csrf` form field is available.
-    if (verifyCsrfToken(config.sessionSecret, sessionToken, readCsrfToken(request))) {
+    if (verifyCsrfToken(deps.config.sessionSecret, sessionToken, readCsrfToken(request))) {
       return;
     }
 
@@ -67,7 +73,7 @@ export function registerCsrfGuard(app: FastifyInstance, config: Config): void {
       .type('text/html')
       .header('cache-control', 'no-store')
       .send(
-        renderView('error', {
+        deps.renderPage(request, reply, 'error', {
           title: 'Request blocked - Repoint',
           status: 403,
           heading: 'Request blocked',
