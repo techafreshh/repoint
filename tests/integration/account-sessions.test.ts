@@ -9,6 +9,7 @@ import { createSession } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
+import { SESSION_MUTATION_LIMIT } from '../../src/security/rate-limit.js';
 import { fetchCsrfToken } from '../helpers/csrf.js';
 
 type InjectResponse = Awaited<ReturnType<FastifyInstance['inject']>>;
@@ -286,5 +287,92 @@ describe('POST /account/sessions/revoke-others', () => {
     });
     expect(response.statusCode).toBe(302);
     expect(response.headers.location).toBe('/account/sessions');
+  });
+});
+
+describe('session mutation rate limit', () => {
+  function revokeOthers(cookie: string, csrf: string): Promise<InjectResponse> {
+    return app.inject({
+      method: 'POST',
+      url: '/account/sessions/revoke-others',
+      headers: { cookie, 'x-csrf-token': csrf },
+    });
+  }
+
+  it('limits signed-in revoke-others per account and lets another account through', async () => {
+    const current = await devLogin();
+    const csrf = await fetchCsrfToken(app, current);
+
+    for (let attempt = 1; attempt <= SESSION_MUTATION_LIMIT; attempt += 1) {
+      expect((await revokeOthers(current, csrf)).statusCode).toBe(302);
+    }
+    const limited = await revokeOthers(current, csrf);
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toEqual({ error: 'rate_limited' });
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    expect(limited.headers['cache-control']).toBe('no-store');
+
+    const bobCookie = sessionCookieFor(insertUser('u2', 'bob'));
+    expect((await revokeOthers(bobCookie, await fetchCsrfToken(app, bobCookie))).statusCode).toBe(302);
+  });
+
+  it('limits anonymous attempts per address without touching the login throttle', async () => {
+    const anonymous = () => app.inject({ method: 'POST', url: '/account/sessions/revoke-others' });
+
+    for (let attempt = 1; attempt <= SESSION_MUTATION_LIMIT; attempt += 1) {
+      const response = await anonymous();
+      expect(response.statusCode).toBe(302);
+      expect(response.headers.location).toBe('/login');
+    }
+    const limited = await anonymous();
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toEqual({ error: 'rate_limited' });
+
+    expect((await app.inject({ method: 'GET', url: '/auth/github' })).statusCode).toBe(302);
+
+    const current = await devLogin();
+    const signedIn = await revokeOthers(current, await fetchCsrfToken(app, current));
+    expect(signedIn.statusCode).toBe(302);
+  });
+
+  it('keys anonymous attempts by forwarded address when TRUST_PROXY is on, without exposing the address', async () => {
+    const proxied = await buildApp({ config: { ...config, trustProxy: true }, db });
+    try {
+      const attempt = (address: string) =>
+        proxied.inject({
+          method: 'POST',
+          url: '/account/sessions/revoke-others',
+          headers: { 'x-forwarded-for': address },
+        });
+
+      for (let index = 1; index <= SESSION_MUTATION_LIMIT; index += 1) {
+        expect((await attempt('203.0.113.7')).statusCode).toBe(302);
+      }
+      const limited = await attempt('203.0.113.7');
+      expect(limited.statusCode).toBe(429);
+      const serialized = `${limited.body} ${JSON.stringify(limited.headers)}`;
+      expect(serialized).not.toContain('203.0.113.7');
+
+      expect((await attempt('198.51.100.9')).statusCode).toBe(302);
+    } finally {
+      await proxied.close();
+    }
+  });
+
+  it('does not revoke when the request is rate limited', async () => {
+    const current = await devLogin();
+    const userId = userIdFor('dev');
+    const before = sessionIds();
+    const otherCookie = sessionCookieFor(userId);
+    const otherId = sessionIds().find((id) => !before.includes(id))!;
+    const csrf = await fetchCsrfToken(app, current);
+
+    for (let attempt = 1; attempt <= SESSION_MUTATION_LIMIT; attempt += 1) {
+      expect((await revoke(current, 'f'.repeat(64), csrf)).statusCode).toBe(302);
+    }
+    const limited = await revoke(current, otherId, csrf);
+    expect(limited.statusCode).toBe(429);
+    expect((await dashboard(otherCookie)).statusCode).toBe(200);
+    expect(sessionIds()).toContain(otherId);
   });
 });

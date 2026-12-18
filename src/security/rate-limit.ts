@@ -5,6 +5,9 @@ import type { FastifyReply } from 'fastify';
 export const AUTH_ATTEMPT_LIMIT = 30;
 export const AUTH_ATTEMPT_WINDOW_MS = 15 * 60_000;
 export const CREATE_LINK_WINDOW_MS = 60 * 60_000;
+/** Session mutations are auth-adjacent, so they mirror the auth-attempt policy. */
+export const SESSION_MUTATION_LIMIT = 30;
+export const SESSION_MUTATION_WINDOW_MS = 15 * 60_000;
 
 const MAX_BUCKETS = 10_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,12 +22,15 @@ export interface RateLimitResult {
 export interface RateLimits {
   createLink(userId: number): RateLimitResult;
   authAttempt(ip: string): RateLimitResult;
+  sessionMutationByAddress(ip: string): RateLimitResult;
+  sessionMutationByAccount(userId: number): RateLimitResult;
 }
 
 export interface RateLimitsOptions {
   secret: string;
   createLimit: number;
   authLimit?: number;
+  sessionMutationLimit?: number;
   now?: () => number;
   maxBuckets?: number;
 }
@@ -90,16 +96,18 @@ function take(
 }
 
 /**
- * One fixed-window limiter, two policies: link creation per account and auth
- * attempts per daily-salted address. In-memory is deliberate - v1 has one
- * process and no second store.
+ * One fixed-window limiter, three policies: link creation per account, auth
+ * attempts per daily-salted address and session mutations per address or
+ * account. In-memory is deliberate - v1 has one process and no second store.
  */
 export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const clock = options.now ?? Date.now;
   const authLimit = options.authLimit ?? AUTH_ATTEMPT_LIMIT;
+  const sessionMutationLimit = options.sessionMutationLimit ?? SESSION_MUTATION_LIMIT;
   const maxBuckets = options.maxBuckets ?? MAX_BUCKETS;
   const linkBuckets = new Map<string, Bucket>();
   const authBuckets = new Map<string, Bucket>();
+  const sessionBuckets = new Map<string, Bucket>();
 
   return {
     createLink(userId: number): RateLimitResult {
@@ -113,6 +121,27 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
         authLimit,
         AUTH_ATTEMPT_WINDOW_MS,
         now,
+        maxBuckets,
+      );
+    },
+    sessionMutationByAddress(ip: string): RateLimitResult {
+      const now = clock();
+      return take(
+        sessionBuckets,
+        `session-ip:${rateLimitKey(ip, options.secret, now)}`,
+        sessionMutationLimit,
+        SESSION_MUTATION_WINDOW_MS,
+        now,
+        maxBuckets,
+      );
+    },
+    sessionMutationByAccount(userId: number): RateLimitResult {
+      return take(
+        sessionBuckets,
+        `session-account:${userId}`,
+        sessionMutationLimit,
+        SESSION_MUTATION_WINDOW_MS,
+        clock(),
         maxBuckets,
       );
     },

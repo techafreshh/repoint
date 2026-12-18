@@ -87,7 +87,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerQrRoutes(app, deps);
   registerLinkRoutes(app, { ...deps, limits });
   registerDashboardRoutes(app, deps);
-  registerSessionRoutes(app, deps);
+  registerSessionRoutes(app, { ...deps, limits });
   // One request-scoped renderer for every error page, so a 404 keeps the
   // visitor's identity and navigation instead of a signed-out shell.
   const renderPage = createShellPageRenderer(deps);
