@@ -35,7 +35,15 @@ export type SlugResult = { ok: true; slug: string } | { ok: false; error: SlugEr
 export const GENERATED_SLUG_LENGTH = 8;
 const GENERATED_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-/** Case is the only normalization: surrounding whitespace stays invalid. */
+/**
+ * Case is the only normalization: surrounding whitespace stays invalid.
+ *
+ * Lowercasing on write is necessary but not sufficient: a row may keep its
+ * original case (legacy data, direct SQL), so every SQL lookup must compare
+ * with the same NOCASE collation as links_slug_nocase_idx (migration 002).
+ * A binary lookup would leave a mixed-case slug uniquely reserved yet
+ * unreachable at its lowercase URL.
+ */
 export function normalizeSlug(raw: string): string {
   return raw.toLowerCase();
 }
