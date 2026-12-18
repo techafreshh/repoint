@@ -36,6 +36,12 @@
   </div>
   <% } else { %>
   <%- include('summary', { summary: analytics.summary }) %>
+  <% if (analytics.filteredEmpty) { %>
+  <div role="status" class="alert mt-3 border-border bg-surface-2 text-muted" data-analytics-filtered-empty>
+    <p class="font-medium text-ink">No clicks in this range</p>
+    <p class="mt-1">This link has clicks outside the selected filters. Widen the date range or pick another target version.</p>
+  </div>
+  <% } %>
   <%- include('chart-card', { analytics: analytics }) %>
   <% } %>
 </section>

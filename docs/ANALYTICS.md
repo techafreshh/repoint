@@ -53,15 +53,22 @@ without JavaScript:
 
 | Parameter | Aliases | Values | Default |
 |---|---|---|---|
-| `from` | `start` | `YYYY-MM-DD` or an ISO timestamp with a timezone | start of the data extent |
-| `to` | `end` | same; date-only `to` covers the whole UTC day | now |
+| `from` | `start` | `YYYY-MM-DD` or an ISO timestamp with a timezone | start of the data extent, clamped to the last 366 days |
+| `to` | `end` | same; date-only `to` covers the whole UTC day | now (or the latest data point) |
 | `kind` | `type`, `filter` | `human`, `bot`, `all` | `human` |
 | `version` | `target` | an existing target version number | all versions |
 | `stacked` | - | `1`/`true` maps to `kind=all` | - |
 
 Bounds are inclusive, a reversed range or one longer than 366 days is rejected,
 and an unknown kind or version renders `Could not load analytics` inline while
-the rest of the page keeps working.
+the rest of the page keeps working. Target versions are never pruned, so a link
+older than the cap defaults to its last 366 days instead of failing its own
+validation.
+
+A filter that excludes every hit is not an empty link: the summary shows
+`0 / 0 / 0`, the chart keeps its axes and any swap markers inside the range, and
+a `No clicks in this range` note explains the zeros. `No clicks yet` is only
+shown when the link has no hits at all.
 
 **The summary is never filtered by kind.** It always shows human, bot and
 duplicate totals for the selected date range and version, so the default page

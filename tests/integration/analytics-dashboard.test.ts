@@ -194,6 +194,44 @@ describe('analytics summary and markers', () => {
     expect(body).toContain('No clicks yet');
     expect(body).not.toContain('data-analytics-chart');
   });
+
+  it('defaults to the last year instead of erroring for a link older than the range cap', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'veteran');
+    const row = db
+      .prepare(
+        `SELECT l.id AS linkId, t.id AS targetId
+         FROM links l JOIN link_targets t ON t.link_id = l.id WHERE l.slug = ?`,
+      )
+      .get('veteran') as { linkId: number; targetId: number };
+    const old = new Date(Date.now() - 400 * 86_400_000).toISOString();
+    db.prepare('UPDATE link_targets SET created_at = ? WHERE id = ?').run(old, row.targetId);
+    insertHit(row.linkId, row.targetId, old, 'human');
+    insertHit(row.linkId, row.targetId, new Date().toISOString(), 'human');
+
+    const response = await detail(cookie, 'veteran');
+    expect(response.statusCode).toBe(200);
+    expect(response.body).not.toContain('Could not load analytics');
+    expect(response.body).toContain('data-analytics-chart');
+    // The default window is clamped to the 366-day cap, so only the recent hit counts.
+    expect(response.body).toContain('data-human-clicks="1"');
+  });
+
+  it('keeps the summary and chart when a filter excludes every hit', async () => {
+    await seedDataset();
+    const cookie = await devCookie();
+
+    const outOfRange = (await detail(cookie, 'acme-demo', '?from=2020-01-01&to=2020-01-02')).body;
+    expect(outOfRange).not.toContain('No clicks yet');
+    expect(outOfRange).toContain('No clicks in this range');
+    expect(outOfRange).toContain('data-analytics-chart');
+    expect(outOfRange).toContain('data-human-clicks="0"');
+
+    // A version filter that hides every hit still draws the swaps inside the range.
+    const byVersion = (await detail(cookie, 'acme-demo', '?version=1&from=2026-01-02&to=2026-01-02')).body;
+    expect(byVersion).toContain('data-marker="v2"');
+    expect(byVersion).toContain('data-human-clicks="0"');
+  });
 });
 
 describe('analytics filters', () => {

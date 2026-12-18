@@ -7,7 +7,7 @@ import {
   type AnalyticsFilters,
   type AnalyticsKind,
 } from './filters.js';
-import { analyticsExtent, listTargetMarkers, loadAnalytics } from './queries.js';
+import { analyticsExtent, linkHasHits, listTargetMarkers, loadAnalytics } from './queries.js';
 
 export const ANALYTICS_CAVEAT =
   'A click proves an HTTP request reached the redirect - not that the video was watched.';
@@ -78,6 +78,8 @@ export interface AnalyticsSectionView {
   resetHref: string;
   filters: AnalyticsFiltersView | null;
   summary: AnalyticsSummaryView | null;
+  /** The link has hits, but none inside the selected range/version. */
+  filteredEmpty: boolean;
   chartTitle: string;
   unitLabel: string;
   rangeLabel: string | null;
@@ -128,6 +130,7 @@ function emptyView(base: string): AnalyticsSectionView {
     resetHref: `${base}#analytics`,
     filters: null,
     summary: null,
+    filteredEmpty: false,
     chartTitle: CHART_TITLES.human,
     unitLabel: '',
     rangeLabel: null,
@@ -206,9 +209,14 @@ export function loadAnalyticsSection(input: AnalyticsSectionInput): AnalyticsSec
     };
 
     if (summary.human + summary.bot + summary.duplicate === 0) {
-      return { ...common, state: 'empty', errorMessage: null, errorField: null };
+      // An empty filtered range still keeps the chart and markers; only a link
+      // with no hits at all gets the empty state.
+      if (linkHasHits(input.db, input.linkId)) {
+        return { ...common, state: 'ready', filteredEmpty: true, errorMessage: null, errorField: null };
+      }
+      return { ...common, state: 'empty', filteredEmpty: false, errorMessage: null, errorField: null };
     }
-    return { ...common, state: 'ready', errorMessage: null, errorField: null };
+    return { ...common, state: 'ready', filteredEmpty: false, errorMessage: null, errorField: null };
   } catch {
     return emptyView(base);
   }
