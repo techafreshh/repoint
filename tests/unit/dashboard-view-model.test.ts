@@ -5,6 +5,7 @@ import {
   toLinksViewModel,
 } from '../../src/dashboard/links/view-model.js';
 import type { LinkSummary } from '../../src/links/service.js';
+import { dashboardTemplateSource, expectFieldsRendered } from '../helpers/dashboard-templates.js';
 
 function summary(overrides: Partial<LinkSummary> = {}): LinkSummary {
   return {
@@ -90,7 +91,6 @@ describe('toLinksViewModel', () => {
       health: 'ok',
       healthBadgeClass: 'badge badge-ok',
       repointsLeft: 2,
-      repointsLabel: '2 repoints left',
       humanClicks: 4,
       expiry: null,
     });
@@ -128,5 +128,26 @@ describe('toLinksViewModel', () => {
     [null, 'badge'],
   ] as const)('maps health %j to its badge class', (status, expected) => {
     expect(toLinksViewModel([summary({ healthStatus: status })]).items[0]?.healthBadgeClass).toBe(expected);
+  });
+});
+
+describe('list template coverage', () => {
+  const source = dashboardTemplateSource();
+
+  it('renders every page field', () => {
+    expectFieldsRendered(toLinksViewModel([summary()]), 'view', source);
+  });
+
+  it('renders every list row field', () => {
+    for (const item of toLinksViewModel([summary()]).items) {
+      expectFieldsRendered(item, 'item', source);
+    }
+  });
+
+  it('renders every expiry badge field', () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    const [item] = toLinksViewModel([summary({ expiresAt: future })]).items;
+    expect(item?.expiry).not.toBeNull();
+    expectFieldsRendered(item?.expiry ?? {}, 'item.expiry', source);
   });
 });

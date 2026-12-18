@@ -29,12 +29,10 @@ export interface HitTableSectionInput {
 }
 
 export interface HitTableRowView {
-  id: number;
   timestamp: string;
   timestampLabel: string;
   method: string;
   path: string;
-  status: number | null;
   statusLabel: string;
   deviceLabel: string;
   botName: string | null;
@@ -51,7 +49,6 @@ export interface HitTableSectionView {
   /** The link has hits, but none inside the selected range/kind/version. */
   filteredEmpty: boolean;
   errorMessage: string | null;
-  errorField: string | null;
   resetHref: string;
   filters: HitFiltersView | null;
   csvHref: string;
@@ -83,12 +80,10 @@ export function truncateVisitorHash(hash: string | null): string {
 
 function toRowView(hit: RawHit): HitTableRowView {
   return {
-    id: hit.id,
     timestamp: hit.ts,
     timestampLabel: formatHitTimestamp(hit.ts),
     method: hit.method,
     path: hit.path,
-    status: hit.status,
     statusLabel: hit.status === null ? '-' : String(hit.status),
     deviceLabel: hit.deviceClass ?? '-',
     botName: hit.botName,
@@ -122,14 +117,12 @@ function exportHref(
 function errorView(
   base: string,
   message: string,
-  field: string | null,
   filters: HitFiltersView | null,
 ): HitTableSectionView {
   return {
     state: 'error',
     filteredEmpty: false,
     errorMessage: message,
-    errorField: field,
     resetHref: `${base}#raw-hits`,
     filters,
     csvHref: '#',
@@ -160,7 +153,6 @@ export function loadHitTableSection(input: HitTableSectionInput): HitTableSectio
       return errorView(
         base,
         parsed.error.message,
-        parsed.error.field,
         buildHitFiltersView(
           base,
           defaultHitFilters(extent.from, extent.to),
@@ -185,7 +177,6 @@ export function loadHitTableSection(input: HitTableSectionInput): HitTableSectio
       state: total === 0 ? 'empty' : 'ready',
       filteredEmpty: total === 0 && linkHasHits(input.db, input.linkId),
       errorMessage: null,
-      errorField: null,
       resetHref: `${base}#raw-hits`,
       filters: buildHitFiltersView(base, filters, versions),
       csvHref: exportHref(input.slug, 'csv', filters, input.query),
@@ -199,6 +190,6 @@ export function loadHitTableSection(input: HitTableSectionInput): HitTableSectio
     };
   } catch (error) {
     input.logger.error({ err: error }, 'failed to load raw hits');
-    return errorView(base, 'The raw hit query failed. Reload the page to try again.', null, null);
+    return errorView(base, 'The raw hit query failed. Reload the page to try again.', null);
   }
 }

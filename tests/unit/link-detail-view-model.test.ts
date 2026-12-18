@@ -4,6 +4,7 @@ import { toLinkDetailViewModel } from '../../src/dashboard/links/view-model.js';
 import type { TargetRepointEventRow } from '../../src/events/audit.js';
 import type { LinkDetail } from '../../src/links/detail.js';
 import type { TargetHistoryRow } from '../../src/links/targets.js';
+import { dashboardTemplateSource, expectFieldsRendered } from '../helpers/dashboard-templates.js';
 
 const OPTIONS = { baseUrl: 'https://repoint.test', repointLimit: 3 };
 
@@ -106,7 +107,6 @@ describe('toLinkDetailViewModel summary', () => {
   it('shows unlimited repoints for a paid plan even past the free cap', () => {
     const view = toLinkDetailViewModel(detail({ ownerPlan: 'pro', repointCount: 3 }), OPTIONS);
     expect(view.repointsLabel).toBe('Unlimited repoints');
-    expect(view.unlimitedRepoints).toBe(true);
     expect(view.lastRepointWarning).toBe(false);
     expect(view.limitReached).toBe(false);
   });
@@ -214,3 +214,24 @@ function preferActor() {
     OPTIONS,
   );
 }
+
+describe('detail template coverage', () => {
+  const source = dashboardTemplateSource();
+
+  it('renders every summary field', () => {
+    expectFieldsRendered(toLinkDetailViewModel(detail(), OPTIONS), 'view', source);
+  });
+
+  it('renders every history row field', () => {
+    for (const item of toLinkDetailViewModel(detail(), OPTIONS).history) {
+      expectFieldsRendered(item, 'item', source);
+    }
+  });
+
+  it('renders every expiry badge field', () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    const { expiry } = toLinkDetailViewModel(detail({ expiresAt: future }), OPTIONS);
+    expect(expiry).not.toBeNull();
+    expectFieldsRendered(expiry ?? {}, 'view.expiry', source);
+  });
+});
