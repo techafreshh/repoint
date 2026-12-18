@@ -26,6 +26,7 @@
   --color-surface-2: #f1f5f9;
   --color-border-strong: #94a3b8;
   --color-accent-hover: #1d4ed8;
+  --color-scrim: rgb(15 23 42 / 0.5);
 
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
@@ -65,6 +66,7 @@
   --color-chart-human: #60a5fa;
   --color-chart-bot: #64748b;
   --color-chart-duplicate: #fbbf24;
+  --color-scrim: rgb(2 6 23 / 0.7);
   color-scheme: dark;
 }
 
@@ -116,6 +118,10 @@
 
   .btn-ghost {
     @apply text-muted hover:bg-surface-2 hover:text-ink;
+  }
+
+  .btn-danger {
+    @apply bg-danger text-accent-ink hover:bg-danger/90;
   }
 
   .card {
@@ -188,5 +194,53 @@
 
   .menu-item[aria-disabled="true"] {
     @apply pointer-events-none text-muted;
+  }
+
+  /* Native <dialog> keeps focus trapping, Escape and the top layer; these are
+     only the 150ms entrance/exit from DESIGN.md section 6. */
+  .delete-dialog {
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out,
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+
+  .delete-dialog[open] {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .delete-dialog::backdrop {
+    background-color: var(--color-scrim);
+    opacity: 0;
+    transition:
+      opacity 150ms ease-out,
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+
+  .delete-dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .delete-dialog[open] {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+
+    .delete-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .delete-dialog,
+    .delete-dialog::backdrop {
+      transition: none;
+    }
   }
 }
