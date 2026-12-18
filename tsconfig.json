@@ -17,5 +17,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "tests", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["src", "scripts", "tests", "vitest.config.ts", "playwright.config.ts"]
 }

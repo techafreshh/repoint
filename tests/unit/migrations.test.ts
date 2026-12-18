@@ -106,6 +106,7 @@ describe('migrate', () => {
       ]),
     );
     expect(columnNames(db, 'events')).toContain('payload_json');
+    expect(columnNames(db, 'users')).toContain('link_limit_override');
     expect(columnNames(db, 'link_targets')).toEqual(
       expect.arrayContaining(['health_status', 'health_detail', 'health_checked_at']),
     );
