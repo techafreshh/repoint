@@ -44,6 +44,12 @@ the analytics queries both interpolate them.
 - Each target version from `link_targets.created_at` is a vertical marker
   labeled `v1`, `v2`, ... A marker is shown when its timestamp is inside the
   selected range; the selected version is emphasized.
+- A marker is positioned against the plotted bucket grid (first bucket start
+  through the end of the last bucket), not the raw filter range: with a
+  mid-bucket `from`, it still sits inside the bucket that contains it.
+- The step line joins vertically at a bucket edge whenever the series top
+  changes, including into and out of a zero bucket - a quiet hour is a flat
+  zero band, never a gap in the line.
 - The per-bucket hover title names the version live at the bucket start.
 
 ## Filters

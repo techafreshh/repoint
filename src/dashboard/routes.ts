@@ -135,6 +135,7 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
           linkId: outcome.detail.linkId,
           slug: outcome.detail.slug,
           query: request.query,
+          logger: request.log,
         }),
       }),
     );

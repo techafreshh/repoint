@@ -24,11 +24,18 @@ function bucket(overrides: Partial<AnalyticsBucket> = {}): AnalyticsBucket {
   };
 }
 
+/** One bucket per hour from RANGE.from, as `loadAnalytics` gap-fills a 12-hour range. */
+function hourlyBuckets(count: number): AnalyticsBucket[] {
+  return [...Array(count).keys()].map((hour) =>
+    bucket({ start: new Date(Date.parse(RANGE.from) + hour * 3_600_000).toISOString() }),
+  );
+}
+
 function render(overrides: Partial<ChartInput> = {}) {
   return renderAnalyticsChart({
     kind: 'human',
     unit: 'hour',
-    buckets: [bucket()],
+    buckets: hourlyBuckets(12),
     markers: MARKERS,
     selectedVersion: null,
     range: RANGE,
@@ -89,6 +96,22 @@ describe('renderAnalyticsChart swap markers', () => {
     const chart = render();
     expect(chart.markers[0]?.anchor).toBe('start');
     expect(chart.markers[1]?.anchor).toBe('middle');
+  });
+
+  it('places a marker inside the bucket that contains it, not at its filter-range share', () => {
+    const chart = render({
+      range: { from: '2026-01-01T03:42:00.000Z', to: '2026-01-01T04:42:00.000Z' },
+      buckets: [
+        bucket({ start: '2026-01-01T03:00:00.000Z' }),
+        bucket({ start: '2026-01-01T04:00:00.000Z' }),
+      ],
+      markers: [
+        { version: 1, createdAt: '2026-01-01T04:37:00.000Z', targetUrl: 'https://example.com/a' },
+      ],
+    });
+    // 04:37 is 97 of the 120 plotted minutes (03:00-05:00), not 55 of the 60 filter minutes.
+    expect(chart.markers[0]?.x).toBeCloseTo(80.83, 2);
+    expect(chart.svg).toContain('data-marker-x="80.83"');
   });
 
   it('staggers two markers that would collide', () => {
@@ -154,6 +177,23 @@ describe('renderAnalyticsChart series', () => {
     expect(chart.bucketCount).toBe(3);
     expect(count(chart.svg, 'data-bucket-hit=')).toBe(3);
     expect(chart.svg).toContain('0 human');
+  });
+
+  it('connects the step line across a zero bucket', () => {
+    const chart = render({
+      buckets: [
+        bucket({ human: 4 }),
+        bucket({ start: '2026-01-01T01:00:00.000Z' }),
+        bucket({ start: '2026-01-01T02:00:00.000Z', human: 2 }),
+      ],
+    });
+    // yMax is 4 over a 202px plot: 4 -> 8px, 0 -> 210px, 2 -> 109px.
+    expect(chart.svg).toContain(
+      'data-series-join="human" x1="33.33%" x2="33.33%" y1="8.00" y2="210.00"',
+    );
+    expect(chart.svg).toContain(
+      'data-series-join="human" x1="66.67%" x2="66.67%" y1="210.00" y2="109.00"',
+    );
   });
 
   it('scales the band against a nice maximum', () => {

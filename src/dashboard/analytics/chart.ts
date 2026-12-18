@@ -1,5 +1,5 @@
 import type { AnalyticsKind } from './filters.js';
-import type { AnalyticsBucket } from './queries.js';
+import { bucketEnd, type AnalyticsBucket } from './queries.js';
 
 export interface ChartRange {
   from: string;
@@ -139,14 +139,6 @@ function bandsFor(
   ];
 }
 
-function seriesTop(bucket: AnalyticsBucket, key: SeriesKey, kind: AnalyticsKind): number {
-  if (kind === 'bot') return bucket.bot;
-  if (kind === 'human') return bucket.human;
-  if (key === 'human') return bucket.human;
-  if (key === 'bot') return bucket.human + bucket.bot;
-  return bucket.human + bucket.bot + bucket.duplicate;
-}
-
 function stackTotal(bucket: AnalyticsBucket, kind: AnalyticsKind): number {
   if (kind === 'human') return bucket.human;
   if (kind === 'bot') return bucket.bot;
@@ -204,31 +196,30 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
     `<line x1="0" x2="100%" y1="${PLOT_BOTTOM}" y2="${PLOT_BOTTOM}" class="stroke-border" stroke-dasharray="4 4" />`,
   );
 
+  const previousTop = new Map<SeriesKey, number>();
   input.buckets.forEach((bucket, index) => {
     const left = index * width;
     const right = (index + 1) * width;
-    const next = input.buckets[index + 1];
 
     for (const band of bandsFor(bucket, input.kind)) {
-      if (band.to <= band.from) continue;
       const top = y(band.to);
-      const bottom = y(band.from);
       const meta = series.find((item) => item.key === band.key);
       if (!meta) continue;
+      const previous = previousTop.get(band.key);
+      if (previous !== undefined && Math.abs(previous - top) > 0.01) {
+        parts.push(
+          `<line data-series-join="${band.key}" x1="${pct(left)}" x2="${pct(left)}" y1="${previous.toFixed(2)}" y2="${top.toFixed(2)}" class="${meta.strokeClass}" stroke-width="2" />`,
+        );
+      }
+      previousTop.set(band.key, top);
+      if (band.to <= band.from) continue;
+      const bottom = y(band.from);
       parts.push(
         `<rect data-band="${band.key}" x="${pct(left)}" y="${top.toFixed(2)}" width="${pct(width)}" height="${(bottom - top).toFixed(2)}" class="${meta.fillClass}" fill-opacity="0.18" />`,
       );
       parts.push(
         `<line data-series="${band.key}" x1="${pct(left)}" x2="${pct(right)}" y1="${top.toFixed(2)}" y2="${top.toFixed(2)}" class="${meta.strokeClass}" stroke-width="2" />`,
       );
-      if (next) {
-        const nextTop = y(seriesTop(next, band.key, input.kind));
-        if (Math.abs(nextTop - top) > 0.01) {
-          parts.push(
-            `<line data-series-join="${band.key}" x1="${pct(right)}" x2="${pct(right)}" y1="${top.toFixed(2)}" y2="${nextTop.toFixed(2)}" class="${meta.strokeClass}" stroke-width="2" />`,
-          );
-        }
-      }
     }
 
     parts.push(
@@ -236,8 +227,12 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
     );
   });
 
-  const fromMs = Date.parse(input.range.from);
-  const toMs = Date.parse(input.range.to);
+  const first = input.buckets[0];
+  const last = input.buckets[input.buckets.length - 1];
+  // The plot's x axis is the bucket grid, not the filter range: a marker must
+  // land in the bucket that contains it even when `from` is mid-bucket.
+  const fromMs = first ? Date.parse(first.start) : Date.parse(input.range.from);
+  const toMs = last ? Date.parse(bucketEnd(last.start, input.unit)) : Date.parse(input.range.to);
   const span = Math.max(1, toMs - fromMs);
   const markers: ChartMarker[] = [];
   let previousX: number | null = null;

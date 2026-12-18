@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
+import { loadAnalyticsSection } from '../../src/dashboard/analytics/section.js';
 import { createSession } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
@@ -25,8 +26,28 @@ interface SeededLink {
 
 type HitKind = 'human' | 'bot' | 'duplicate';
 
-const V1_CREATED = '2026-01-01T10:00:00.000Z';
-const V2_CREATED = '2026-01-02T15:00:00.000Z';
+const DAY_MS = 86_400_000;
+
+/** A UTC instant `days` before today at `hour:minute`, so the default range never ages out. */
+function seedInstant(days: number, hour: number, minute = 0): string {
+  const now = new Date();
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return new Date(midnight - days * DAY_MS + hour * 3_600_000 + minute * 60_000).toISOString();
+}
+
+/** The mono timestamp label the page prints (`formatTimestamp`). */
+function stamp(iso: string): string {
+  const date = new Date(iso);
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return (
+    `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ` +
+    `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`
+  );
+}
+
+const V1_CREATED = seedInstant(2, 10);
+const V2_CREATED = seedInstant(1, 15);
+const V2_DAY = V2_CREATED.slice(0, 10);
 
 function testConfig(databasePath: string): Config {
   return loadConfig({
@@ -109,11 +130,11 @@ async function seedDataset(slug = 'acme-demo'): Promise<SeededLink> {
   db.prepare('UPDATE link_targets SET created_at = ? WHERE id = ?').run(V1_CREATED, ids.v1);
   db.prepare('UPDATE link_targets SET created_at = ? WHERE id = ?').run(V2_CREATED, ids.v2);
 
-  for (let i = 0; i < 4; i += 1) insertHit(ids.linkId, ids.v1, '2026-01-01T10:05:00.000Z', 'human');
-  insertHit(ids.linkId, ids.v1, '2026-01-01T11:05:00.000Z', 'bot');
-  for (let i = 0; i < 6; i += 1) insertHit(ids.linkId, ids.v2, '2026-01-02T15:05:00.000Z', 'human');
-  for (let i = 0; i < 2; i += 1) insertHit(ids.linkId, ids.v2, '2026-01-02T16:05:00.000Z', 'bot');
-  for (let i = 0; i < 2; i += 1) insertHit(ids.linkId, ids.v2, '2026-01-02T17:05:00.000Z', 'duplicate');
+  for (let i = 0; i < 4; i += 1) insertHit(ids.linkId, ids.v1, seedInstant(2, 10, 5), 'human');
+  insertHit(ids.linkId, ids.v1, seedInstant(2, 11, 5), 'bot');
+  for (let i = 0; i < 6; i += 1) insertHit(ids.linkId, ids.v2, seedInstant(1, 15, 5), 'human');
+  for (let i = 0; i < 2; i += 1) insertHit(ids.linkId, ids.v2, seedInstant(1, 16, 5), 'bot');
+  for (let i = 0; i < 2; i += 1) insertHit(ids.linkId, ids.v2, seedInstant(1, 17, 5), 'duplicate');
   return ids;
 }
 
@@ -183,8 +204,8 @@ describe('analytics summary and markers', () => {
     const body = (await detail(await devCookie())).body;
     expect(body).toContain('data-marker="v1"');
     expect(body).toContain('data-marker="v2"');
-    expect(body).toContain('v1 · 2026-01-01 10:00 UTC');
-    expect(body).toContain('v2 · 2026-01-02 15:00 UTC');
+    expect(body).toContain(`v1 · ${stamp(V1_CREATED)}`);
+    expect(body).toContain(`v2 · ${stamp(V2_CREATED)}`);
   });
 
   it('shows No clicks yet for a link without hits', async () => {
@@ -241,7 +262,7 @@ describe('analytics summary and markers', () => {
     expect(outOfRange).toContain('data-human-clicks="0"');
 
     // A version filter that hides every hit still draws the swaps inside the range.
-    const byVersion = (await detail(cookie, 'acme-demo', '?version=1&from=2026-01-02&to=2026-01-02')).body;
+    const byVersion = (await detail(cookie, 'acme-demo', `?version=1&from=${V2_DAY}&to=${V2_DAY}`)).body;
     expect(byVersion).toContain('data-marker="v2"');
     expect(byVersion).toContain('data-human-clicks="0"');
   });
@@ -286,7 +307,7 @@ describe('analytics filters', () => {
 
   it('narrows the summary to one UTC day', async () => {
     await seedDataset();
-    const body = (await detail(await devCookie(), 'acme-demo', '?from=2026-01-02&to=2026-01-02')).body;
+    const body = (await detail(await devCookie(), 'acme-demo', `?from=${V2_DAY}&to=${V2_DAY}`)).body;
     expect(body).toContain('data-human-clicks="6"');
     expect(body).toContain('data-bot-hits="2"');
     expect(body).toContain('data-duplicates="2"');
@@ -347,5 +368,24 @@ describe('analytics failure isolation', () => {
     expect(response.body).toContain('Could not load analytics');
     expect(response.body).toContain('id="repoint-form"');
     expect(response.body).toContain('id="target-history"');
+  });
+
+  it('logs the analytics failure instead of swallowing it', async () => {
+    const { linkId } = await seedDataset();
+    db.exec('DROP TABLE hits');
+    const calls: { context: { err: unknown }; message: string }[] = [];
+
+    const view = loadAnalyticsSection({
+      db,
+      linkId,
+      slug: 'acme-demo',
+      query: {},
+      logger: { error: (context, message) => calls.push({ context, message }) },
+    });
+
+    expect(view.state).toBe('error');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.message).toBe('failed to load analytics');
+    expect(calls[0]?.context.err).toBeInstanceOf(Error);
   });
 });

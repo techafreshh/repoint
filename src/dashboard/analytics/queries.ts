@@ -24,8 +24,10 @@ export interface AnalyticsTotals {
   duplicate: number;
 }
 
+export type BucketUnit = 'hour' | 'day';
+
 export interface AnalyticsData {
-  unit: 'hour' | 'day';
+  unit: BucketUnit;
   buckets: AnalyticsBucket[];
   totals: AnalyticsTotals;
   markers: TargetMarker[];
@@ -109,11 +111,12 @@ export function listTargetMarkers(db: Db, linkId: number): TargetMarker[] {
     .all(linkId) as TargetMarker[];
 }
 
-function bucketStart(iso: string, unit: 'hour' | 'day'): string {
+function bucketStart(iso: string, unit: BucketUnit): string {
   return unit === 'hour' ? `${iso.slice(0, 13)}:00:00.000Z` : `${iso.slice(0, 10)}T00:00:00.000Z`;
 }
 
-function nextBucket(start: string, unit: 'hour' | 'day'): string {
+/** Exclusive end of the bucket that starts at `start` - the one bucket-length owner. */
+export function bucketEnd(start: string, unit: BucketUnit): string {
   return new Date(Date.parse(start) + (unit === 'hour' ? HOUR_MS : DAY_MS)).toISOString();
 }
 
@@ -134,7 +137,7 @@ function versionAt(markers: TargetMarker[], instant: string): number | null {
 export function loadAnalytics(db: Db, input: LoadAnalyticsInput): AnalyticsData {
   const { filters } = input;
   const span = Date.parse(filters.to) - Date.parse(filters.from);
-  const unit: 'hour' | 'day' = span <= HOUR_BUCKET_MAX_MS ? 'hour' : 'day';
+  const unit: BucketUnit = span <= HOUR_BUCKET_MAX_MS ? 'hour' : 'day';
   const bucketLength = unit === 'hour' ? 13 : 10;
 
   const where = ['link_id = ?', 'ts >= ?', 'ts <= ?'];
@@ -162,7 +165,7 @@ export function loadAnalytics(db: Db, input: LoadAnalyticsInput): AnalyticsData 
   const buckets: AnalyticsBucket[] = [];
   const totals: AnalyticsTotals = { human: 0, bot: 0, duplicate: 0 };
 
-  for (let start = bucketStart(filters.from, unit); start <= filters.to; start = nextBucket(start, unit)) {
+  for (let start = bucketStart(filters.from, unit); start <= filters.to; start = bucketEnd(start, unit)) {
     const key = unit === 'hour' ? start.slice(0, 13) : start.slice(0, 10);
     const row = byBucket.get(key);
     const bucket: AnalyticsBucket = {

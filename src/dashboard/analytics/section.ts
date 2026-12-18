@@ -18,11 +18,16 @@ const CHART_TITLES: Record<AnalyticsKind, string> = {
   all: 'All hits over time',
 };
 
+export interface AnalyticsLogger {
+  error(context: { err: unknown }, message: string): void;
+}
+
 export interface AnalyticsSectionInput {
   db: Db;
   linkId: number;
   slug: string;
   query: unknown;
+  logger: AnalyticsLogger;
   now?: Date;
 }
 
@@ -217,7 +222,8 @@ export function loadAnalyticsSection(input: AnalyticsSectionInput): AnalyticsSec
       return { ...common, state: 'empty', filteredEmpty: false, errorMessage: null, errorField: null };
     }
     return { ...common, state: 'ready', filteredEmpty: false, errorMessage: null, errorField: null };
-  } catch {
+  } catch (error) {
+    input.logger.error({ err: error }, 'failed to load analytics');
     return emptyView(base);
   }
 }
