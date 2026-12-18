@@ -158,6 +158,8 @@ embedded quotes are doubled; `null` is an empty field; `duplicate` is
 `true`/`false`; lines end with `\n` and the file ends with a trailing newline.
 JSON keeps the PRD types: strings or `null` for optional fields, `status` a
 number or `null`, `target_version` a number and `duplicate` a boolean.
+Rows are newest first in both formats (`ts DESC, id DESC`), the same order as
+the raw-hit table.
 
 Values are exported verbatim for fidelity - no spreadsheet-formula rewriting.
 Open an export from an untrusted link with the same care as any untrusted

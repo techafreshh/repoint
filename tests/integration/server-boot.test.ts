@@ -1,0 +1,120 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+// The inject suites never run src/server.ts as a process, so a boot failure
+// (env loading, migration, listen, route registration) could pass them all.
+// This test speaks to the real entrypoint over a real socket instead.
+
+const BOOT_TIMEOUT_MS = 15_000;
+const SHUTDOWN_TIMEOUT_MS = 5_000;
+
+let dir: string;
+let child: ChildProcess | null;
+
+function reservePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      if (address === null || typeof address === 'string') {
+        probe.close();
+        reject(new Error('expected a TCP address'));
+        return;
+      }
+      probe.close(() => resolve(address.port));
+    });
+  });
+}
+
+function stopChild(process_: ChildProcess): Promise<void> {
+  if (process_.exitCode !== null || process_.signalCode !== null) return Promise.resolve();
+  const exited = new Promise<void>((resolve) => process_.once('exit', () => resolve()));
+  process_.kill('SIGTERM');
+  const escalate = setTimeout(() => process_.kill('SIGKILL'), SHUTDOWN_TIMEOUT_MS);
+  return exited.then(() => clearTimeout(escalate));
+}
+
+async function waitForHealth(
+  baseUrl: string,
+  process_: ChildProcess,
+  stderr: () => string,
+): Promise<Response> {
+  const deadline = Date.now() + BOOT_TIMEOUT_MS;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    if (process_.exitCode !== null || process_.signalCode !== null) {
+      throw new Error(`server exited early (${process_.exitCode ?? process_.signalCode})\n${stderr()}`);
+    }
+    try {
+      return await fetch(`${baseUrl}/healthz`, { signal: AbortSignal.timeout(1_000) });
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  throw new Error(`server did not answer /healthz in ${BOOT_TIMEOUT_MS}ms: ${String(lastError)}\n${stderr()}`);
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'repoint-boot-'));
+  child = null;
+});
+
+afterEach(async () => {
+  if (child) await stopChild(child);
+  child = null;
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('the real server entrypoint', () => {
+  it(
+    'boots as a process and answers the runtime baseline probes',
+    async () => {
+      const port = await reservePort();
+      const baseUrl = `http://127.0.0.1:${port}`;
+      let stderr = '';
+      const process_ = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          NODE_ENV: 'test',
+          PORT: String(port),
+          DATABASE_PATH: join(dir, 'boot.db'),
+          BASE_URL: baseUrl,
+          DEV_AUTH: '1',
+          SESSION_SECRET: randomBytes(32).toString('hex'),
+          IP_HASH_SECRET: randomBytes(32).toString('hex'),
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      child = process_;
+      process_.stderr?.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString();
+      });
+      // Drain stdout so a chatty child can never block on a full pipe.
+      process_.stdout?.resume();
+
+      const health = await waitForHealth(baseUrl, process_, () => stderr);
+      expect(health.status).toBe(200);
+      const body = (await health.json()) as { ok: boolean; db: string; version: string; uptime: number };
+      expect(body).toMatchObject({ ok: true, db: 'ok', version: '0.1.0' });
+      expect(typeof body.uptime).toBe('number');
+
+      const missing = await fetch(`${baseUrl}/missing-slug`, { redirect: 'manual' });
+      expect(missing.status).toBe(404);
+
+      // Export routes registered in the real process, not just under inject.
+      for (const format of ['csv', 'json']) {
+        const response = await fetch(`${baseUrl}/api/links/missing-slug/hits.${format}`);
+        expect(response.status, format).toBe(401);
+      }
+    },
+    30_000,
+  );
+});

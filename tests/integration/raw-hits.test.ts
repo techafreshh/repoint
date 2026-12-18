@@ -288,6 +288,19 @@ describe('GET /links/:slug raw-hit table', () => {
     expect(section).toContain('data-export="csv"');
   });
 
+  it('disables both exports when the filters are rejected', async () => {
+    await seedDataset();
+    const response = await detail(await devCookie(), 'acme-demo', '?version=9');
+    expect(response.statusCode).toBe(200);
+
+    const section = rawSection(response.body);
+    expect(section).toContain('Could not load raw hits');
+    // The rejected filter replaces the download links with disabled buttons.
+    expect(section).toMatch(/<button[^>]*disabled[^>]*data-export="csv"/);
+    expect(section).toMatch(/<button[^>]*disabled[^>]*data-export="json"/);
+    expect(section).not.toMatch(/<a[^>]*data-export=/);
+  });
+
   it('renders the inline error instead of a 500 when the hit log is unreadable', async () => {
     // Last in the file: it breaks the hits table every later query reads.
     await seedDataset();

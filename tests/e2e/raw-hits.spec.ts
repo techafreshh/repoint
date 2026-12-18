@@ -62,18 +62,28 @@ test('lists every raw hit and exports the log as CSV', async ({ page }) => {
   await expect(page.locator('#raw-hits [data-hit-bot="1"]')).toHaveCount(1);
 });
 
-test('stacks the raw-hit rows at 390px without horizontal scroll', async ({ page }) => {
+test('stacks the raw-hit rows at 390px and 360px without horizontal scroll', async ({ page }) => {
   await signIn(page);
   const slug = uniqueSlug('raw-mobile');
   await createLink(page, slug);
   await hit(page, slug, DESKTOP_UA);
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/links/${slug}`);
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/links/${slug}`);
 
-  await expect(page.locator('#raw-hits [data-hit-row]')).toHaveCount(1);
-  // Below sm the header row is hidden and each hit is a stacked card.
-  await expect(page.locator('#raw-hits thead')).toBeHidden();
-  const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - window.innerWidth');
-  expect(overflow).toBeLessThanOrEqual(0);
+    await expect(page.locator('#raw-hits [data-hit-row]')).toHaveCount(1);
+    // Below sm the header row is hidden and each hit is a stacked card.
+    await expect(page.locator('#raw-hits thead')).toBeHidden();
+    // The export controls stay visible at the narrowest supported width.
+    await expect(page.locator('#raw-hits [data-export="csv"]')).toBeVisible();
+    await expect(page.locator('#raw-hits [data-export="json"]')).toBeVisible();
+    const overflow = await page.evaluate<number>(
+      'document.documentElement.scrollWidth - window.innerWidth',
+    );
+    expect(overflow, `${viewport.width}px`).toBeLessThanOrEqual(0);
+  }
 });
