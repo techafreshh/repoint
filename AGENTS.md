@@ -11,7 +11,7 @@ each swap. Users sign in with GitHub; each owner edits only their own links.
 
 ## Tech stack
 
-- Node.js 22 LTS, TypeScript (strict), Fastify 5
+- Node.js 22 LTS (>=22.23.4; .nvmrc pins the dev/e2e toolchain), TypeScript (strict), Fastify 5
 - SQLite via `better-sqlite3`, WAL mode, migrations in plain SQL
 - Server-rendered EJS + Tailwind CSS (no SPA, no React), minimal vanilla JS for charts
 - Caddy 2 in front (automatic HTTPS) - Docker Compose deployment
