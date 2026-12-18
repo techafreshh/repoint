@@ -101,3 +101,23 @@ export function countRawHits(db: Db, query: RawHitQuery): number {
     .get(...where.params) as { count: number };
   return row.count;
 }
+
+export interface HitExtent {
+  from: string;
+  to: string;
+}
+
+/**
+ * The full span of the log, for callers that must not silently drop old rows.
+ * Unlike the chart extent it applies no MAX_RANGE_DAYS clamp - an export of
+ * every hit stays every hit however old the link is.
+ */
+export function hitExtent(db: Db, linkId: number, now: Date = new Date()): HitExtent {
+  const row = db
+    .prepare('SELECT MIN(ts) AS first, MAX(ts) AS last FROM hits WHERE link_id = ?')
+    .get(linkId) as { first: string | null; last: string | null };
+  const nowMs = now.getTime();
+  const first = row.first === null ? nowMs : Math.min(Date.parse(row.first), nowMs);
+  const last = row.last === null ? nowMs : Math.max(Date.parse(row.last), nowMs);
+  return { from: new Date(first).toISOString(), to: new Date(last).toISOString() };
+}

@@ -71,6 +71,17 @@ describe('parseHitTableFilters', () => {
     if (result.ok) return;
     expect(result.error.field).toBe('range');
   });
+
+  it('keeps the 366-day cap unless the caller lifts it', () => {
+    const wide = {
+      extent: { from: '2025-01-01T00:00:00.000Z', to: '2026-01-03T00:00:00.000Z' },
+      versions: [1],
+    };
+    expect(parseHitTableFilters({}, wide).ok).toBe(false);
+    expect(
+      parseHitTableFilters({}, { ...wide, maxRangeDays: Number.POSITIVE_INFINITY }).ok,
+    ).toBe(true);
+  });
 });
 
 describe('buildHitFiltersView', () => {

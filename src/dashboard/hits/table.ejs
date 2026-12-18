@@ -95,39 +95,39 @@
               data-hit-duplicate="<%= row.duplicate ? '1' : '0' %>"
               class="block min-w-0 border-b border-border p-4 last:border-b-0 sm:table-row sm:p-0 <%= row.botName ? 'bg-surface-2' : '' %>"
             >
-              <td class="block min-w-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="block min-w-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Timestamp</span>
                 <time datetime="<%= row.timestamp %>" class="font-mono text-sm whitespace-nowrap"><%= row.timestampLabel %></time>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Method</span>
                 <span class="font-mono text-sm"><%= row.method %></span>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Path</span>
-                <span class="font-mono text-sm break-all"><%= row.path %></span>
+                <span class="font-mono text-sm break-all sm:break-normal sm:whitespace-nowrap"><%= row.path %></span>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Status</span>
                 <span class="font-mono text-sm tabular-nums"><%= row.statusLabel %></span>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Device</span>
                 <span class="text-sm"><%= row.deviceLabel %></span>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Bot</span>
                 <% if (row.botName) { %>
-                <span class="badge whitespace-nowrap" data-hit-bot-label><%= row.botLabel %></span>
+                <span class="badge break-words" data-hit-bot-label><%= row.botLabel %></span>
                 <% } else { %>
                 <span class="text-sm text-muted"><%= row.botLabel %></span>
                 <% } %>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Version</span>
                 <span class="badge"><%= row.versionLabel %></span>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Duplicate</span>
                 <% if (row.duplicate) { %>
                 <span class="badge badge-warn" data-hit-duplicate-label>Duplicate</span>
@@ -135,9 +135,9 @@
                 <span class="text-sm text-muted">-</span>
                 <% } %>
               </td>
-              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <td class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3">
                 <span class="text-sm text-muted sm:hidden">Visitor hash</span>
-                <span class="font-mono text-sm" title="<%= row.visitorHash || '' %>"><%= row.visitorLabel %></span>
+                <span class="font-mono text-sm whitespace-nowrap" title="<%= row.visitorHash || '' %>"><%= row.visitorLabel %></span>
               </td>
             </tr>
             <% }); %>

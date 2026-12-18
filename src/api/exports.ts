@@ -2,10 +2,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { resolveRequestSession } from '../auth/session.js';
 import type { Config } from '../config.js';
-import { analyticsExtent, listTargetMarkers } from '../dashboard/analytics/queries.js';
+import { listTargetMarkers } from '../dashboard/analytics/queries.js';
 import { parseHitTableFilters } from '../dashboard/hits/filters.js';
 import type { Db } from '../db/client.js';
-import { loadRawHits, type RawHit } from '../hits/raw.js';
+import { hitExtent, loadRawHits, type RawHit } from '../hits/raw.js';
 import { findLinkTargetState } from '../links/targets.js';
 
 /** PRD raw-hit order; the CSV header and the JSON key order both follow it. */
@@ -107,9 +107,15 @@ export function registerExportRoutes(app: FastifyInstance, deps: { db: Db; confi
     if (!link) return sendExportError(reply, 404, { error: 'not_found' });
     if (link.userId !== session.user.id) return sendExportError(reply, 403, { error: 'forbidden' });
 
-    const extent = analyticsExtent(deps.db, link.linkId);
+    const extent = hitExtent(deps.db, link.linkId);
     const versions = listTargetMarkers(deps.db, link.linkId).map((marker) => marker.version);
-    const parsed = parseHitTableFilters(request.query, { extent, versions });
+    // No chart buckets here, so the 366-day readability cap does not apply: a
+    // default export is the whole log, however old the first hit is.
+    const parsed = parseHitTableFilters(request.query, {
+      extent,
+      versions,
+      maxRangeDays: Number.POSITIVE_INFINITY,
+    });
     if (!parsed.ok) {
       return sendExportError(reply, 400, {
         error: 'invalid_filters',

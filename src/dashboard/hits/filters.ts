@@ -36,7 +36,8 @@ export interface HitFiltersView {
   errorField: string | null;
 }
 
-function hasValue(raw: unknown, keys: readonly string[]): boolean {
+/** Whether the request actually carried one of `keys` - a default is not a filter. */
+export function hasQueryValue(raw: unknown, keys: readonly string[]): boolean {
   if (raw === null || typeof raw !== 'object') return false;
   const query = raw as Record<string, unknown>;
   return keys.some((key) => {
@@ -52,11 +53,11 @@ function hasValue(raw: unknown, keys: readonly string[]): boolean {
  * default never counts as an active filter.
  */
 export function parseHitTableFilters(raw: unknown, options: ParseFilterOptions): ParseFiltersResult {
-  if (hasValue(raw, KIND_KEYS)) return parseAnalyticsFilters(raw, options);
+  if (hasQueryValue(raw, KIND_KEYS)) return parseAnalyticsFilters(raw, options);
   if (raw !== null && raw !== undefined && (typeof raw !== 'object' || Array.isArray(raw))) {
     return parseAnalyticsFilters(raw, options);
   }
-  const active = hasValue(raw, FILTER_KEYS);
+  const active = hasQueryValue(raw, FILTER_KEYS);
   const result = parseAnalyticsFilters({ ...(raw ?? {}), kind: 'all' }, options);
   return result.ok ? { ok: true, filters: { ...result.filters, active } } : result;
 }

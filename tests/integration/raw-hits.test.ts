@@ -352,6 +352,28 @@ describe('hit exports', () => {
     expect(json[0]?.target_version).toBe(2);
   });
 
+  it('exports the whole log by default, past the chart range cap', async () => {
+    const ids = await seedExportLink('export-old');
+    const oldTs = seedInstant(400, 9, 0);
+    insertHit(ids.linkId, ids.v1, { ts: oldTs, visitorHash: '3333333333333333' });
+    const cookie = await devCookie();
+
+    const response = await exportRequest('/api/links/export-old/hits.json', cookie);
+
+    expect(response.statusCode).toBe(200);
+    const hits = response.json() as { ts: string }[];
+    expect(hits).toHaveLength(3);
+    expect(hits.map((hit) => hit.ts)).toContain(oldTs);
+
+    // The page's export link must not bake in the chart's default window.
+    const section = rawSection((await detail(cookie, 'export-old')).body);
+    const href = /href="([^"]+)" data-export="csv"/.exec(section)?.[1];
+    expect(href).toBeTruthy();
+    expect(href).not.toContain('from=');
+    const csv = await exportRequest(href ?? '', cookie);
+    expect(csv.body.trimEnd().split('\n')).toHaveLength(4);
+  });
+
   it('answers 401 without a session for both formats', async () => {
     await seedExportLink();
     for (const format of ['csv', 'json']) {

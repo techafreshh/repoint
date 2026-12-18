@@ -144,8 +144,9 @@ never takes down analytics, the repoint form or the target history.
 | `GET /api/links/:slug/hits.csv` | `ts,method,path,status,ua,referer,device,bot,target_version,visitor_hash,duplicate` header, one line per hit |
 | `GET /api/links/:slug/hits.json` | array of objects with the same 11 keys |
 
-Both are owner-only and carry the same filters (default: the full data extent,
-every kind and version):
+Both are owner-only and carry the same filters. Their default window is the
+full hit extent - the export has no 366-day chart cap, so an old hit is never
+silently dropped - and every kind and version is included unless filtered:
 
 - no session -> `401`
 - unknown slug -> `404`

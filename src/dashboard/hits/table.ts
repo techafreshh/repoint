@@ -5,6 +5,7 @@ import { analyticsExtent, linkHasHits, listTargetMarkers } from '../analytics/qu
 import {
   buildHitFiltersView,
   defaultHitFilters,
+  hasQueryValue,
   parseHitTableFilters,
   type HitFiltersView,
 } from './filters.js';
@@ -100,13 +101,20 @@ function toRowView(hit: RawHit): HitTableRowView {
   };
 }
 
-/** The export reuses the exact range/kind/version the table is showing. */
-function exportHref(slug: string, format: 'csv' | 'json', filters: AnalyticsFilters): string {
-  const params = new URLSearchParams({
-    from: filters.from,
-    to: filters.to,
-    kind: filters.kind,
-  });
+/**
+ * The export reuses the filters the owner actually set. Default bounds are
+ * omitted on purpose: the export endpoint then spans the whole log, while the
+ * table keeps its chart-sized window.
+ */
+function exportHref(
+  slug: string,
+  format: 'csv' | 'json',
+  filters: AnalyticsFilters,
+  query: unknown,
+): string {
+  const params = new URLSearchParams({ kind: filters.kind });
+  if (hasQueryValue(query, ['from', 'start'])) params.set('from', filters.from);
+  if (hasQueryValue(query, ['to', 'end'])) params.set('to', filters.to);
   if (filters.version !== null) params.set('version', String(filters.version));
   return `/api/links/${encodeURIComponent(slug)}/hits.${format}?${params.toString()}`;
 }
@@ -180,8 +188,8 @@ export function loadHitTableSection(input: HitTableSectionInput): HitTableSectio
       errorField: null,
       resetHref: `${base}#raw-hits`,
       filters: buildHitFiltersView(base, filters, versions),
-      csvHref: exportHref(input.slug, 'csv', filters),
-      jsonHref: exportHref(input.slug, 'json', filters),
+      csvHref: exportHref(input.slug, 'csv', filters, input.query),
+      jsonHref: exportHref(input.slug, 'json', filters, input.query),
       exportsDisabled: false,
       exportsDisabledReason: null,
       rows,
