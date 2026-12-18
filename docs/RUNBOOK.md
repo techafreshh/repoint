@@ -269,8 +269,10 @@ deployment that is the GitHub account (or accounts) listed in
 `https://github.com/techafreshh/repoint/issues` titled `abuse: <slug>`.
 
 Include the slug, the target you were sent to, and what happened. An operator
-can delete the offending link and reset the owning account's limits with the
-admin CLI above. No raw IP address exists anywhere, so a visitor cannot be
+can reset the owning account's limits with `repoint_admin reset-limit <login>`
+above. There is no admin delete: deleting a link is an owner action
+(`DELETE /api/links/:slug`), so act from the owner's account or with a direct
+database statement. No raw IP address exists anywhere, so a visitor cannot be
 traced by address - only the link and its targets can be acted on.
 
 ## Survival check
