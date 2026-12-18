@@ -57,6 +57,7 @@ src/hits/            raw hit insert, bot rules, dedupe, retention
 src/events/          audit event insertion (target_repointed; later link lifecycle events)
 src/health/          target health checks (YouTube, Drive, Loom, generic) and /healthz
 src/dashboard/       server-rendered pages (EJS), app shell (layout.ejs + components/), styles/app.css
+src/dashboard/analytics/  per-link analytics: filters.ts, queries.ts (SQL over hits), chart.ts (SVG), section.ts, view.ejs + partials
 src/dashboard/links/ dashboard page body and partials (page, create-form, list, detail, repoint-form, history-table) + view-model.ts
 src/api/             JSON endpoints (session + CSRF)
 src/views/           EJS renderer that composes page bodies into the shell
