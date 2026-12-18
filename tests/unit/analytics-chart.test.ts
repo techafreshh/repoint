@@ -40,6 +40,24 @@ function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
 
+interface BandRect {
+  y: number;
+  height: number;
+}
+
+/** The filled band rectangle per series, so stacking can be asserted geometrically. */
+function bandRects(svg: string): Record<string, BandRect> {
+  const rects: Record<string, BandRect> = {};
+  for (const match of svg.matchAll(
+    /<rect data-band="([a-z]+)" x="[^"]*" y="([\d.]+)" width="[^"]*" height="([\d.]+)"/g,
+  )) {
+    const [, key, y, height] = match;
+    if (!key || y === undefined || height === undefined) continue;
+    rects[key] = { y: Number(y), height: Number(height) };
+  }
+  return rects;
+}
+
 describe('renderAnalyticsChart responsive contract', () => {
   it('is full width with a fixed pixel height and no viewBox', () => {
     const { svg } = render();
@@ -115,6 +133,18 @@ describe('renderAnalyticsChart series', () => {
       expect(chart.svg).toContain(`stroke-chart-${key}`);
       expect(chart.svg).toContain(`data-band="${key}"`);
     }
+
+    // yMax is 8 over a 202px plot: each band must start where the previous ends,
+    // so a regression that draws the bot band from 0 instead of bucket.human fails.
+    const bands = bandRects(chart.svg);
+    expect(bands.human).toEqual({ y: 109, height: 101 });
+    expect(bands.bot).toEqual({ y: 58.5, height: 50.5 });
+    expect(bands.duplicate).toEqual({ y: 33.25, height: 25.25 });
+    expect((bands.bot?.y ?? 0) + (bands.bot?.height ?? 0)).toBeCloseTo(bands.human?.y ?? -1, 5);
+    expect((bands.duplicate?.y ?? 0) + (bands.duplicate?.height ?? 0)).toBeCloseTo(
+      bands.bot?.y ?? -1,
+      5,
+    );
   });
 
   it('keeps a zero bucket in the plot instead of dropping it', () => {
@@ -139,6 +169,19 @@ describe('renderAnalyticsChart series', () => {
     expect(render({ buckets }).svg).toContain('4 human</title>');
     expect(render({ buckets }).svg).not.toContain('2 bot');
     expect(render({ kind: 'all', buckets }).svg).toContain('4 human, 2 bot, 1 duplicate');
+  });
+
+  it('labels hourly ticks by day and hour so three of them fit at 390px', () => {
+    const chart = render({
+      buckets: [
+        bucket({ start: '2026-01-01T00:00:00.000Z' }),
+        bucket({ start: '2026-01-01T01:00:00.000Z' }),
+        bucket({ start: '2026-01-01T02:00:00.000Z' }),
+      ],
+    });
+    expect(chart.svg).toContain('>01-01 00h</text>');
+    expect(chart.svg).toContain('>01-01 02h</text>');
+    expect(chart.svg).not.toContain('01-01 00:00</text>');
   });
 });
 

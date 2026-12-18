@@ -154,7 +154,9 @@ function stackTotal(bucket: AnalyticsBucket, kind: AnalyticsKind): number {
 }
 
 function axisLabel(start: string, unit: 'hour' | 'day'): string {
-  return unit === 'hour' ? `${start.slice(5, 10)} ${start.slice(11, 16)}` : start.slice(5, 10);
+  // Hourly ticks carry day + hour only: the minute is always :00 and the full
+  // timestamp is in each bucket title, while "MM-DD HH:MM" collides at 390px.
+  return unit === 'hour' ? `${start.slice(5, 10)} ${start.slice(11, 13)}h` : start.slice(5, 10);
 }
 
 function bucketLabel(start: string): string {
