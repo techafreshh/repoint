@@ -63,7 +63,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe('GET /healthz', () => {
+describe('GET|HEAD /healthz', () => {
   it('reports ok when the database answers', async () => {
     const response = await app.inject({ method: 'GET', url: '/healthz' });
     expect(response.statusCode).toBe(200);
@@ -71,11 +71,25 @@ describe('GET /healthz', () => {
     expect(typeof response.json().uptime).toBe('number');
   });
 
+  it('answers HEAD with the same status, JSON content type and no body', async () => {
+    const response = await app.inject({ method: 'HEAD', url: '/healthz' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toContain('application/json');
+    expect(response.body).toBe('');
+  });
+
   it('reports 503 when the database fails', async () => {
     db.close();
     const response = await app.inject({ method: 'GET', url: '/healthz' });
     expect(response.statusCode).toBe(503);
     expect(response.json()).toMatchObject({ ok: false, db: 'error' });
+  });
+
+  it('answers HEAD with 503 and no body when the database fails', async () => {
+    db.close();
+    const response = await app.inject({ method: 'HEAD', url: '/healthz' });
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toBe('');
   });
 });
 
