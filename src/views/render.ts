@@ -2,6 +2,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ejs from 'ejs';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+
+/**
+ * A request-scoped page renderer: the caller supplies the request so the
+ * renderer can resolve identity, and the reply so a refreshed session cookie
+ * rides on the same response.
+ */
+export type HtmlPageRenderer = (
+  request: FastifyRequest,
+  reply: FastifyReply,
+  name: string,
+  data?: Record<string, unknown>,
+) => string;
 
 const VIEWS_DIR = fileURLToPath(new URL('../../views', import.meta.url));
 const DASHBOARD_DIR = fileURLToPath(new URL('../dashboard', import.meta.url));

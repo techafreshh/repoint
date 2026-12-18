@@ -36,6 +36,21 @@ test('health probe and unknown slug render in a real browser', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'No link here' })).toBeVisible();
 });
 
+test('a 404 keeps the signed-in shell at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dev-login');
+
+  const missing = await page.goto('/no-such-link-xyz');
+  expect(missing?.status()).toBe(404);
+  await expect(page.locator('#primary-nav')).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Open dashboard' })).toBeVisible();
+
+  await page.locator('[data-account-menu-toggle]').click();
+  const panel = page.locator('#account-menu-panel');
+  await expect(panel.getByRole('link', { name: 'Dashboard' })).toBeVisible();
+  await expect(panel.getByText('Signed in as')).toBeVisible();
+});
+
 test('changed routes fit a 390px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/dev-login');

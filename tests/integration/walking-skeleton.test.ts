@@ -299,4 +299,56 @@ describe('GET|HEAD /:slug', () => {
     expect(response.statusCode).toBe(404);
     expect(response.body).toBe('');
   });
+
+  it('renders the 404 with the signed-in shell for a session', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/missing',
+      headers: { cookie: await devCookie() },
+    });
+    expect(response.statusCode).toBe(404);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toContain('No link here');
+    expect(response.body).toContain('id="primary-nav"');
+    expect(response.body).toContain('Signed in as');
+    expect(response.body).toContain('action="/logout"');
+    expect(response.body).toContain('Open dashboard');
+    const csrf = response.body.match(/<meta name="csrf-token" content="([^"]+)"/);
+    expect(csrf?.[1]).toBeTruthy();
+  });
+
+  it('keeps the signed-out 404 shell without a dashboard call to action', async () => {
+    const response = await app.inject({ method: 'GET', url: '/missing' });
+    expect(response.statusCode).toBe(404);
+    expect(response.body).toContain('Not signed in');
+    expect(response.body).toContain('Sign in with GitHub');
+    expect(response.body).not.toContain('Open dashboard');
+  });
+
+  it('does not resolve the session on a successful redirect', async () => {
+    await createWalk();
+    const response = await app.inject({
+      method: 'GET',
+      url: '/walk',
+      headers: { cookie: await devCookie() },
+    });
+    expect(response.statusCode).toBe(302);
+    expect(response.headers.location).toBe('https://example.com/a');
+    expect(response.headers['set-cookie']).toBeUndefined();
+  });
+});
+
+describe('unmatched HTML routes', () => {
+  it('renders the app-level 404 with the signed-in shell', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/no/such/path',
+      headers: { cookie: await devCookie() },
+    });
+    expect(response.statusCode).toBe(404);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toContain('No link here');
+    expect(response.body).toContain('Signed in as');
+    expect(response.body).toContain('Open dashboard');
+  });
 });

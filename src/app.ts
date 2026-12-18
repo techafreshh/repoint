@@ -11,6 +11,7 @@ import { registerDevAuthRoutes } from './auth/dev.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { registerDashboardRoutes } from './dashboard/routes.js';
+import { createShellPageRenderer } from './dashboard/shell.js';
 import type { Db } from './db/client.js';
 import { registerHealthRoutes } from './health/routes.js';
 import type { CheckFn } from './health/types.js';
@@ -19,7 +20,6 @@ import { registerLinkRoutes } from './links/routes.js';
 import { registerRedirectRoutes } from './redirect/handler.js';
 import { registerSecurityHeaders } from './security/headers.js';
 import { createRateLimits } from './security/rate-limit.js';
-import { renderView } from './views/render.js';
 
 export interface AppDeps {
   config: Config;
@@ -86,12 +86,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerQrRoutes(app, deps);
   registerLinkRoutes(app, { ...deps, limits });
   registerDashboardRoutes(app, deps);
+  // One request-scoped renderer for every error page, so a 404 keeps the
+  // visitor's identity and navigation instead of a signed-out shell.
+  const renderPage = createShellPageRenderer(deps);
 
   app.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith('/api/')) {
       return reply.code(404).send({ error: 'not_found', message: 'No such API route.' });
     }
-    return reply.code(404).type('text/html').send(renderView('not-found', { title: 'Not found', slug: request.url }));
+    return reply
+      .code(404)
+      .type('text/html')
+      .header('cache-control', 'no-store')
+      .send(renderPage(request, reply, 'not-found', { title: 'Not found', slug: request.url }));
   });
 
   app.setErrorHandler<FastifyError>((error, request, reply) => {
@@ -104,7 +111,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   // Registered last: /:slug is the catch-all for public link traffic.
-  registerRedirectRoutes(app, deps);
+  registerRedirectRoutes(app, { ...deps, renderPage });
 
   return app;
 }
