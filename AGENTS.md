@@ -50,7 +50,7 @@ src/app.ts           plugins, route registration, error handler
 src/config.ts        env parsing/validation (zod)
 src/db/              connection, migrations runner, src/db/migrations/*.sql
 src/auth/            GitHub OAuth, session store, CSRF
-src/links/           slug rules, create/delete, repoint transaction, plan limits, detail read model
+src/links/           slug rules, expiry rules, create/delete, repoint transaction, plan limits, detail read model
 src/redirect/        public GET|HEAD /:slug hot path
 src/security/        response security headers (CSP, nosniff, referrer), rate limiting, outbound target address policy
 src/hits/            raw hit insert, bot rules, dedupe, retention
