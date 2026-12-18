@@ -197,6 +197,7 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
   );
 
   const previousTop = new Map<SeriesKey, number>();
+  const previousHeight = new Map<SeriesKey, number>();
   input.buckets.forEach((bucket, index) => {
     const left = index * width;
     const right = (index + 1) * width;
@@ -205,13 +206,19 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
       const top = y(band.to);
       const meta = series.find((item) => item.key === band.key);
       if (!meta) continue;
+      const height = band.to - band.from;
       const previous = previousTop.get(band.key);
-      if (previous !== undefined && Math.abs(previous - top) > 0.01) {
+      // A zero-height band rides on the band below it, so its join would redraw
+      // that band's edge in its own color (orange duplicates where none exist).
+      // Only close it when it actually had height to close.
+      const ridesOnBelow = height === 0 && (previousHeight.get(band.key) ?? 0) === 0;
+      if (previous !== undefined && !ridesOnBelow && Math.abs(previous - top) > 0.01) {
         parts.push(
           `<line data-series-join="${band.key}" x1="${pct(left)}" x2="${pct(left)}" y1="${previous.toFixed(2)}" y2="${top.toFixed(2)}" class="${meta.strokeClass}" stroke-width="2" />`,
         );
       }
       previousTop.set(band.key, top);
+      previousHeight.set(band.key, height);
       if (band.to <= band.from) continue;
       const bottom = y(band.from);
       parts.push(

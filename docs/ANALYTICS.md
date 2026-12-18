@@ -47,9 +47,11 @@ the analytics queries both interpolate them.
 - A marker is positioned against the plotted bucket grid (first bucket start
   through the end of the last bucket), not the raw filter range: with a
   mid-bucket `from`, it still sits inside the bucket that contains it.
-- The step line joins vertically at a bucket edge whenever the series top
-  changes, including into and out of a zero bucket - a quiet hour is a flat
-  zero band, never a gap in the line.
+- The step line joins vertically at a bucket edge whenever a drawn series
+  edge changes, including into and out of a zero bucket - a quiet hour is held
+  by the joins and the dashed baseline, never a gap in the line. In the
+  stacked view a zero-height band draws no join of its own, so it cannot
+  overdraw the band it rides on in its own color.
 - The per-bucket hover title names the version live at the bucket start.
 
 ## Filters

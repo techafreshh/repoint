@@ -196,6 +196,36 @@ describe('renderAnalyticsChart series', () => {
     );
   });
 
+  it('does not overdraw the stacked joins with a zero-height series', () => {
+    const chart = render({
+      kind: 'all',
+      buckets: [bucket({ human: 4 }), bucket({ start: '2026-01-01T01:00:00.000Z', human: 2 })],
+    });
+    // yMax is 4: human 4 -> 8px and 2 -> 109px. Bot and duplicate stay zero-height
+    // on the human top, so their tops move with it but they have no edge to join.
+    expect(count(chart.svg, 'data-series-join=')).toBe(1);
+    expect(chart.svg).toContain(
+      'data-series-join="human" x1="50.00%" x2="50.00%" y1="8.00" y2="109.00"',
+    );
+    expect(chart.svg).not.toContain('data-series-join="bot"');
+    expect(chart.svg).not.toContain('data-series-join="duplicate"');
+  });
+
+  it('joins a stacked series whose band changed height', () => {
+    const chart = render({
+      kind: 'all',
+      buckets: [
+        bucket({ human: 4 }),
+        bucket({ start: '2026-01-01T01:00:00.000Z', human: 2, bot: 1 }),
+      ],
+    });
+    // yMax is 4: the bot top moves 8px -> 58.5px, while duplicate stays zero-height.
+    expect(chart.svg).toContain(
+      'data-series-join="bot" x1="50.00%" x2="50.00%" y1="8.00" y2="58.50"',
+    );
+    expect(chart.svg).not.toContain('data-series-join="duplicate"');
+  });
+
   it('scales the band against a nice maximum', () => {
     const chart = render({ buckets: [bucket({ human: 3 })] });
     expect(chart.yMax).toBe(4);
