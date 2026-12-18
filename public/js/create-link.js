@@ -24,7 +24,7 @@
     reserved_slug: 'That slug is reserved. Pick another name.',
     slug_taken: 'That slug is already taken. Pick another name.',
     invalid_target: 'Target must be an http(s) URL of at most 2048 characters.',
-    invalid_expires_at: 'Expiry must be a valid date and time.',
+    invalid_expiry: 'Expiry must be a valid UTC date and time in the future.',
     free_link_limit: 'The free plan link limit is reached. Delete a link or upgrade to create another.',
     rate_limited: 'Too many attempts. Try again later.',
   };
@@ -34,8 +34,20 @@
     reserved_slug: 'slug',
     slug_taken: 'slug',
     invalid_target: 'targetUrl',
-    invalid_expires_at: 'expiresAt',
+    invalid_expiry: 'expiresAt',
   };
+
+  // datetime-local is zone-less; the product treats its value as UTC, so append
+  // the missing seconds and Z instead of letting Date guess the browser zone.
+  function toUtcIso(value) {
+    if (!value) return '';
+    var iso = (value.length === 16 ? value + ':00' : value) + 'Z';
+    var date = new Date(iso);
+    return isNaN(date.getTime()) ? '' : date.toISOString();
+  }
+
+  var expiresInput = fields.expiresAt.input;
+  if (expiresInput) expiresInput.min = new Date().toISOString().slice(0, 16);
 
   function clearField(name) {
     var field = fields[name];
@@ -116,7 +128,15 @@
       var slug = form.elements.slug.value.trim();
       if (slug) payload.slug = slug;
       var expiresAt = form.elements.expiresAt.value;
-      if (expiresAt) payload.expiresAt = new Date(expiresAt).toISOString();
+      if (expiresAt) {
+        var expiresIso = toUtcIso(expiresAt);
+        if (!expiresIso) {
+          var expiryInput = showFieldError('expiresAt', 'invalid_expiry');
+          if (expiryInput) expiryInput.focus();
+          return;
+        }
+        payload.expiresAt = expiresIso;
+      }
 
       var response = await fetch('/api/links', {
         method: 'POST',

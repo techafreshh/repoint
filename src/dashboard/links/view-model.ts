@@ -1,9 +1,18 @@
 import type { TargetRepointEventRow } from '../../events/audit.js';
 import type { LinkDetail } from '../../links/detail.js';
+import { expiryState, isExpired } from '../../links/expiry.js';
 import type { LinkSummary } from '../../links/service.js';
 import type { TargetHistoryRow } from '../../links/targets.js';
 
 export type HealthBadge = 'ok' | 'warn' | 'error' | 'unknown';
+
+export type ExpiryBadgeState = 'scheduled' | 'expired';
+
+export interface ExpiryBadgeView {
+  state: ExpiryBadgeState;
+  label: string;
+  badgeClass: string;
+}
 
 export interface LinkListItem {
   slug: string;
@@ -17,6 +26,7 @@ export interface LinkListItem {
   repointsLeft: number;
   repointsLabel: string;
   humanClicks: number;
+  expiry: ExpiryBadgeView | null;
 }
 
 export interface LinksViewModel {
@@ -53,7 +63,11 @@ export interface LinkDetailViewModel {
   unlimitedRepoints: boolean;
   lastRepointWarning: boolean;
   limitReached: boolean;
-  expiresLabel: string | null;
+  expiry: ExpiryBadgeView | null;
+  expired: boolean;
+  repointDisabled: boolean;
+  repointDisabledReason: string | null;
+  repointSubmitLabel: string;
   createdAtLabel: string | null;
   history: DetailHistoryItem[];
   historyCount: number;
@@ -72,9 +86,34 @@ const BADGE_CLASS: Record<HealthBadge, string> = {
   unknown: 'badge',
 };
 
+// Scheduled is a warning (something will change); expired is muted because it
+// is the settled past state, not an error the owner must act on.
+const EXPIRY_BADGE_CLASS: Record<ExpiryBadgeState, string> = {
+  scheduled: 'badge badge-warn',
+  expired: 'badge',
+};
+
 /** Anything outside the known health vocabulary is "unknown", never a guess. */
 export function healthBadge(status: string | null): HealthBadge {
   return status === 'ok' || status === 'warn' || status === 'error' ? status : 'unknown';
+}
+
+/** Null when the link never expires; EJS renders the label, never a raw date. */
+export function expiryBadge(
+  expiresAt: string | null | undefined,
+  now: Date = new Date(),
+): ExpiryBadgeView | null {
+  const state = expiryState(expiresAt, now);
+  if (state === 'none') return null;
+  if (state === 'expired') {
+    return { state, label: 'Expired', badgeClass: EXPIRY_BADGE_CLASS.expired };
+  }
+  const timestamp = formatTimestamp(expiresAt ?? null);
+  return {
+    state,
+    label: `Expires ${timestamp ?? expiresAt}`,
+    badgeClass: EXPIRY_BADGE_CLASS.scheduled,
+  };
 }
 
 function toListItem(link: LinkSummary): LinkListItem {
@@ -90,6 +129,7 @@ function toListItem(link: LinkSummary): LinkListItem {
     repointsLeft: link.repointsRemaining,
     repointsLabel: `${link.repointsRemaining} repoints left`,
     humanClicks: link.humanClicks,
+    expiry: expiryBadge(link.expiresAt),
   };
 }
 
@@ -156,6 +196,8 @@ export function toLinkDetailViewModel(
 ): LinkDetailViewModel {
   const unlimitedRepoints = detail.ownerPlan !== 'free';
   const repointsLeft = Math.max(0, options.repointLimit - detail.repointCount);
+  const limitReached = !unlimitedRepoints && repointsLeft === 0;
+  const expired = isExpired(detail.expiresAt);
   const events = eventMap(detail.events);
   const history = detail.targets.map((target) =>
     toHistoryItem(target, events.get(target.version), detail.activeTargetId),
@@ -178,8 +220,20 @@ export function toLinkDetailViewModel(
       : `${repointsLeft} of ${options.repointLimit} repoints left`,
     unlimitedRepoints,
     lastRepointWarning: !unlimitedRepoints && repointsLeft === 1,
-    limitReached: !unlimitedRepoints && repointsLeft === 0,
-    expiresLabel: formatTimestamp(detail.expiresAt),
+    limitReached,
+    expiry: expiryBadge(detail.expiresAt),
+    expired,
+    repointDisabled: expired || limitReached,
+    repointDisabledReason: expired
+      ? 'This link has expired, so its target can no longer be changed.'
+      : limitReached
+        ? 'The free repoint limit is reached. Upgrading is not available yet.'
+        : null,
+    repointSubmitLabel: expired
+      ? 'Link expired'
+      : limitReached
+        ? 'Upgrade to repoint more'
+        : 'Repoint target',
     createdAtLabel: formatTimestamp(detail.createdAt),
     history,
     historyCount: history.length,

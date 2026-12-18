@@ -9,6 +9,7 @@ export interface LinkTargetState {
   activeTargetId: number | null;
   activeVersion: number | null;
   activeTargetUrl: string | null;
+  expiresAt: string | null;
 }
 
 export interface InsertTargetVersionInput {
@@ -44,6 +45,7 @@ interface LinkTargetRow {
   activeTargetId: number | null;
   activeVersion: number | null;
   activeTargetUrl: string | null;
+  expiresAt: string | null;
 }
 
 /** Current link and active-target state for one live (not soft-deleted) slug. */
@@ -52,7 +54,7 @@ export function findLinkTargetState(db: Db, slug: string): LinkTargetState | und
     .prepare(
       `SELECT l.id AS linkId, l.user_id AS userId, l.slug,
               l.repoint_count AS repointCount, l.active_target_id AS activeTargetId,
-              t.version AS activeVersion, t.target_url AS activeTargetUrl
+              l.expires_at AS expiresAt, t.version AS activeVersion, t.target_url AS activeTargetUrl
        FROM links l
        LEFT JOIN link_targets t ON t.id = l.active_target_id
        WHERE l.slug = ? AND l.deleted_at IS NULL`,

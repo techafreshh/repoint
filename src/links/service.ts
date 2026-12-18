@@ -32,6 +32,7 @@ export interface LinkSummary {
   repointsRemaining: number;
   humanClicks: number;
   createdAt: string;
+  expiresAt: string | null;
 }
 
 export interface CreateLinkInput {
@@ -53,6 +54,7 @@ interface LinkRow {
   repointCount: number;
   humanClicks: number;
   createdAt: string;
+  expiresAt: string | null;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -121,6 +123,7 @@ export function listLinks(db: Db, userId: number, repointLimit: number): LinkSum
   const rows = db
     .prepare(
       `SELECT l.slug, l.repoint_count AS repointCount, l.created_at AS createdAt,
+              l.expires_at AS expiresAt,
               t.version, t.target_url AS targetUrl, t.health_status AS healthStatus,
               (SELECT COUNT(*) FROM hits h
                 WHERE h.link_id = l.id AND h.bot_name IS NULL AND h.is_duplicate = 0) AS humanClicks
@@ -142,5 +145,6 @@ export function listLinks(db: Db, userId: number, repointLimit: number): LinkSum
     repointsRemaining: Math.max(0, repointLimit - row.repointCount),
     humanClicks: row.humanClicks,
     createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
   }));
 }
