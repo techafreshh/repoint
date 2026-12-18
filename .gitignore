@@ -12,3 +12,4 @@ public/css/
 coverage/
 playwright-report/
 test-results/
+backups/
