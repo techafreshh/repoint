@@ -187,6 +187,20 @@ describe('migrate', () => {
     db.close();
   });
 
+  it('resolves a NOCASE slug lookup through the NOCASE index', () => {
+    const db = seededDb();
+    db.prepare("INSERT INTO links (user_id, slug) VALUES (1, 'Walk')").run();
+    const row = db
+      .prepare('SELECT id FROM links WHERE slug = ? COLLATE NOCASE')
+      .get('wAlK') as { id: number } | undefined;
+    expect(row).toBeDefined();
+    const plan = db
+      .prepare("EXPLAIN QUERY PLAN SELECT id FROM links WHERE slug = 'walk' COLLATE NOCASE")
+      .all() as Array<{ detail: string }>;
+    expect(plan.map((entry) => entry.detail).join('\n')).toMatch(/USING .*INDEX links_slug_nocase_idx/);
+    db.close();
+  });
+
   it('enforces unique (link_id, version)', () => {
     const db = seededDb();
     const { linkId } = seedTarget(db);

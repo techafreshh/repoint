@@ -28,7 +28,9 @@ interface LinkStateRow {
 export function deleteLink(db: Db, input: DeleteLinkInput): DeleteLinkOutcome {
   const remove = db.transaction((): DeleteLinkOutcome => {
     const row = db
-      .prepare('SELECT id, user_id AS userId, deleted_at AS deletedAt FROM links WHERE slug = ?')
+      .prepare(
+        'SELECT id, user_id AS userId, deleted_at AS deletedAt FROM links WHERE slug = ? COLLATE NOCASE',
+      )
       .get(input.slug) as LinkStateRow | undefined;
 
     if (!row) return { status: 'not_found' };

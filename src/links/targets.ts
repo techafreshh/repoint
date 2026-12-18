@@ -48,7 +48,11 @@ interface LinkTargetRow {
   expiresAt: string | null;
 }
 
-/** Current link and active-target state for one live (not soft-deleted) slug. */
+/**
+ * Current link and active-target state for one live (not soft-deleted) slug.
+ * Slug matching follows the NOCASE uniqueness rule, so any case resolves and
+ * the returned slug is the canonical stored one.
+ */
 export function findLinkTargetState(db: Db, slug: string): LinkTargetState | undefined {
   return db
     .prepare(
@@ -57,7 +61,7 @@ export function findLinkTargetState(db: Db, slug: string): LinkTargetState | und
               l.expires_at AS expiresAt, t.version AS activeVersion, t.target_url AS activeTargetUrl
        FROM links l
        LEFT JOIN link_targets t ON t.id = l.active_target_id
-       WHERE l.slug = ? AND l.deleted_at IS NULL`,
+       WHERE l.slug = ? COLLATE NOCASE AND l.deleted_at IS NULL`,
     )
     .get(slug) as LinkTargetRow | undefined;
 }

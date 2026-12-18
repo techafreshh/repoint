@@ -47,7 +47,7 @@ export function loadLinkDetail(db: Db, slug: string, viewerId: number): LinkDeta
        FROM links l
        JOIN users u ON u.id = l.user_id
        LEFT JOIN link_targets t ON t.id = l.active_target_id
-       WHERE l.slug = ? AND l.deleted_at IS NULL`,
+       WHERE l.slug = ? COLLATE NOCASE AND l.deleted_at IS NULL`,
     )
     .get(slug) as LinkDetailDbRow | undefined;
 

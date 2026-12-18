@@ -43,13 +43,14 @@ export interface RedirectDeps {
 export function registerRedirectRoutes(app: FastifyInstance, deps: RedirectDeps): void {
   // One indexed lookup per request; this module never touches dashboard or auth.
   // deleted_at is selected instead of filtered so a removed link can answer 410
-  // while a slug that never existed still answers 404.
+  // while a slug that never existed still answers 404. NOCASE matches the
+  // unique index, keeping a mixed-case row reachable at its lowercase URL.
   const lookup = deps.db.prepare(
     `SELECT l.id AS linkId, l.slug, l.deleted_at AS deletedAt, l.expires_at AS expiresAt,
             t.id AS targetId, t.version AS targetVersion, t.target_url AS targetUrl
      FROM links l
      LEFT JOIN link_targets t ON t.id = l.active_target_id
-     WHERE l.slug = ?`,
+     WHERE l.slug = ? COLLATE NOCASE`,
   );
 
   // LOADTEST_SKIP_HITS exists to measure the redirect without analytics cost,
