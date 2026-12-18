@@ -178,7 +178,10 @@ tokens above (see `docs/UI_LIBRARY.md`).
   14px mono muted, vertical swap markers with a `v1 -> v2` label, hover tooltip
   showing timestamp, version and count.
 - **Raw-hit table** - mono, one row per hit, bot rows tinted and labeled,
-  duplicates labeled.
+  duplicates labeled. A collapsible card (`<details open>`) sits below
+  analytics with the same date/kind/version filters, `Export CSV` and
+  `Export JSON` buttons, a latest-window table and stacked card rows below
+  `sm` - the export always carries the whole log.
 - **Toast** - bottom right, `4s`, success/info/danger.
 - **Dialog** - for destructive actions; the repoint health confirmation is an
   inline warning alert with an explicit checkbox, not a dialog. The delete-link

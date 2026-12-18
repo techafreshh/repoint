@@ -1,0 +1,78 @@
+<form
+  id="raw-hits-filters"
+  method="get"
+  action="<%= filters.action %>"
+  data-filter-form
+  data-filter-loading="raw-hits-loading"
+  data-filter-section="raw-hits"
+  data-filter-hash="#raw-hits"
+  class="mt-3 min-w-0 rounded-control border border-border bg-surface-2 p-3 sm:p-4"
+>
+  <div class="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="min-w-0">
+      <label class="label" for="raw-hits-from">From</label>
+      <input
+        class="field"
+        id="raw-hits-from"
+        name="from"
+        type="date"
+        autocomplete="off"
+        value="<%= filters.from %>"
+        <% if (filters.errorField === 'from' || filters.errorField === 'range') { %>aria-invalid="true" aria-describedby="raw-hits-filter-error"<% } %>
+      />
+    </div>
+    <div class="min-w-0">
+      <label class="label" for="raw-hits-to">To</label>
+      <input
+        class="field"
+        id="raw-hits-to"
+        name="to"
+        type="date"
+        autocomplete="off"
+        value="<%= filters.to %>"
+        <% if (filters.errorField === 'to' || filters.errorField === 'range') { %>aria-invalid="true" aria-describedby="raw-hits-filter-error"<% } %>
+      />
+    </div>
+
+    <fieldset class="min-w-0" <% if (filters.errorField === 'kind') { %>aria-describedby="raw-hits-filter-error"<% } %>>
+      <legend class="label">Show</legend>
+      <div class="flex flex-wrap gap-1.5">
+        <% filters.kindOptions.forEach(function (option) { %>
+        <label class="min-w-0">
+          <input
+            type="radio"
+            name="kind"
+            value="<%= option.value %>"
+            class="peer sr-only"
+            <%= option.checked ? 'checked' : '' %>
+          />
+          <span class="flex min-h-10 items-center justify-center rounded-control border border-border bg-surface px-3 text-sm font-medium text-muted transition-colors duration-150 ease-out peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent hover:border-border-strong hover:text-ink motion-reduce:transition-none sm:min-h-9">
+            <%= option.label %>
+          </span>
+        </label>
+        <% }); %>
+      </div>
+    </fieldset>
+
+    <div class="min-w-0">
+      <label class="label" for="raw-hits-version">Target version</label>
+      <select
+        class="field"
+        id="raw-hits-version"
+        name="version"
+        <% if (filters.errorField === 'version') { %>aria-invalid="true" aria-describedby="raw-hits-filter-error"<% } %>
+      >
+        <% filters.versionOptions.forEach(function (option) { %>
+        <option value="<%= option.value %>" <%= option.selected ? 'selected' : '' %>><%= option.label %></option>
+        <% }); %>
+      </select>
+    </div>
+  </div>
+
+  <div class="mt-3 flex flex-wrap items-center gap-2">
+    <button type="submit" class="btn btn-primary px-4" data-raw-hits-apply>Filter hits</button>
+    <a href="<%= filters.resetHref %>" class="btn btn-ghost px-3">Reset hits</a>
+    <% if (filters.active) { %><span class="badge" data-raw-hits-active>filtered</span><% } %>
+  </div>
+  <p class="hint">The same date, kind and version filters as analytics. Bots and duplicates stay in the log.</p>
+</form>

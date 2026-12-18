@@ -53,11 +53,12 @@ src/auth/            GitHub OAuth, session store, CSRF
 src/links/           slug rules, expiry rules, create/delete, repoint transaction, plan limits, detail read model
 src/redirect/        public GET|HEAD /:slug hot path
 src/security/        response security headers (CSP, nosniff, referrer), rate limiting, outbound target address policy
-src/hits/            raw hit insert, bot rules, dedupe, retention
+src/hits/            raw hit insert, bot rules, dedupe, retention, raw reads (raw.ts)
 src/events/          audit event insertion (target_repointed; later link lifecycle events)
 src/health/          target health checks (YouTube, Drive, Loom, generic) and /healthz
 src/dashboard/       server-rendered pages (EJS), app shell (layout.ejs + components/), styles/app.css
 src/dashboard/analytics/  per-link analytics: filters.ts, queries.ts (SQL over hits), chart.ts (SVG), section.ts, view.ejs + partials
+src/dashboard/hits/  raw-hit table on /links/:slug: filters.ts (analytics filters, kind defaults to all), table.ts (rows/total/exports), filters.ejs + table.ejs
 src/dashboard/links/ dashboard page body and partials (page, create-form, list, detail, repoint-form, history-table) + view-model.ts
 src/api/             JSON endpoints (session + CSRF)
 src/views/           EJS renderer that composes page bodies into the shell

@@ -36,6 +36,8 @@ export type ParseFiltersResult =
 export interface ParseFilterOptions {
   extent: AnalyticsExtent;
   versions: number[];
+  /** Overrides MAX_RANGE_DAYS; exports have no buckets to keep readable. */
+  maxRangeDays?: number;
 }
 
 // The issue does not name query parameters, so the canonical names accept the
@@ -135,7 +137,8 @@ export function parseAnalyticsFilters(raw: unknown, options: ParseFilterOptions)
   const to = toRaw === undefined ? new Date(options.extent.to) : parseBoundary(toRaw, 'to');
   if (!to || Number.isNaN(to.getTime())) return failure('to');
   if (from.getTime() > to.getTime()) return failure('range');
-  if (to.getTime() - from.getTime() > MAX_RANGE_DAYS * DAY_MS) return failure('range');
+  const maxRangeDays = options.maxRangeDays ?? MAX_RANGE_DAYS;
+  if (to.getTime() - from.getTime() > maxRangeDays * DAY_MS) return failure('range');
 
   const kind = kindFrom(query);
   if (kind === 'invalid') return failure('kind');

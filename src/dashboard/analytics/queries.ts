@@ -1,5 +1,6 @@
 import type { Db } from '../../db/client.js';
 import { BOT_HIT_SQL, DUPLICATE_HIT_SQL, HUMAN_HIT_SQL } from '../../hits/metrics.js';
+import { hitRangeWhere } from '../../hits/raw.js';
 import { MAX_RANGE_DAYS, type AnalyticsFilters } from './filters.js';
 
 export interface TargetMarker {
@@ -140,12 +141,12 @@ export function loadAnalytics(db: Db, input: LoadAnalyticsInput): AnalyticsData 
   const unit: BucketUnit = span <= HOUR_BUCKET_MAX_MS ? 'hour' : 'day';
   const bucketLength = unit === 'hour' ? 13 : 10;
 
-  const where = ['link_id = ?', 'ts >= ?', 'ts <= ?'];
-  const params: (string | number)[] = [input.linkId, filters.from, filters.to];
-  if (filters.version !== null) {
-    where.push('target_id IN (SELECT id FROM link_targets WHERE link_id = ? AND version = ?)');
-    params.push(input.linkId, filters.version);
-  }
+  const where = hitRangeWhere({
+    linkId: input.linkId,
+    from: filters.from,
+    to: filters.to,
+    version: filters.version,
+  });
 
   const rows = db
     .prepare(
@@ -154,11 +155,11 @@ export function loadAnalytics(db: Db, input: LoadAnalyticsInput): AnalyticsData 
               SUM(CASE WHEN ${BOT_HIT_SQL} THEN 1 ELSE 0 END) AS bot,
               SUM(CASE WHEN ${DUPLICATE_HIT_SQL} THEN 1 ELSE 0 END) AS duplicate
        FROM hits
-       WHERE ${where.join(' AND ')}
+       WHERE ${where.clause}
        GROUP BY bucket
        ORDER BY bucket ASC`,
     )
-    .all(...params) as BucketRow[];
+    .all(...where.params) as BucketRow[];
 
   const byBucket = new Map(rows.map((row) => [row.bucket, row]));
   const markers = listTargetMarkers(db, input.linkId);
