@@ -3,6 +3,8 @@ import type { Db } from '../db/client.js';
 import type { HealthResult } from '../health/types.js';
 
 export const TARGET_REPOINTED = 'target_repointed';
+export const ADMIN_RESET_REPOINTS = 'admin_reset_repoints';
+export const ADMIN_RESET_LIMIT = 'admin_reset_limit';
 
 export interface TargetRepointedEvent {
   linkId: number;
@@ -41,24 +43,79 @@ interface RepointEventDbRow {
   createdAt: string;
 }
 
+interface AuditEvent {
+  linkId: number | null;
+  userId: number | null;
+  type: string;
+  payload: Record<string, unknown>;
+}
+
+/** Every recorder appends through this one shape, so audit rows stay uniform. */
+function insertEvent(db: Db, event: AuditEvent): number {
+  const row = db
+    .prepare(
+      'INSERT INTO events (link_id, user_id, type, payload_json) VALUES (?, ?, ?, ?) RETURNING id',
+    )
+    .get(event.linkId, event.userId, event.type, JSON.stringify(event.payload)) as { id: number };
+  return row.id;
+}
+
 /**
  * Appends one audit row. The payload is the actor-facing record of what
  * changed, so it keeps both target ids and the health outcome that allowed it.
  */
 export function recordTargetRepointed(db: Db, event: TargetRepointedEvent): number {
-  const payload = JSON.stringify({
-    oldTargetId: event.oldTargetId,
-    newTargetId: event.newTargetId,
-    oldVersion: event.oldVersion,
-    newVersion: event.newVersion,
-    health: event.health,
+  return insertEvent(db, {
+    linkId: event.linkId,
+    userId: event.userId,
+    type: TARGET_REPOINTED,
+    payload: {
+      oldTargetId: event.oldTargetId,
+      newTargetId: event.newTargetId,
+      oldVersion: event.oldVersion,
+      newVersion: event.newVersion,
+      health: event.health,
+    },
   });
-  const row = db
-    .prepare(
-      'INSERT INTO events (link_id, user_id, type, payload_json) VALUES (?, ?, ?, ?) RETURNING id',
-    )
-    .get(event.linkId, event.userId, TARGET_REPOINTED, payload) as { id: number };
-  return row.id;
+}
+
+export interface AdminResetRepointsEvent {
+  linkId: number;
+  userId: number;
+  slug: string;
+  previousRepointCount: number;
+}
+
+/** The affected account is the event's user; the CLI has no separate actor. */
+export function recordAdminResetRepoints(db: Db, event: AdminResetRepointsEvent): number {
+  return insertEvent(db, {
+    linkId: event.linkId,
+    userId: event.userId,
+    type: ADMIN_RESET_REPOINTS,
+    payload: { slug: event.slug, previousRepointCount: event.previousRepointCount },
+  });
+}
+
+export interface AdminResetLimitEvent {
+  userId: number;
+  login: string;
+  previousOverride: number | null;
+  newOverride: number;
+  activeLinks: number;
+}
+
+export function recordAdminResetLimit(db: Db, event: AdminResetLimitEvent): number {
+  return insertEvent(db, {
+    linkId: null,
+    userId: event.userId,
+    type: ADMIN_RESET_LIMIT,
+    payload: {
+      login: event.login,
+      previousOverride: event.previousOverride,
+      newOverride: event.newOverride,
+      activeLinks: event.activeLinks,
+    },
+  });
 }
 
 /** Repoint audit rows for one link, oldest first, with the acting account. */

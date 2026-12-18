@@ -65,6 +65,29 @@ docker compose up --build -d   # app + caddy on the VPS
 docker compose down
 ```
 
+## Operator CLI
+
+Support operations without an admin web UI. Run it from a checkout with the
+same env and `DATABASE_PATH` as the app:
+
+```sh
+npm run admin -- list-links [--user <github_login>]
+npm run admin -- reset-repoints <slug>
+npm run admin -- reset-limit <github_login>
+```
+
+- `list-links` prints one JSON object per link (soft-deleted ones included)
+  with `slug`, `owner`, `target_url`, `repoint_count`, `deleted_at` and
+  `expires_at`.
+- `reset-repoints` sets a link's `repoint_count` to `0` and records an
+  `admin_reset_repoints` event.
+- `reset-limit` grants one account unlimited active links and records an
+  `admin_reset_limit` event. The override is operator-only and never appears in
+  the web UI.
+
+Every command validates its arguments; an unknown slug or login prints a
+message to stderr and exits `1`.
+
 ## Environment
 
 Names only - values are never committed. See `.env.example`:

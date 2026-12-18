@@ -25,6 +25,26 @@ export function activeLinkCount(db: Db, userId: number): number {
   return row.count;
 }
 
+interface OverrideRow {
+  override: number | null;
+}
+
+/** Sentinel stored in users.link_limit_override meaning "no active-link cap". */
+export const UNLIMITED_LINK_OVERRIDE = -1;
+
+/** Operator-set override for one account; null means the plan default applies. */
+export function linkLimitOverride(db: Db, userId: number): number | null {
+  const row = db
+    .prepare('SELECT link_limit_override AS override FROM users WHERE id = ?')
+    .get(userId) as OverrideRow | undefined;
+  return row?.override ?? null;
+}
+
+/** The cap creation enforces: the operator override when present, else the plan limit. */
+export function effectiveLinkLimit(db: Db, userId: number, freeLinkLimit: number): number {
+  return linkLimitOverride(db, userId) ?? freeLinkLimit;
+}
+
 export interface LimitCheck {
   userId: number;
   freeLinkLimit: number;
@@ -32,7 +52,9 @@ export interface LimitCheck {
 
 export function assertCanCreateLink(db: Db, check: LimitCheck): void {
   if (planForUser(db, check.userId) !== 'free') return;
-  if (activeLinkCount(db, check.userId) >= check.freeLinkLimit) throw new FreeLinkLimitError();
+  const limit = effectiveLinkLimit(db, check.userId, check.freeLinkLimit);
+  if (limit === UNLIMITED_LINK_OVERRIDE) return;
+  if (activeLinkCount(db, check.userId) >= limit) throw new FreeLinkLimitError();
 }
 
 export interface RepointLimitCheck {
