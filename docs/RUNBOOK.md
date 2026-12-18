@@ -20,6 +20,8 @@ External monitor recipe:
 
 - HTTPS `GET https://repoint.techa.pro/healthz`, every 60 seconds, expect
   status `200` and the keyword `"ok":true`; alert after 2 consecutive failures.
+- A `HEAD` probe of `/healthz` returns the same status with no body, so a
+  monitor that probes with `HEAD` also reads the service as up.
 - A second monitor on one known slug with **redirects disabled**, expecting
   `302`. Following the redirect would blame the target's outage on Repoint.
 

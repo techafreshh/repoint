@@ -84,9 +84,10 @@ docker compose logs caddy | grep -i 'certificate obtained'
 ```
 
 The certificate should be issued by a public CA (Caddy's internal "local CA"
-means the ACME challenge failed) and cover `repoint.techa.pro`. Use `GET`, not
-`curl -I`, for `/healthz` and `/`: only the redirect path registers `HEAD`
-(`exposeHeadRoutes` is off in `src/app.ts`).
+means the ACME challenge failed) and cover `repoint.techa.pro`. `curl -I` works
+for `/healthz` and link slugs; `/` and the dashboard/auth pages still require
+`GET` because only those routes register `HEAD` (`exposeHeadRoutes` is off in
+`src/app.ts`).
 
 When HTTPS fails, a wrong DNS record or a closed port shows up as Caddy
 retrying ACME; `docker compose logs caddy` names the reason.

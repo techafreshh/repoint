@@ -92,6 +92,13 @@ describe('walking skeleton over HTTP', () => {
     expect(typeof body.uptime).toBe('number');
   });
 
+  it('answers HEAD /healthz with 200, a JSON content type and no body', async () => {
+    const response = await fetch(`${baseUrl}/healthz`, { method: 'HEAD' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(await response.text()).toBe('');
+  });
+
   it('sets an HttpOnly SameSite=Lax dev session and redirects to /dashboard', async () => {
     const response = await fetch(`${baseUrl}/dev-login`, { redirect: 'manual' });
     expect(response.status).toBe(302);
