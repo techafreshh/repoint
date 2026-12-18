@@ -9,6 +9,7 @@ import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import type { CheckFn } from '../../src/health/types.js';
+import { createDedupe } from '../../src/hits/dedupe.js';
 import { createHitLogger } from '../../src/hits/logger.js';
 import { createHitWriter } from '../../src/hits/writer.js';
 import { visitorHash } from '../../src/hits/visitor-hash.js';
@@ -176,7 +177,7 @@ describe('raw hit logging on the redirect path', () => {
     expect(hitRows()[0]).toMatchObject({ device_class: 'mobile', bot_name: null });
   });
 
-  it('stores bot-labeled hits with bot_name and leaves is_duplicate unchanged', async () => {
+  it('labels bot hits and marks a same-visitor repeat as duplicate', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'walk', 'https://example.com/a');
 
@@ -201,11 +202,12 @@ describe('raw hit logging on the redirect path', () => {
       device_class: 'bot',
       is_duplicate: 0,
     });
+    expect(rows[1]!.visitor_hash).toBe(rows[0]!.visitor_hash);
     expect(rows[1]).toMatchObject({
       user_agent: WHATSAPP_UA,
       bot_name: 'WhatsApp',
       device_class: 'bot',
-      is_duplicate: 0,
+      is_duplicate: 1,
     });
   });
 
@@ -239,6 +241,7 @@ describe('raw hit logging on the redirect path', () => {
     await createLink(cookie, 'walk');
     const { linkId, targetId } = linkAndTarget('walk');
     const writer = createHitWriter(db);
+    const dedupe = createDedupe(db);
     const request = {
       method: 'GET',
       url: '/walk',
@@ -248,13 +251,13 @@ describe('raw hit logging on the redirect path', () => {
     const link = { id: linkId, slug: 'walk' };
     const target = { id: targetId, version: 1 };
 
-    createHitLogger({ writer, ipHashSecret: config.ipHashSecret, now: () => Date.UTC(2025, 0, 1, 12) })(
+    createHitLogger({ writer, dedupe, ipHashSecret: config.ipHashSecret, now: () => Date.UTC(2025, 0, 1, 12) })(
       request,
       link,
       target,
       302,
     );
-    createHitLogger({ writer, ipHashSecret: config.ipHashSecret, now: () => Date.UTC(2025, 0, 2, 12) })(
+    createHitLogger({ writer, dedupe, ipHashSecret: config.ipHashSecret, now: () => Date.UTC(2025, 0, 2, 12) })(
       request,
       link,
       target,
