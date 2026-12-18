@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
+import { createDedupe } from '../hits/dedupe.js';
 import { createHitLogger } from '../hits/logger.js';
 import { createHitWriter, type HitWriter } from '../hits/writer.js';
 import { isExpired } from '../links/expiry.js';
@@ -48,6 +49,7 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: RedirectDeps)
 
   const recordHit = createHitLogger({
     writer: deps.hitWriter ?? createHitWriter(deps.db),
+    dedupe: createDedupe(deps.db),
     ipHashSecret: deps.config.ipHashSecret,
   });
 

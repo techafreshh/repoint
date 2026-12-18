@@ -1,4 +1,5 @@
 import { labelBot } from './bot-rules.js';
+import type { Dedupe } from './dedupe.js';
 import { classifyUserAgent } from './device.js';
 import { visitorHash } from './visitor-hash.js';
 import type { HitWriter } from './writer.js';
@@ -30,6 +31,8 @@ export type HitRecorder = (
 
 export interface HitLoggerDeps {
   writer: HitWriter;
+  /** The 30 s window over the raw hit log. */
+  dedupe: Dedupe;
   ipHashSecret: string;
   now?: () => number;
 }
@@ -46,6 +49,7 @@ export function createHitLogger(deps: HitLoggerDeps): HitRecorder {
     const userAgent = request.headers['user-agent'];
     const botName = labelBot(userAgent);
     const { deviceClass, family } = classifyUserAgent(userAgent, botName);
+    const hash = visitorHash(deps.ipHashSecret, request.ip, family, at);
 
     deps.writer({
       linkId: link.id,
@@ -59,8 +63,8 @@ export function createHitLogger(deps: HitLoggerDeps): HitRecorder {
       referer: request.headers.referer ?? null,
       deviceClass,
       botName,
-      visitorHash: visitorHash(deps.ipHashSecret, request.ip, family, at),
-      isDuplicate: 0,
+      visitorHash: hash,
+      isDuplicate: deps.dedupe.isDuplicate(link.id, hash, at) ? 1 : 0,
     });
   };
 }
