@@ -64,7 +64,16 @@ export function resolveSession(
        WHERE s.id = ? AND s.expires_at > ?`,
     )
     .get(id, new Date(now).toISOString()) as SessionUserRow | undefined;
-  if (!row) return null;
+  if (!row) {
+    // The presented token is either expired garbage or unknown. The expiry
+    // predicate keeps this a no-op for unknown tokens while an expired row is
+    // removed eagerly, between the periodic sweeps.
+    db.prepare('DELETE FROM sessions WHERE id = ? AND expires_at <= ?').run(
+      id,
+      new Date(now).toISOString(),
+    );
+    return null;
+  }
 
   const expiresAt = new Date(now + SESSION_TTL_MS);
   db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(expiresAt.toISOString(), id);

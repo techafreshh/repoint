@@ -1,4 +1,5 @@
 import { buildApp } from './app.js';
+import { startSessionPruning } from './auth/session-pruning.js';
 import { loadConfig, loadEnvFile } from './config.js';
 import { openDb } from './db/client.js';
 import { migrate } from './db/migrate.js';
@@ -24,8 +25,15 @@ async function main(): Promise<void> {
     onRun: (summary) => console.log(JSON.stringify(summary)),
     onError: (error) => app.log.error({ err: error }, 'hit retention failed'),
   });
+  // Same boot-before-listen contract as retention: the sweep is done once
+  // /healthz answers. Only the count is logged, never a token or user identity.
+  const sessionPruning = startSessionPruning(db, {
+    onRun: (summary) => console.log(JSON.stringify({ sessionsDeleted: summary.deleted })),
+    onError: (error) => app.log.error({ err: error }, 'session pruning failed'),
+  });
   app.addHook('onClose', async () => {
     retention.stop();
+    sessionPruning.stop();
     await recheck.stop();
   });
 
