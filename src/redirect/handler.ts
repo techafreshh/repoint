@@ -1,6 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
+import { createHitLogger } from '../hits/logger.js';
+import { createHitWriter, type HitWriter } from '../hits/writer.js';
 import { isExpired } from '../links/expiry.js';
 import { renderView } from '../views/render.js';
 
@@ -15,21 +18,55 @@ const NO_CACHE_HEADERS = {
 const slugParams = z.object({ slug: z.string() });
 
 interface LinkLookupRow {
+  linkId: number;
+  slug: string;
   deletedAt: string | null;
   expiresAt: string | null;
+  targetId: number | null;
+  targetVersion: number | null;
   targetUrl: string | null;
 }
 
-export function registerRedirectRoutes(app: FastifyInstance, deps: { db: Db }): void {
+export interface RedirectDeps {
+  db: Db;
+  config: Config;
+  /** Test seam for the raw hit insert; production omits it. */
+  hitWriter?: HitWriter;
+}
+
+export function registerRedirectRoutes(app: FastifyInstance, deps: RedirectDeps): void {
   // One indexed lookup per request; this module never touches dashboard or auth.
   // deleted_at is selected instead of filtered so a removed link can answer 410
   // while a slug that never existed still answers 404.
   const lookup = deps.db.prepare(
-    `SELECT l.deleted_at AS deletedAt, l.expires_at AS expiresAt, t.target_url AS targetUrl
+    `SELECT l.id AS linkId, l.slug, l.deleted_at AS deletedAt, l.expires_at AS expiresAt,
+            t.id AS targetId, t.version AS targetVersion, t.target_url AS targetUrl
      FROM links l
      LEFT JOIN link_targets t ON t.id = l.active_target_id
      WHERE l.slug = ?`,
   );
+
+  const recordHit = createHitLogger({
+    writer: deps.hitWriter ?? createHitWriter(deps.db),
+    ipHashSecret: deps.config.ipHashSecret,
+  });
+
+  // The response is already sent when this runs: a failed analytics write is
+  // logged (without request headers, address or cookie) and never changes the
+  // redirect. A known slug without an active target has no target_id to log.
+  function recordHitSafely(request: FastifyRequest, row: LinkLookupRow, status: number): void {
+    if (row.targetId === null || row.targetVersion === null) return;
+    try {
+      recordHit(
+        request,
+        { id: row.linkId, slug: row.slug },
+        { id: row.targetId, version: row.targetVersion },
+        status,
+      );
+    } catch (error) {
+      request.log.error({ err: error }, 'hit logging failed');
+    }
+  }
 
   app.route({
     method: ['GET', 'HEAD'],
@@ -49,21 +86,25 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: { db: Db }): 
       }
 
       if (row.deletedAt !== null) {
-        return reply
+        const response = reply
           .code(410)
           .headers(NO_CACHE_HEADERS)
           .type('text/html')
           .send(renderView('gone', { title: 'Link removed', slug: parsed.data.slug }));
+        recordHitSafely(request, row, 410);
+        return response;
       }
 
       // Expiry stops serving but never hides the link from its owner; a removed
       // link keeps explaining the permanent removal above.
       if (isExpired(row.expiresAt)) {
-        return reply
+        const response = reply
           .code(410)
           .headers(NO_CACHE_HEADERS)
           .type('text/html')
           .send(renderView('expired', { title: 'Link expired', slug: parsed.data.slug }));
+        recordHitSafely(request, row, 410);
+        return response;
       }
 
       // A link without an active target is unreadable, not removed.
@@ -74,7 +115,13 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: { db: Db }): 
           .send(renderView('not-found', { title: 'Not found', slug: parsed.data.slug }));
       }
 
-      return reply.code(302).headers(NO_CACHE_HEADERS).header('Location', row.targetUrl).send();
+      const response = reply
+        .code(302)
+        .headers(NO_CACHE_HEADERS)
+        .header('Location', row.targetUrl)
+        .send();
+      recordHitSafely(request, row, 302);
+      return response;
     },
   });
 }
