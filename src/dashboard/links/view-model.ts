@@ -1,4 +1,7 @@
+import type { TargetRepointEventRow } from '../../events/audit.js';
+import type { LinkDetail } from '../../links/detail.js';
 import type { LinkSummary } from '../../links/service.js';
+import type { TargetHistoryRow } from '../../links/targets.js';
 
 export type HealthBadge = 'ok' | 'warn' | 'error' | 'unknown';
 
@@ -20,6 +23,46 @@ export interface LinksViewModel {
   state: 'empty' | 'ready' | 'error';
   items: LinkListItem[];
   count: number;
+}
+
+export interface DetailHistoryItem {
+  version: number;
+  targetUrl: string;
+  health: HealthBadge;
+  healthBadgeClass: string;
+  healthDetail: string | null;
+  actorLabel: string;
+  createdAtLabel: string | null;
+  /** `v1 → v2` from the audit event; null when the event is missing or unreadable. */
+  transitionLabel: string | null;
+  isCurrent: boolean;
+}
+
+export interface LinkDetailViewModel {
+  slug: string;
+  shortUrl: string;
+  ownerLogin: string;
+  currentTargetUrl: string | null;
+  currentVersionLabel: string | null;
+  health: HealthBadge;
+  healthBadgeClass: string;
+  healthDetail: string | null;
+  repointsLeft: number;
+  repointLimit: number;
+  repointsLabel: string;
+  unlimitedRepoints: boolean;
+  lastRepointWarning: boolean;
+  limitReached: boolean;
+  expiresLabel: string | null;
+  createdAtLabel: string | null;
+  history: DetailHistoryItem[];
+  historyCount: number;
+  hasRepoints: boolean;
+}
+
+export interface LinkDetailViewModelOptions {
+  baseUrl: string;
+  repointLimit: number;
 }
 
 const BADGE_CLASS: Record<HealthBadge, string> = {
@@ -57,5 +100,89 @@ export function toLinksViewModel(links: LinkSummary[], failed = false): LinksVie
     state: failed ? 'error' : items.length === 0 ? 'empty' : 'ready',
     items,
     count: items.length,
+  };
+}
+
+/** `YYYY-MM-DD HH:mm UTC` for mono metadata; null when absent or unparseable. */
+export function formatTimestamp(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return (
+    `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ` +
+    `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`
+  );
+}
+
+function eventMap(events: TargetRepointEventRow[]): Map<number, TargetRepointEventRow> {
+  const byVersion = new Map<number, TargetRepointEventRow>();
+  for (const event of events) {
+    if (event.newVersion !== null) byVersion.set(event.newVersion, event);
+  }
+  return byVersion;
+}
+
+function toHistoryItem(
+  target: TargetHistoryRow,
+  event: TargetRepointEventRow | undefined,
+  activeTargetId: number | null,
+): DetailHistoryItem {
+  const health = healthBadge(target.healthStatus);
+  return {
+    version: target.version,
+    targetUrl: target.targetUrl,
+    health,
+    healthBadgeClass: BADGE_CLASS[health],
+    healthDetail: target.healthDetail,
+    // The audit actor owns the swap; the target creator is the fallback for
+    // the original version or an event whose user was deleted.
+    actorLabel: event?.actorLogin ?? target.creatorLogin ?? 'unknown',
+    createdAtLabel: formatTimestamp(target.createdAt),
+    transitionLabel:
+      event && event.oldVersion !== null ? `v${event.oldVersion} → v${target.version}` : null,
+    isCurrent: target.id === activeTargetId,
+  };
+}
+
+/**
+ * Presentation-only join of the link header, its immutable target versions and
+ * the repoint audit events. The free plan is the only capped plan, matching
+ * src/links/limits.ts.
+ */
+export function toLinkDetailViewModel(
+  detail: LinkDetail,
+  options: LinkDetailViewModelOptions,
+): LinkDetailViewModel {
+  const unlimitedRepoints = detail.ownerPlan !== 'free';
+  const repointsLeft = Math.max(0, options.repointLimit - detail.repointCount);
+  const events = eventMap(detail.events);
+  const history = detail.targets.map((target) =>
+    toHistoryItem(target, events.get(target.version), detail.activeTargetId),
+  );
+  const health = healthBadge(detail.activeHealthStatus);
+
+  return {
+    slug: detail.slug,
+    shortUrl: `${options.baseUrl}/${detail.slug}`,
+    ownerLogin: detail.ownerLogin,
+    currentTargetUrl: detail.activeTargetUrl,
+    currentVersionLabel: detail.activeVersion === null ? null : `v${detail.activeVersion}`,
+    health,
+    healthBadgeClass: BADGE_CLASS[health],
+    healthDetail: detail.activeHealthDetail,
+    repointsLeft,
+    repointLimit: options.repointLimit,
+    repointsLabel: unlimitedRepoints
+      ? 'Unlimited repoints'
+      : `${repointsLeft} of ${options.repointLimit} repoints left`,
+    unlimitedRepoints,
+    lastRepointWarning: !unlimitedRepoints && repointsLeft === 1,
+    limitReached: !unlimitedRepoints && repointsLeft === 0,
+    expiresLabel: formatTimestamp(detail.expiresAt),
+    createdAtLabel: formatTimestamp(detail.createdAt),
+    history,
+    historyCount: history.length,
+    hasRepoints: detail.targets.length > 1,
   };
 }

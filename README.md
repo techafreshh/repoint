@@ -27,8 +27,9 @@ npm run dev                # http://localhost:3000
 ```
 
 Sign in at `/login` with GitHub, or at `/dev-login` when `DEV_AUTH=1`. Then
-create a link from `/dashboard`. The design reference (tokens, type scale,
-components) lives at `/docs`.
+create a link from `/dashboard` and open it to repoint it, inspect every past
+target and watch the remaining-repoints warning. The design reference (tokens,
+type scale, components) lives at `/docs`.
 
 ## Signing in
 

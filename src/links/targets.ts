@@ -25,6 +25,17 @@ export interface InsertedTarget {
   version: number;
 }
 
+export interface TargetHistoryRow {
+  id: number;
+  version: number;
+  targetUrl: string;
+  healthStatus: string | null;
+  healthDetail: string | null;
+  createdBy: number | null;
+  creatorLogin: string | null;
+  createdAt: string;
+}
+
 interface LinkTargetRow {
   linkId: number;
   userId: number;
@@ -47,6 +58,25 @@ export function findLinkTargetState(db: Db, slug: string): LinkTargetState | und
        WHERE l.slug = ? AND l.deleted_at IS NULL`,
     )
     .get(slug) as LinkTargetRow | undefined;
+}
+
+/**
+ * Every immutable version for one link, oldest first, with the account that
+ * appended it. The detail page derives its history from these rows, never
+ * from a second history store.
+ */
+export function listTargetVersions(db: Db, linkId: number): TargetHistoryRow[] {
+  return db
+    .prepare(
+      `SELECT t.id, t.version, t.target_url AS targetUrl,
+              t.health_status AS healthStatus, t.health_detail AS healthDetail,
+              t.created_by AS createdBy, u.login AS creatorLogin, t.created_at AS createdAt
+       FROM link_targets t
+       LEFT JOIN users u ON u.id = t.created_by
+       WHERE t.link_id = ?
+       ORDER BY t.version ASC`,
+    )
+    .all(linkId) as TargetHistoryRow[];
 }
 
 /**
