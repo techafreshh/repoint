@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TARGET_LENGTH, parseExpiresAt, validateTarget } from '../../src/links/validation.js';
+import { MAX_TARGET_LENGTH, validateTarget } from '../../src/links/validation.js';
 
 const URL_PREFIX = 'https://example.com/';
 
@@ -65,33 +65,3 @@ describe('validateTarget', () => {
   });
 });
 
-describe('parseExpiresAt', () => {
-  it.each([undefined, null])('treats %s as no expiry', (raw) => {
-    expect(parseExpiresAt(raw)).toEqual({ ok: true, expiresAt: null });
-  });
-
-  it.each([
-    ['2030-01-02T03:04:05Z', '2030-01-02T03:04:05.000Z'],
-    ['2030-01-02T03:04:05.123Z', '2030-01-02T03:04:05.123Z'],
-    ['2030-01-02T03:04Z', '2030-01-02T03:04:00.000Z'],
-    ['2030-01-02T03:04:05+02:00', '2030-01-02T01:04:05.000Z'],
-    ['2030-01-02T03:04:05-05:30', '2030-01-02T08:34:05.000Z'],
-  ])('normalizes %s to UTC', (raw, expected) => {
-    expect(parseExpiresAt(raw)).toEqual({ ok: true, expiresAt: expected });
-  });
-
-  it.each([
-    '',
-    'tomorrow',
-    '2030-01-02',
-    '2030-01-02T03:04:05',
-    '2030-01-02 03:04:05Z',
-    '2030-13-02T03:04:05Z',
-    42,
-    true,
-    {},
-    [],
-  ])('rejects %j', (raw) => {
-    expect(parseExpiresAt(raw)).toEqual({ ok: false, error: 'invalid_expires_at' });
-  });
-});

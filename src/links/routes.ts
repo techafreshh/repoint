@@ -12,11 +12,12 @@ import type { Db } from '../db/client.js';
 import type { CheckFn } from '../health/types.js';
 import { sendRateLimited, type RateLimits } from '../security/rate-limit.js';
 import { deleteLink } from './delete.js';
+import { parseExpiresAt } from './expiry.js';
 import { FreeLinkLimitError } from './limits.js';
 import { repointLink } from './repoint.js';
 import { parseSlug } from './slug.js';
 import { createLink, SlugTakenError } from './service.js';
-import { parseExpiresAt, validateTarget } from './validation.js';
+import { validateTarget } from './validation.js';
 
 const createLinkBody = z
   .object({

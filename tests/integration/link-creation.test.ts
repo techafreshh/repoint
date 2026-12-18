@@ -223,9 +223,20 @@ describe('link creation storage', () => {
         expiresAt,
       });
       expect(response.statusCode).toBe(400);
-      expect(response.json()).toEqual({ error: 'invalid_expires_at' });
+      expect(response.json()).toEqual({ error: 'invalid_expiry' });
     },
   );
+
+  it('rejects a past expiry and stores no link', async () => {
+    const response = await post(await devCookie(), {
+      slug: 'past-expiry',
+      targetUrl: 'https://example.com',
+      expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalid_expiry' });
+    expect(storedLink('past-expiry')).toBeUndefined();
+  });
 
   it('accepts a 2048-character target and rejects 2049', async () => {
     const cookie = await devCookie();
