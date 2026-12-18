@@ -14,6 +14,9 @@ const WINDOWS_CHROME =
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 const KINDLE_SILK =
   'Mozilla/5.0 (Linux; U; Android 9; KFONWI Build/PS7326; Silk/120.3.3 like Chrome/120.0.0.0 Safari/537.36)';
+// No literal "bot" token: only the bot-rules label can make these bots.
+const WHATSAPP = 'WhatsApp/2.23.20.0 A';
+const IFRAMELY = 'Iframely/1.3.1 (+https://iframely.com/docs/about)';
 
 describe('classifyUserAgent', () => {
   it.each([
@@ -24,6 +27,8 @@ describe('classifyUserAgent', () => {
     ['Windows Chrome', WINDOWS_CHROME, 'desktop', 'desktop'],
     ['Googlebot', GOOGLEBOT, 'bot', 'bot'],
     ['Kindle Silk', KINDLE_SILK, 'tablet', 'tablet'],
+    ['WhatsApp preview', WHATSAPP, 'bot', 'bot'],
+    ['Iframely preview', IFRAMELY, 'bot', 'bot'],
     ['missing user-agent', undefined, 'desktop', 'desktop'],
   ] as const)('classifies %s', (_label, userAgent, deviceClass, family) => {
     expect(classifyUserAgent(userAgent)).toEqual({ deviceClass, family });

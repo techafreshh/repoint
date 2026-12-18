@@ -1,3 +1,4 @@
+import { labelBot } from './bot-rules.js';
 import { classifyUserAgent } from './device.js';
 import { visitorHash } from './visitor-hash.js';
 import type { HitWriter } from './writer.js';
@@ -43,7 +44,8 @@ export function createHitLogger(deps: HitLoggerDeps): HitRecorder {
   return (request, link, target, status) => {
     const at = clock();
     const userAgent = request.headers['user-agent'];
-    const { deviceClass, family } = classifyUserAgent(userAgent);
+    const botName = labelBot(userAgent);
+    const { deviceClass, family } = classifyUserAgent(userAgent, botName);
 
     deps.writer({
       linkId: link.id,
@@ -56,7 +58,7 @@ export function createHitLogger(deps: HitLoggerDeps): HitRecorder {
       userAgent: userAgent ?? null,
       referer: request.headers.referer ?? null,
       deviceClass,
-      botName: null,
+      botName,
       visitorHash: visitorHash(deps.ipHashSecret, request.ip, family, at),
       isDuplicate: 0,
     });
