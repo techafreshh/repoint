@@ -219,6 +219,76 @@ describe('the real server entrypoint', () => {
   );
 
   it(
+    'prunes expired sessions at boot and logs only the deleted count',
+    async () => {
+      const port = await reservePort();
+      const baseUrl = `http://127.0.0.1:${port}`;
+      const databasePath = join(dir, 'sessions.db');
+      const now = Date.now();
+      const expiredId = 'expired-session-fixture';
+      const liveId = 'live-session-fixture';
+
+      const seed = openDb(databasePath);
+      try {
+        migrate(seed);
+        const user = seed
+          .prepare("INSERT INTO users (github_id, login) VALUES ('1', 'owner') RETURNING id")
+          .get() as { id: number };
+        const insertSession = seed.prepare(
+          'INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)',
+        );
+        insertSession.run(expiredId, user.id, new Date(now - 24 * 60 * 60 * 1000).toISOString());
+        insertSession.run(liveId, user.id, new Date(now + 24 * 60 * 60 * 1000).toISOString());
+      } finally {
+        seed.close();
+      }
+
+      let stdout = '';
+      let stderr = '';
+      const process_ = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          NODE_ENV: 'test',
+          PORT: String(port),
+          DATABASE_PATH: databasePath,
+          BASE_URL: baseUrl,
+          DEV_AUTH: '1',
+          SESSION_SECRET: randomBytes(32).toString('hex'),
+          IP_HASH_SECRET: randomBytes(32).toString('hex'),
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      child = process_;
+      process_.stdout?.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString();
+      });
+      process_.stderr?.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString();
+      });
+
+      const health = await waitForHealth(baseUrl, process_, () => stderr);
+      expect(health.status).toBe(200);
+      // The boot run happens before listen, so the line exists once health answers.
+      await until(() => stdout.includes('{"sessionsDeleted":1}'));
+      await stopChild(process_);
+      child = null;
+
+      expect(stdout).toContain('{"sessionsDeleted":1}');
+      expect(stdout).not.toContain(expiredId);
+
+      const check = openDb(databasePath);
+      try {
+        const rows = check.prepare('SELECT id FROM sessions ORDER BY id').all() as Array<{ id: string }>;
+        expect(rows.map((row) => row.id)).toEqual([liveId]);
+      } finally {
+        check.close();
+      }
+    },
+    30_000,
+  );
+
+  it(
     'never writes a forwarded client address to the database or the app log',
     async () => {
       const port = await reservePort();
