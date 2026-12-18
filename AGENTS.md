@@ -86,7 +86,9 @@ Split modules before they reach the cap.
 - Target versions are immutable: a repoint inserts a new `link_targets` row and
   flips `links.active_target_id` in one transaction; hits keep their `target_id`.
 - Plan limits are enforced in `src/links` on the server, never only in the UI.
-- Hits are append-only; only the retention job deletes them.
+- Hits are append-only; only the retention job deletes them in normal operation. A hard
+  delete of a link cascades to its target versions and hits; audit events survive
+  detached (link_id NULL).
 - No raw IPs anywhere (DB, app logs, proxy logs). Visitor identity is a
   truncated HMAC with a daily-rotated salt.
 - SQLite: `journal_mode=WAL`, `foreign_keys=ON`, prepared statements only.
