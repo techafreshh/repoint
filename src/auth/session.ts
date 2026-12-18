@@ -29,6 +29,8 @@ export interface NewSession {
 }
 
 export interface ResolvedSession extends NewSession {
+  /** The HMAC row id, so handlers can address the presented session without its token. */
+  id: string;
   user: SessionUser;
 }
 
@@ -77,12 +79,87 @@ export function resolveSession(
 
   const expiresAt = new Date(now + SESSION_TTL_MS);
   db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(expiresAt.toISOString(), id);
-  return { user: row, token, expiresAt };
+  return { id, user: row, token, expiresAt };
 }
 
 export function destroySession(db: Db, secret: string, token: string | undefined): void {
   if (!token) return;
   db.prepare('DELETE FROM sessions WHERE id = ?').run(hashToken(secret, token));
+}
+
+export interface SessionSummary {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  lastActiveAt: string;
+  current: boolean;
+}
+
+interface SessionSummaryRow {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/**
+ * Replaces the session the browser presented with a fresh one. Re-login must
+ * never leave the previous cookie usable, and the swap is one transaction so a
+ * failed insert cannot sign the visitor out.
+ */
+export function rotateSession(
+  db: Db,
+  userId: number,
+  secret: string,
+  previousToken: string | undefined,
+  now = Date.now(),
+): NewSession {
+  return db.transaction(() => {
+    destroySession(db, secret, previousToken);
+    return createSession(db, userId, secret, now);
+  })();
+}
+
+/**
+ * Live sessions for one account, most recently active first. Expired rows are
+ * deleted on read (the same eager cleanup resolveSession does); `expires_at`
+ * always equals last activity + the TTL, so the last-active time is derived
+ * instead of stored twice.
+ */
+export function listSessions(
+  db: Db,
+  userId: number,
+  currentId: string,
+  now = Date.now(),
+): SessionSummary[] {
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?').run(
+    userId,
+    new Date(now).toISOString(),
+  );
+  const rows = db
+    .prepare(
+      `SELECT id, created_at AS createdAt, expires_at AS expiresAt
+       FROM sessions
+       WHERE user_id = ?
+       ORDER BY expires_at DESC, id`,
+    )
+    .all(userId) as SessionSummaryRow[];
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    lastActiveAt: new Date(Date.parse(row.expiresAt) - SESSION_TTL_MS).toISOString(),
+    current: row.id === currentId,
+  }));
+}
+
+/** Deletes one session only when it belongs to the account; false means unknown or foreign. */
+export function revokeSession(db: Db, userId: number, id: string): boolean {
+  return db.prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?').run(id, userId).changes > 0;
+}
+
+/** Signs out every other browser of the account and returns how many died. */
+export function revokeOtherSessions(db: Db, userId: number, currentId: string): number {
+  return db.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').run(userId, currentId).changes;
 }
 
 export function setSessionCookie(reply: FastifyReply, session: NewSession, secure: boolean): void {

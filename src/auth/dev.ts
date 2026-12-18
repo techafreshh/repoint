@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
-import { createSession, isSecureRequest, setSessionCookie } from './session.js';
+import { isSecureRequest, rotateSession, setSessionCookie, SESSION_COOKIE } from './session.js';
 import { upsertUser } from './users.js';
 
 export const DEV_GITHUB_ID = 'dev-local';
@@ -18,7 +18,12 @@ export function registerDevAuthRoutes(app: FastifyInstance, deps: { db: Db; conf
       name: 'Dev user',
       avatarUrl: null,
     });
-    const session = createSession(deps.db, userId, deps.config.sessionSecret);
+    const session = rotateSession(
+      deps.db,
+      userId,
+      deps.config.sessionSecret,
+      request.cookies[SESSION_COOKIE],
+    );
     setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
     return reply.code(302).header('location', '/dashboard').send();
   });

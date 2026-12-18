@@ -1,0 +1,114 @@
+<div class="mx-auto w-full max-w-shell px-4 py-8 sm:px-6 sm:py-10">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="min-w-0">
+      <p class="font-mono text-sm tracking-widest text-muted uppercase">Account</p>
+      <h1 class="mt-1 text-2xl leading-8 font-semibold text-balance">Sessions</h1>
+    </div>
+    <p class="min-w-0 text-sm text-muted">
+      Signed in as <span class="font-mono break-all text-ink"><%= user.login %></span>
+    </p>
+  </div>
+
+  <p class="mt-4 max-w-[72ch] text-sm text-muted">
+    Every signed-in browser is a session. Revoking one signs that browser out immediately; this
+    browser stays signed in unless you revoke it.
+  </p>
+
+  <% if (view.notice) { %>
+  <div
+    role="<%= view.notice.tone === 'warning' ? 'alert' : 'status' %>"
+    class="alert alert-<%= view.notice.tone %> mt-6"
+  >
+    <p class="font-medium"><%= view.notice.title %></p>
+    <p class="mt-1"><%= view.notice.detail %></p>
+  </div>
+  <% } %>
+
+  <section aria-labelledby="sessions-heading" class="mt-8 min-w-0">
+    <h2 id="sessions-heading" class="text-xl leading-7 font-semibold">
+      Active sessions
+      <span class="ml-1 font-mono text-sm font-normal text-muted"><%= view.count %></span>
+    </h2>
+
+    <% if (view.count === 0) { %>
+    <div class="card mt-3 p-6">
+      <p class="text-base font-medium">No active sessions</p>
+      <p class="mt-1 max-w-[60ch] text-sm text-muted">
+        Nothing is signed in for this account. Sign in again to get a new session.
+      </p>
+      <a href="/login" class="btn btn-primary mt-4 px-4">Sign in</a>
+    </div>
+    <% } else { %>
+    <div class="card mt-3 overflow-x-auto">
+      <table class="block w-full text-left text-sm sm:table" role="table">
+        <caption class="sr-only">
+          Active sessions for your account
+        </caption>
+        <thead class="hidden border-b border-border bg-surface-2 sm:table-header-group" role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" class="px-4 py-3 font-medium text-muted">Session</th>
+            <th scope="col" role="columnheader" class="px-4 py-3 font-medium text-muted">Signed in</th>
+            <th scope="col" role="columnheader" class="px-4 py-3 font-medium text-muted">Last active</th>
+            <th scope="col" role="columnheader" class="px-4 py-3 font-medium text-muted">Expires</th>
+            <th scope="col" role="columnheader" class="px-4 py-3 text-right font-medium text-muted">
+              Action
+            </th>
+          </tr>
+        </thead>
+        <tbody class="block sm:table-row-group" role="rowgroup">
+          <% view.items.forEach(function (item) { %>
+          <tr
+            data-session-row
+            data-current="<%= item.current %>"
+            role="row"
+            class="block min-w-0 border-b border-border p-4 last:border-b-0 sm:table-row sm:border-0 sm:p-0"
+          >
+            <td role="cell" class="block min-w-0 sm:table-cell sm:px-4 sm:py-3">
+              <span class="<%= item.badgeClass %>"><%= item.badgeLabel %></span>
+            </td>
+            <td role="cell" class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <span class="block text-sm text-muted sm:hidden">Signed in</span>
+              <span class="font-mono text-sm break-all"><%= item.createdAt %></span>
+            </td>
+            <td role="cell" class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <span class="block text-sm text-muted sm:hidden">Last active</span>
+              <span class="font-mono text-sm break-all"><%= item.lastActiveAt %></span>
+            </td>
+            <td role="cell" class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+              <span class="block text-sm text-muted sm:hidden">Expires</span>
+              <span class="font-mono text-sm break-all"><%= item.expiresAt %></span>
+            </td>
+            <td role="cell" class="mt-3 block sm:mt-0 sm:table-cell sm:px-4 sm:py-3 sm:text-right">
+              <form method="post" action="/account/sessions/<%= item.id %>/revoke" class="min-w-0">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <button
+                  type="submit"
+                  class="<%= item.current ? 'btn btn-ghost' : 'btn btn-secondary' %> w-full px-3 sm:w-auto"
+                >
+                  <%= item.actionLabel %>
+                </button>
+              </form>
+            </td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+
+    <form method="post" action="/account/sessions/revoke-others" class="mt-4">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <button
+        type="submit"
+        class="btn btn-secondary px-4"
+        aria-describedby="revoke-others-hint"
+        <% if (view.otherCount === 0) { %>disabled<% } %>
+      >
+        Sign out other sessions
+      </button>
+      <p id="revoke-others-hint" class="hint">
+        <%= view.otherCount === 0 ? 'No other sessions are signed in.' : 'Signs out every browser except this one.' %>
+      </p>
+    </form>
+  </section>
+</div>

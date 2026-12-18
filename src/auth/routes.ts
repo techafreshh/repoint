@@ -13,10 +13,10 @@ import {
 } from './github.js';
 import {
   clearSessionCookie,
-  createSession,
   destroySession,
   isSecureRequest,
   resolveSession,
+  rotateSession,
   SESSION_COOKIE,
   setSessionCookie,
 } from './session.js';
@@ -147,7 +147,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
       });
       const profile = await fetchGithubUser(accessToken);
       const userId = upsertUser(deps.db, profile);
-      const session = createSession(deps.db, userId, deps.config.sessionSecret);
+      const session = rotateSession(
+        deps.db,
+        userId,
+        deps.config.sessionSecret,
+        request.cookies[SESSION_COOKIE],
+      );
       setSessionCookie(reply, session, secureCookie(request, deps.config));
       return reply.code(302).header('cache-control', 'no-store').header('location', '/dashboard').send();
     } catch (error) {

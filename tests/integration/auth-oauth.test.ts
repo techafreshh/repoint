@@ -246,6 +246,52 @@ describe('GET /auth/github/callback', () => {
     expect(rows).toEqual([{ login: 'renamed' }]);
   });
 
+  it('rotates the presented session on re-login instead of leaving the old cookie valid', async () => {
+    mockGithub();
+    let started = await startOauth();
+    const first = await callback({ code: 'c1', state: started.state, cookie: started.stateCookie });
+    const firstCookie = cookiePair(setCookies(first), 'repoint_session')!;
+    expect(count('sessions')).toBe(1);
+
+    started = await startOauth();
+    const second = await callback({
+      code: 'c2',
+      state: started.state,
+      cookie: `${firstCookie}; ${started.stateCookie}`,
+    });
+    const secondCookie = cookiePair(setCookies(second), 'repoint_session')!;
+    expect(secondCookie).not.toBe(firstCookie);
+    expect(count('sessions')).toBe(1);
+
+    const old = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie: firstCookie } });
+    expect(old.statusCode).toBe(302);
+    expect(old.headers.location).toBe('/login');
+    const fresh = await app.inject({
+      method: 'GET',
+      url: '/dashboard',
+      headers: { cookie: secondCookie },
+    });
+    expect(fresh.statusCode).toBe(200);
+  });
+
+  it('leaves another device signed in when the callback carries no session cookie', async () => {
+    mockGithub();
+    let started = await startOauth();
+    const first = await callback({ code: 'c1', state: started.state, cookie: started.stateCookie });
+    const firstCookie = cookiePair(setCookies(first), 'repoint_session')!;
+
+    started = await startOauth();
+    await callback({ code: 'c2', state: started.state, cookie: started.stateCookie });
+
+    expect(count('sessions')).toBe(2);
+    const stillIn = await app.inject({
+      method: 'GET',
+      url: '/dashboard',
+      headers: { cookie: firstCookie },
+    });
+    expect(stillIn.statusCode).toBe(200);
+  });
+
   it('returns 502 and creates nothing when the token exchange fails', async () => {
     mockGithub({ token: () => json({ error: 'bad_verification_code' }, 401) });
     const { stateCookie, state } = await startOauth();
