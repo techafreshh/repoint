@@ -47,17 +47,22 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: RedirectDeps)
      WHERE l.slug = ?`,
   );
 
-  const recordHit = createHitLogger({
-    writer: deps.hitWriter ?? createHitWriter(deps.db),
-    dedupe: createDedupe(deps.db),
-    ipHashSecret: deps.config.ipHashSecret,
-  });
+  // LOADTEST_SKIP_HITS exists to measure the redirect without analytics cost,
+  // so no recorder is composed at all: dedupe and the visitor HMAC are skipped
+  // too, not just the insert.
+  const recordHit = deps.config.loadtestSkipHits
+    ? null
+    : createHitLogger({
+        writer: deps.hitWriter ?? createHitWriter(deps.db),
+        dedupe: createDedupe(deps.db),
+        ipHashSecret: deps.config.ipHashSecret,
+      });
 
   // The response is already sent when this runs: a failed analytics write is
   // logged (without request headers, address or cookie) and never changes the
   // redirect. A known slug without an active target has no target_id to log.
   function recordHitSafely(request: FastifyRequest, row: LinkLookupRow, status: number): void {
-    if (row.targetId === null || row.targetVersion === null) return;
+    if (recordHit === null || row.targetId === null || row.targetVersion === null) return;
     try {
       recordHit(
         request,

@@ -14,6 +14,7 @@ const envSchema = z.object({
   GITHUB_CLIENT_ID: z.string().trim().optional(),
   GITHUB_CLIENT_SECRET: z.string().trim().optional(),
   DEV_AUTH: z.string().optional(),
+  LOADTEST_SKIP_HITS: z.string().optional(),
   TRUST_PROXY: z.string().optional(),
   RETENTION_DAYS: z.coerce.number().int().positive().default(30),
   FREE_LINK_LIMIT: z.coerce.number().int().nonnegative().default(1),
@@ -32,6 +33,7 @@ export interface Config {
   githubClientId: string;
   githubClientSecret: string;
   devAuth: boolean;
+  loadtestSkipHits: boolean;
   trustProxy: boolean;
   retentionDays: number;
   freeLinkLimit: number;
@@ -78,11 +80,15 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   }
   const data = parsed.data;
   const devAuth = parseBooleanFlag(data.DEV_AUTH, 'DEV_AUTH');
+  const loadtestSkipHits = parseBooleanFlag(data.LOADTEST_SKIP_HITS, 'LOADTEST_SKIP_HITS');
 
   // Checked before SESSION_SECRET so the failure names the real problem: the
-  // dev bypass must never be reachable in production.
+  // dev bypass and the load-test switch must never be reachable in production.
   if (data.NODE_ENV === 'production' && devAuth) {
     throw new Error('DEV_AUTH is not allowed in production');
+  }
+  if (data.NODE_ENV === 'production' && loadtestSkipHits) {
+    throw new Error('LOADTEST_SKIP_HITS is not allowed in production');
   }
   if (data.NODE_ENV === 'production' && !data.SESSION_SECRET) {
     throw new Error('SESSION_SECRET is required when NODE_ENV=production');
@@ -99,6 +105,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     githubClientId: data.GITHUB_CLIENT_ID ?? '',
     githubClientSecret: data.GITHUB_CLIENT_SECRET ?? '',
     devAuth,
+    loadtestSkipHits,
     trustProxy: parseBooleanFlag(data.TRUST_PROXY, 'TRUST_PROXY'),
     retentionDays: data.RETENTION_DAYS,
     freeLinkLimit: data.FREE_LINK_LIMIT,

@@ -43,7 +43,7 @@ interface HitRow {
   is_duplicate: number;
 }
 
-function testConfig(databasePath: string): Config {
+function testConfig(databasePath: string, overrides: Record<string, string> = {}): Config {
   return loadConfig({
     NODE_ENV: 'test',
     DATABASE_PATH: databasePath,
@@ -54,6 +54,7 @@ function testConfig(databasePath: string): Config {
     TRUST_PROXY: '1',
     FREE_LINK_LIMIT: '10',
     FREE_REPOINT_LIMIT: '3',
+    ...overrides,
   });
 }
 
@@ -322,6 +323,29 @@ describe('raw hit logging on the redirect path', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.target_id).toBe(versionOne);
     expect(rows[1]!.target_id).toBe(versionTwo);
+  });
+
+  it('keeps the 302 but writes no hit when LOADTEST_SKIP_HITS is set', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'walk', 'https://example.com/a');
+    const skipApp = await buildApp({
+      config: testConfig(join(dir, 'test.db'), { LOADTEST_SKIP_HITS: '1' }),
+      db,
+    });
+
+    try {
+      const response = await skipApp.inject({
+        method: 'GET',
+        url: '/walk',
+        headers: { 'user-agent': DESKTOP_UA },
+      });
+      expect(response.statusCode).toBe(302);
+      expect(response.headers.location).toBe('https://example.com/a');
+    } finally {
+      await skipApp.close();
+    }
+
+    expect(hitRows()).toHaveLength(0);
   });
 
   it('keeps the 302 and Location when the hit writer throws', async () => {

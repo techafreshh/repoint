@@ -31,6 +31,29 @@ describe('startup guards', () => {
     expect(result.stderr).not.toContain('SESSION_SECRET');
   });
 
+  it('exits non-zero when LOADTEST_SKIP_HITS is enabled in production', () => {
+    const result = startServer({
+      NODE_ENV: 'production',
+      DEV_AUTH: '0',
+      LOADTEST_SKIP_HITS: '1',
+      SESSION_SECRET: randomBytes(32).toString('hex'),
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('LOADTEST_SKIP_HITS is not allowed in production');
+  });
+
+  it('reports LOADTEST_SKIP_HITS before SESSION_SECRET when both are wrong', () => {
+    const result = startServer({
+      NODE_ENV: 'production',
+      DEV_AUTH: '0',
+      LOADTEST_SKIP_HITS: '1',
+      SESSION_SECRET: undefined,
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('LOADTEST_SKIP_HITS is not allowed in production');
+    expect(result.stderr).not.toContain('SESSION_SECRET');
+  });
+
   it('still requires SESSION_SECRET in production without DEV_AUTH', () => {
     const result = startServer({ NODE_ENV: 'production', DEV_AUTH: '0', SESSION_SECRET: undefined });
     expect(result.status).not.toBe(0);
