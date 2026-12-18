@@ -12,6 +12,7 @@ import { registerDashboardRoutes } from './dashboard/routes.js';
 import type { Db } from './db/client.js';
 import { registerHealthRoutes } from './health/routes.js';
 import type { CheckFn } from './health/types.js';
+import type { HitWriter } from './hits/writer.js';
 import { registerLinkRoutes } from './links/routes.js';
 import { registerRedirectRoutes } from './redirect/handler.js';
 import { registerSecurityHeaders } from './security/headers.js';
@@ -23,6 +24,8 @@ export interface AppDeps {
   db: Db;
   /** Test seam for the outbound health probe; production omits it. */
   checkTarget?: CheckFn;
+  /** Test seam for the raw hit insert; production omits it. */
+  hitWriter?: HitWriter;
 }
 
 /**
