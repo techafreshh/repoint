@@ -158,14 +158,30 @@ describe('Dockerfile stage parsing', () => {
     },
     { label: 'leading whitespace', dockerfile: '  FROM node:22.24.0-bookworm-slim AS deps', problems: [] },
     {
+      // A bad tag behind the same form proves the form is read, not skipped.
+      label: 'leading whitespace with a floating tag',
+      dockerfile: '  FROM node:22 AS deps',
+      problems: ['deps (FROM node:22): expected an exact patch tag'],
+    },
+    {
       label: 'a registry-qualified image',
       dockerfile: 'FROM docker.io/library/node:22.24.0-bookworm-slim AS deps',
       problems: [],
     },
     {
+      label: 'a registry-qualified image with a floating tag',
+      dockerfile: 'FROM docker.io/library/node:22 AS deps',
+      problems: ['deps (FROM docker.io/library/node:22): expected an exact patch tag'],
+    },
+    {
       label: 'a continued instruction',
       dockerfile: 'FROM --platform=linux/amd64 \\\n  node:22.24.0-bookworm-slim AS deps',
       problems: [],
+    },
+    {
+      label: 'a continued instruction with a floating tag',
+      dockerfile: 'FROM --platform=linux/amd64 \\\n  node:22 AS deps',
+      problems: ['deps (FROM node:22): expected an exact patch tag'],
     },
     {
       label: 'a comment before the stage',
