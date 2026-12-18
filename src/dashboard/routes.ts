@@ -1,19 +1,14 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { csrfTokenFor } from '../auth/csrf.js';
-import {
-  isSecureRequest,
-  resolveSession,
-  SESSION_COOKIE,
-  setSessionCookie,
-  type ResolvedSession,
-} from '../auth/session.js';
+import { resolveRequestSession, type ResolvedSession } from '../auth/session.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { loadLinkDetail } from '../links/detail.js';
 import { listLinks, type LinkSummary } from '../links/service.js';
 import { renderDashboardPage, renderView } from '../views/render.js';
 import { loadAnalyticsSection } from './analytics/section.js';
+import { loadHitTableSection } from './hits/table.js';
 import { toLinkDetailViewModel, toLinksViewModel } from './links/view-model.js';
 
 interface DashboardDeps {
@@ -22,13 +17,6 @@ interface DashboardDeps {
 }
 
 const linkParams = z.object({ slug: z.string().min(1) });
-
-function currentSession(request: FastifyRequest, reply: FastifyReply, deps: DashboardDeps): ResolvedSession | null {
-  const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
-  if (!session) return null;
-  setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
-  return session;
-}
 
 /** The shell needs the same navigation/identity model on every page. */
 function shellModel(session: ResolvedSession | null, deps: DashboardDeps, current: string) {
@@ -68,14 +56,14 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
   app.get('/', async (request, reply) => {
     return reply.type('text/html').send(
       renderView('home', {
-        ...shellModel(currentSession(request, reply, deps), deps, 'home'),
+        ...shellModel(resolveRequestSession(request, reply, deps), deps, 'home'),
         title: 'Repoint - one stable link, any target',
       }),
     );
   });
 
   app.get('/dashboard', async (request, reply) => {
-    const session = currentSession(request, reply, deps);
+    const session = resolveRequestSession(request, reply, deps);
     if (!session) return reply.code(302).header('location', '/login').send();
     const user = session.user;
 
@@ -100,7 +88,7 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
   });
 
   app.get('/links/:slug', async (request, reply) => {
-    const session = currentSession(request, reply, deps);
+    const session = resolveRequestSession(request, reply, deps);
     if (!session) return reply.code(302).header('location', '/login').send();
 
     const params = linkParams.safeParse(request.params);
@@ -137,6 +125,13 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
           query: request.query,
           logger: request.log,
         }),
+        hits: loadHitTableSection({
+          db: deps.db,
+          linkId: outcome.detail.linkId,
+          slug: outcome.detail.slug,
+          query: request.query,
+          logger: request.log,
+        }),
       }),
     );
   });
@@ -144,7 +139,7 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
   app.get('/docs', async (request, reply) => {
     return reply.type('text/html').send(
       renderView('docs', {
-        ...shellModel(currentSession(request, reply, deps), deps, 'docs'),
+        ...shellModel(resolveRequestSession(request, reply, deps), deps, 'docs'),
         title: 'Docs - Repoint',
       }),
     );

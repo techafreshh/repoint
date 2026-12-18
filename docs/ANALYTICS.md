@@ -112,3 +112,52 @@ against each other.
 Hits are append-only; only the retention job removes rows older than
 `RETENTION_DAYS` (default 30). No IP address is stored anywhere - visitor
 identity is a truncated HMAC with a daily-rotated salt.
+
+## Raw hits and export
+
+The chart is a view; the raw log is the evidence. `/links/:slug` renders a
+collapsible `Raw hits` card below analytics with one row per request that
+reached the redirect - bots and duplicates included, labeled and never hidden:
+
+| Column | Source |
+|---|---|
+| Timestamp | `hits.ts`, UTC with seconds (`YYYY-MM-DD HH:MM:SS UTC`) |
+| Method / Path | `hits.method`, `hits.path` (query string stripped) |
+| Status | `hits.status` |
+| Device | `hits.device_class` |
+| Bot | `hits.bot_name` (best-effort) or `Human` |
+| Version | the immutable `link_targets.version` that answered |
+| Duplicate | `hits.is_duplicate` - same visitor hash within 30 seconds |
+| Visitor hash | `hits.visitor_hash`, truncated in the cell with the full value in `title` |
+
+The table shares the analytics filters (`from`, `to`, `kind`, `version`, with the
+same aliases and a 366-day cap), except that `kind` defaults to `all`: the raw
+view shows everything unless the owner narrows it. It renders the newest 100
+rows and states how many of the total it shows; the export is uncapped. Filter
+errors render inline with disabled export buttons, and a broken `hits` read
+never takes down analytics, the repoint form or the target history.
+
+### Export endpoints
+
+| Endpoint | Body |
+|---|---|
+| `GET /api/links/:slug/hits.csv` | `ts,method,path,status,ua,referer,device,bot,target_version,visitor_hash,duplicate` header, one line per hit |
+| `GET /api/links/:slug/hits.json` | array of objects with the same 11 keys |
+
+Both are owner-only and carry the same filters (default: the full data extent,
+every kind and version):
+
+- no session -> `401`
+- unknown slug -> `404`
+- a session that does not own the link -> `403`
+- an invalid filter -> `400 {error: "invalid_filters", field, message}`
+
+CSV follows RFC 4180: fields containing a comma, quote, CR or LF are quoted and
+embedded quotes are doubled; `null` is an empty field; `duplicate` is
+`true`/`false`; lines end with `\n` and the file ends with a trailing newline.
+JSON keeps the PRD types: strings or `null` for optional fields, `status` a
+number or `null`, `target_version` a number and `duplicate` a boolean.
+
+Values are exported verbatim for fidelity - no spreadsheet-formula rewriting.
+Open an export from an untrusted link with the same care as any untrusted
+spreadsheet.

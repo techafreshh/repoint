@@ -1,12 +1,6 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import {
-  isSecureRequest,
-  resolveSession,
-  SESSION_COOKIE,
-  setSessionCookie,
-  type ResolvedSession,
-} from '../auth/session.js';
+import { resolveRequestSession } from '../auth/session.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import type { CheckFn } from '../health/types.js';
@@ -41,29 +35,12 @@ const repointBody = z
   })
   .strict();
 
-interface LinkRouteDeps {
-  db: Db;
-  config: Config;
-}
-
-/** Resolves the caller's session and slides its cookie; null means signed out. */
-function requestSession(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  deps: LinkRouteDeps,
-): ResolvedSession | null {
-  const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
-  if (!session) return null;
-  setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
-  return session;
-}
-
 export function registerLinkRoutes(
   app: FastifyInstance,
   deps: { db: Db; config: Config; limits: RateLimits; checkTarget?: CheckFn },
 ): void {
   app.post('/api/links', async (request, reply) => {
-    const session = requestSession(request, reply, deps);
+    const session = resolveRequestSession(request, reply, deps);
     if (!session) {
       return reply.code(401).send({ error: 'unauthorized', message: 'Sign in before creating a link.' });
     }
@@ -117,7 +94,7 @@ export function registerLinkRoutes(
   });
 
   app.patch('/api/links/:slug/target', async (request, reply) => {
-    const session = requestSession(request, reply, deps);
+    const session = resolveRequestSession(request, reply, deps);
     if (!session) return reply.code(401).send({ error: 'unauthorized' });
 
     const params = linkParams.safeParse(request.params);
@@ -158,7 +135,7 @@ export function registerLinkRoutes(
   });
 
   app.delete('/api/links/:slug', async (request, reply) => {
-    const session = requestSession(request, reply, deps);
+    const session = resolveRequestSession(request, reply, deps);
     if (!session) return reply.code(401).send({ error: 'unauthorized' });
 
     const params = linkParams.safeParse(request.params);

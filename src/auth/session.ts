@@ -94,3 +94,24 @@ export function clearSessionCookie(reply: FastifyReply): void {
 export function isSecureRequest(request: FastifyRequest, nodeEnv: string): boolean {
   return request.protocol === 'https' || nodeEnv === 'production';
 }
+
+export interface RequestSessionDeps {
+  db: Db;
+  config: { sessionSecret: string; nodeEnv: string };
+}
+
+/**
+ * Resolves the caller's cookie session and slides its expiry onto the reply.
+ * Null means signed out; every authed route answers 401 or a /login redirect
+ * from that, and the cookie handling stays in one place.
+ */
+export function resolveRequestSession(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  deps: RequestSessionDeps,
+): ResolvedSession | null {
+  const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
+  if (!session) return null;
+  setSessionCookie(reply, session, isSecureRequest(request, deps.config.nodeEnv));
+  return session;
+}

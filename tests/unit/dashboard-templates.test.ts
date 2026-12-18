@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const LINKS_DIR = join(ROOT, 'src', 'dashboard', 'links');
 const ANALYTICS_DIR = join(ROOT, 'src', 'dashboard', 'analytics');
+const HITS_DIR = join(ROOT, 'src', 'dashboard', 'hits');
 
 const LINKS_TEMPLATES = ['page.ejs', 'create-form.ejs', 'list.ejs', 'detail.ejs', 'repoint-form.ejs', 'history-table.ejs', 'delete-dialog.ejs'];
 const ANALYTICS_TEMPLATES = ['view.ejs', 'filters.ejs', 'summary.ejs', 'chart-card.ejs'];
+const HITS_TEMPLATES = ['table.ejs', 'filters.ejs'];
 
 describe('dashboard link templates', () => {
   it.each(LINKS_TEMPLATES)('ships %s', (file) => {
@@ -48,6 +50,28 @@ describe('dashboard analytics templates', () => {
   it('keeps chart SQL out of the templates', () => {
     for (const file of ANALYTICS_TEMPLATES) {
       const source = readFileSync(join(ANALYTICS_DIR, file), 'utf8');
+      expect(source, file).not.toMatch(/\bSELECT\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b/);
+      expect(source, file).not.toContain('resolveSession');
+    }
+  });
+});
+
+describe('dashboard raw-hit templates', () => {
+  it.each(HITS_TEMPLATES)('ships %s', (file) => {
+    expect(existsSync(join(HITS_DIR, file))).toBe(true);
+  });
+
+  it('copy:shell mirrors them into dist so the production image can render them', () => {
+    const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(scripts['copy:shell']).toContain('src/dashboard/hits/*.ejs');
+    expect(scripts['copy:shell']).toContain('dist/dashboard/hits');
+  });
+
+  it('keeps hit SQL out of the templates', () => {
+    for (const file of HITS_TEMPLATES) {
+      const source = readFileSync(join(HITS_DIR, file), 'utf8');
       expect(source, file).not.toMatch(/\bSELECT\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b/);
       expect(source, file).not.toContain('resolveSession');
     }
