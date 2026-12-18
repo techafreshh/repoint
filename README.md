@@ -44,9 +44,11 @@ GitHub, create the app with homepage `BASE_URL` and authorization callback
 
 - `GET /auth/github` starts the flow with a single-use `state` cookie.
 - `GET /auth/github/callback` validates `state`, exchanges the code server-side
-  and creates a session row.
+  and rotates the browser's existing session into a fresh one.
 - Sessions live in SQLite and expire after 30 days of inactivity; each
   authenticated request slides the expiry forward.
+- `GET /account/sessions` lists the account's live sessions and revokes one or
+  all others; signing in again rotates only the presented session.
 - Expired sessions are pruned at boot and every 24 hours; presenting an expired
   session cookie deletes its row immediately.
 - `POST /logout` deletes the session row and clears the cookie.

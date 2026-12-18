@@ -11,6 +11,7 @@ import { registerDevAuthRoutes } from './auth/dev.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { registerDashboardRoutes } from './dashboard/routes.js';
+import { registerSessionRoutes } from './dashboard/sessions/routes.js';
 import { createShellPageRenderer } from './dashboard/shell.js';
 import type { Db } from './db/client.js';
 import { registerHealthRoutes } from './health/routes.js';
@@ -86,6 +87,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerQrRoutes(app, deps);
   registerLinkRoutes(app, { ...deps, limits });
   registerDashboardRoutes(app, deps);
+  registerSessionRoutes(app, deps);
   // One request-scoped renderer for every error page, so a 404 keeps the
   // visitor's identity and navigation instead of a signed-out shell.
   const renderPage = createShellPageRenderer(deps);

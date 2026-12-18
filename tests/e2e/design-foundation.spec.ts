@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const PATHS = ['/', '/dashboard', '/docs', '/no-such-link-xyz'];
+const PATHS = ['/', '/dashboard', '/account/sessions', '/docs', '/no-such-link-xyz'];
 
 test('the shell fits 360px and 390px without horizontal scroll', async ({ page }) => {
   await page.goto('/dev-login');

@@ -218,6 +218,7 @@ The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
 | main#main                                                     |
 |   /login      -> GitHub sign-in card (signed out)              |
 |   /dashboard  -> your links, create form, link list          |
+|   /account/sessions -> live sessions, revoke one or others   |
 |   /links/:slug -> summary, repoint form, target history        |
 |   /docs       -> design reference                              |
 +--------------------------------------------------------------+
@@ -245,6 +246,7 @@ The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
   signed-out account menu. A signed-in visitor is sent straight to Dashboard.
 - Footer carries the privacy statement.
 - `/dashboard` requires a session; signed-out visitors land on `/login`.
+- `/account/sessions` is signed-in only: it lists each live session (this one vs others, signed in, last active, expires) and revokes one session or every other one. Revoking this session signs out.
 
 ## 8. States
 

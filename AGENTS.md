@@ -61,6 +61,7 @@ src/dashboard/       server-rendered pages (EJS), app shell (layout.ejs + compon
 src/dashboard/analytics/  per-link analytics: filters.ts, queries.ts (SQL over hits), chart.ts (SVG), section.ts, view.ejs + partials
 src/dashboard/hits/  raw-hit table on /links/:slug: filters.ts (analytics filters, kind defaults to all), table.ts (rows/total/exports), filters.ejs + table.ejs
 src/dashboard/links/ dashboard page body and partials (page, create-form, list, detail, repoint-form, history-table) + view-model.ts
+src/dashboard/sessions/ /account/sessions: live-session list and revocation routes, view-model.ts, page.ejs
 src/api/             JSON endpoints (session + CSRF, owner-only CSV/JSON exports, QR downloads)
 src/views/           EJS renderer that composes page bodies into the shell
 scripts/             operator scripts: admin.ts CLI and loadtest.ts latency generator (run through tsx, not shipped in dist) and the backup.sh/restore.sh shell runbook with its lib/ helpers
