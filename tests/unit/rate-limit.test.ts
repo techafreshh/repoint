@@ -6,6 +6,8 @@ import {
   createRateLimits,
   dailySalt,
   rateLimitKey,
+  SESSION_MUTATION_LIMIT,
+  SESSION_MUTATION_WINDOW_MS,
 } from '../../src/security/rate-limit.js';
 
 const secret = 'a'.repeat(64);
@@ -103,6 +105,36 @@ describe('createRateLimits', () => {
       expect(limits.authAttempt(ip).allowed).toBe(true);
     }
     expect(limits.authAttempt(ip).allowed).toBe(false);
+  });
+
+  it('limits session mutations per address and per account with independent buckets', () => {
+    const time = clock();
+    const limits = createRateLimits({ secret, createLimit: 10, sessionMutationLimit: 2, now: time.now });
+
+    expect(limits.sessionMutationByAddress(ip).allowed).toBe(true);
+    expect(limits.sessionMutationByAddress(ip).allowed).toBe(true);
+    const denied = limits.sessionMutationByAddress(ip);
+    expect(denied.allowed).toBe(false);
+    expect(denied.retryAfterSeconds).toBe(Math.ceil(SESSION_MUTATION_WINDOW_MS / 1000));
+
+    expect(limits.sessionMutationByAddress('198.51.100.9').allowed).toBe(true);
+
+    expect(limits.sessionMutationByAccount(1).allowed).toBe(true);
+    expect(limits.sessionMutationByAccount(1).allowed).toBe(true);
+    expect(limits.sessionMutationByAccount(1).allowed).toBe(false);
+    expect(limits.sessionMutationByAccount(2).allowed).toBe(true);
+
+    time.advance(SESSION_MUTATION_WINDOW_MS);
+    expect(limits.sessionMutationByAddress(ip).allowed).toBe(true);
+    expect(limits.sessionMutationByAccount(1).allowed).toBe(true);
+  });
+
+  it('uses the default session mutation policy constants', () => {
+    const limits = createRateLimits({ secret, createLimit: 10 });
+    for (let attempt = 1; attempt <= SESSION_MUTATION_LIMIT; attempt += 1) {
+      expect(limits.sessionMutationByAccount(1).allowed).toBe(true);
+    }
+    expect(limits.sessionMutationByAccount(1).allowed).toBe(false);
   });
 
   it('bounds memory by evicting the oldest bucket once the cap is reached', () => {

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   clearSessionCookie,
@@ -8,7 +8,9 @@ import {
   revokeOtherSessions,
   revokeSession,
   SESSION_COOKIE,
+  type ResolvedSession,
 } from '../../auth/session.js';
+import { sendRateLimited, type RateLimits } from '../../security/rate-limit.js';
 import { renderDashboardPage } from '../../views/render.js';
 import { shellModel, type ShellDeps } from '../shell.js';
 import { toSessionsViewModel, type SessionsNotice } from './view-model.js';
@@ -19,12 +21,33 @@ const noticeQuery = z.object({
 
 const sessionParams = z.object({ id: z.string().regex(/^[0-9a-f]{64}$/) });
 
+interface SessionRouteDeps extends ShellDeps {
+  limits: RateLimits;
+}
+
+/**
+ * Counts one mutation; returns the 429 reply when the caller is over budget.
+ * Signed-in callers are keyed by account so one noisy address cannot lock out
+ * another account, anonymous ones by daily-salted address.
+ */
+function limitSessionMutation(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  deps: SessionRouteDeps,
+  session: ResolvedSession | null,
+): FastifyReply | null {
+  const limit = session
+    ? deps.limits.sessionMutationByAccount(session.user.id)
+    : deps.limits.sessionMutationByAddress(request.ip);
+  return limit.allowed ? null : sendRateLimited(reply, limit);
+}
+
 /** Every answer here is per-caller state: never let a proxy or browser cache it. */
 function redirect(reply: FastifyReply, location: string): FastifyReply {
   return reply.code(302).header('cache-control', 'no-store').header('location', location).send();
 }
 
-export function registerSessionRoutes(app: FastifyInstance, deps: ShellDeps): void {
+export function registerSessionRoutes(app: FastifyInstance, deps: SessionRouteDeps): void {
   app.get('/account/sessions', async (request, reply) => {
     const session = resolveRequestSession(request, reply, deps);
     if (!session) return redirect(reply, '/login');
@@ -52,6 +75,8 @@ export function registerSessionRoutes(app: FastifyInstance, deps: ShellDeps): vo
       deps.config.sessionSecret,
       request.cookies[SESSION_COOKIE],
     );
+    const limited = limitSessionMutation(request, reply, deps, session);
+    if (limited) return limited;
     if (!session) return redirect(reply, '/login');
 
     const revoked = revokeOtherSessions(deps.db, session.user.id, session.id);
@@ -67,6 +92,8 @@ export function registerSessionRoutes(app: FastifyInstance, deps: ShellDeps): vo
       deps.config.sessionSecret,
       request.cookies[SESSION_COOKIE],
     );
+    const limited = limitSessionMutation(request, reply, deps, session);
+    if (limited) return limited;
     if (!session) return redirect(reply, '/login');
 
     const params = sessionParams.safeParse(request.params);
