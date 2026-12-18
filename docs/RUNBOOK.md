@@ -57,6 +57,34 @@ curl -fsS https://repoint.techa.pro/healthz
 The survival check below proves the links and hits are still there after a
 restart; `/healthz` alone does not.
 
+## Migrations
+
+The app applies pending migrations at boot, so a normal restart or redeploy is
+enough. To apply them without restarting - during an incident, or after
+restoring an older backup - run the documented command inside the running
+container:
+
+```sh
+docker compose exec -T app npm run migrate
+```
+
+It prints the migrations it applied, for example:
+
+```
+applied: 004_link_limit_override.sql
+```
+
+A later run with nothing pending prints `database is up to date`. The command
+reads the container's `DATABASE_PATH`, so it targets the same `app_data`
+database the app serves. Repeating it is safe: every migration is recorded in
+`schema_migrations` and never runs twice. In the runtime image it runs the
+compiled CLI (`dist/db/migrate-cli.js`) because dev dependencies such as `tsx`
+are not installed; a checkout with dev dependencies runs the TypeScript source
+instead.
+
+The app can stay up during a migration. Stop the stack only when you replace
+the database file itself, as in the restore procedure below.
+
 ## Backup schedule
 
 `scripts/backup.sh` takes an online snapshot with SQLite's backup API (the app

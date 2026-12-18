@@ -15,7 +15,7 @@
     "copy:shell": "mkdir -p dist/dashboard/components dist/dashboard/links dist/dashboard/analytics dist/dashboard/hits && cp src/dashboard/layout.ejs dist/dashboard/ && cp src/dashboard/components/*.ejs dist/dashboard/components/ && cp src/dashboard/links/*.ejs dist/dashboard/links/ && cp src/dashboard/analytics/*.ejs dist/dashboard/analytics/ && cp src/dashboard/hits/*.ejs dist/dashboard/hits/",
     "start": "node dist/server.js",
     "prestart": "npm run build",
-    "migrate": "tsx src/db/migrate-cli.ts",
+    "migrate": "if [ -x node_modules/.bin/tsx ]; then exec tsx src/db/migrate-cli.ts; else exec node dist/db/migrate-cli.js; fi",
     "admin": "tsx scripts/admin.ts",
     "loadtest": "tsx scripts/loadtest.ts",
     "test": "vitest run",

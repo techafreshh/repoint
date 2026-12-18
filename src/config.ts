@@ -114,6 +114,19 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   };
 }
 
+/**
+ * The only setting a migration needs. Operators run `npm run migrate` during
+ * an incident, so an unrelated broken value must not block the database fix.
+ */
+export function loadDatabasePath(env: NodeJS.ProcessEnv): string {
+  const parsed = envSchema.pick({ DATABASE_PATH: true }).safeParse(env);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`Invalid environment: DATABASE_PATH: ${issue?.message ?? 'invalid'}`);
+  }
+  return parsed.data.DATABASE_PATH;
+}
+
 export function loadEnvFile(path = '.env'): void {
   if (existsSync(path)) process.loadEnvFile(path);
 }
