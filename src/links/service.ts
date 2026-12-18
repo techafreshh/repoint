@@ -1,4 +1,5 @@
 import type { Db } from '../db/client.js';
+import { HUMAN_HIT_SQL } from '../hits/metrics.js';
 import { assertCanCreateLink } from './limits.js';
 import { generateSlug } from './slug.js';
 
@@ -126,7 +127,7 @@ export function listLinks(db: Db, userId: number, repointLimit: number): LinkSum
               l.expires_at AS expiresAt,
               t.version, t.target_url AS targetUrl, t.health_status AS healthStatus,
               (SELECT COUNT(*) FROM hits h
-                WHERE h.link_id = l.id AND h.bot_name IS NULL AND h.is_duplicate = 0) AS humanClicks
+                WHERE h.link_id = l.id AND ${HUMAN_HIT_SQL}) AS humanClicks
        FROM links l
        LEFT JOIN link_targets t ON t.id = l.active_target_id
        WHERE l.user_id = ? AND l.deleted_at IS NULL
