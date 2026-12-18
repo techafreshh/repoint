@@ -57,7 +57,7 @@ npm ci                  # install dependencies
 npm run dev             # tsx watch src/server.ts (reads PORT, default 3000)
 npm run build           # tsc -> dist/ + Tailwind CSS + migrations
 npm start               # node dist/server.js (runs the build first)
-npm run migrate         # apply SQL migrations (also runs at boot)
+npm run migrate         # apply SQL migrations (also runs at boot; tsx from a checkout, dist CLI in the runtime image)
 npm run loadtest -- --rps 100 --duration 60   # redirect latency evidence (valid link required)
 npm test                # vitest run
 npm run test:watch      # vitest

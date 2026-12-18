@@ -1,10 +1,9 @@
-import { loadConfig, loadEnvFile } from '../config.js';
+import { loadDatabasePath, loadEnvFile } from '../config.js';
 import { openDb } from './client.js';
 import { migrate } from './migrate.js';
 
 loadEnvFile();
-const config = loadConfig(process.env);
-const db = openDb(config.databasePath);
+const db = openDb(loadDatabasePath(process.env));
 
 try {
   const applied = migrate(db);

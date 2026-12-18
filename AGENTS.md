@@ -28,7 +28,7 @@ npm ci                  # install dependencies
 npm run dev             # tsx watch src/server.ts (reads PORT, default 3000)
 npm run build           # tsc -> dist/
 npm start               # node dist/server.js (reads PORT)
-npm run migrate         # apply SQL migrations (also runs at boot)
+npm run migrate         # apply SQL migrations (also runs at boot; source via tsx in a checkout, dist/db/migrate-cli.js in the runtime image)
 npm run admin -- <cmd>  # operator CLI: list-links, reset-repoints, reset-limit
 npm test                # vitest run
 npm run test:watch      # vitest

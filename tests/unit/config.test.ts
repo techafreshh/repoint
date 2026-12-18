@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { loadConfig, parseBooleanFlag } from '../../src/config.js';
+import { loadConfig, loadDatabasePath, parseBooleanFlag } from '../../src/config.js';
 
 describe('loadConfig', () => {
   it('applies development defaults for a clean clone', () => {
@@ -122,5 +122,25 @@ describe('loadConfig', () => {
         /invalid RETENTION_DAYS/,
       );
     }
+  });
+});
+
+describe('loadDatabasePath', () => {
+  it('defaults to the development database path', () => {
+    expect(loadDatabasePath({})).toBe('./data/repoint.db');
+  });
+
+  it('returns an explicit path', () => {
+    expect(loadDatabasePath({ DATABASE_PATH: '/data/repoint.db' })).toBe('/data/repoint.db');
+  });
+
+  it('rejects an empty path and names the variable', () => {
+    expect(() => loadDatabasePath({ DATABASE_PATH: '' })).toThrow(/DATABASE_PATH/);
+  });
+
+  it('ignores values that would stop loadConfig, so an incident fix is not blocked', () => {
+    const env = { NODE_ENV: 'production', SESSION_SECRET: '', RETENTION_DAYS: '0' };
+    expect(() => loadConfig(env)).toThrow();
+    expect(loadDatabasePath(env)).toBe('./data/repoint.db');
   });
 });
