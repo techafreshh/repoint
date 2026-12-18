@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
@@ -6,7 +6,7 @@ import { createDedupe } from '../hits/dedupe.js';
 import { createHitLogger } from '../hits/logger.js';
 import { createHitWriter, type HitWriter } from '../hits/writer.js';
 import { isExpired } from '../links/expiry.js';
-import { renderView } from '../views/render.js';
+import { renderView, type HtmlPageRenderer } from '../views/render.js';
 
 // The exact no-store set from the PRD: a browser must never reuse a target
 // after a repoint.
@@ -31,6 +31,11 @@ interface LinkLookupRow {
 export interface RedirectDeps {
   db: Db;
   config: Config;
+  /**
+   * Renders the 404 page with the caller's session. Injected by the
+   * composition root so this module stays independent of dashboard and auth.
+   */
+  renderPage: HtmlPageRenderer;
   /** Test seam for the raw hit insert; production omits it. */
   hitWriter?: HitWriter;
 }
@@ -58,6 +63,16 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: RedirectDeps)
         ipHashSecret: deps.config.ipHashSecret,
       });
 
+  // The 404 body varies by session cookie and carries a CSRF token, so it must
+  // never be stored by a shared cache.
+  function sendNotFound(request: FastifyRequest, reply: FastifyReply, slug: string) {
+    return reply
+      .code(404)
+      .type('text/html')
+      .header('cache-control', 'no-store')
+      .send(deps.renderPage(request, reply, 'not-found', { title: 'Not found', slug }));
+  }
+
   // The response is already sent when this runs: a failed analytics write is
   // logged (without request headers, address or cookie) and never changes the
   // redirect. A known slug without an active target has no target_id to log.
@@ -81,15 +96,12 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: RedirectDeps)
     handler: async (request, reply) => {
       const parsed = slugParams.safeParse(request.params);
       if (!parsed.success) {
-        return reply.code(404).type('text/html').send(renderView('not-found', { title: 'Not found', slug: '' }));
+        return sendNotFound(request, reply, '');
       }
 
       const row = lookup.get(parsed.data.slug) as LinkLookupRow | undefined;
       if (!row) {
-        return reply
-          .code(404)
-          .type('text/html')
-          .send(renderView('not-found', { title: 'Not found', slug: parsed.data.slug }));
+        return sendNotFound(request, reply, parsed.data.slug);
       }
 
       if (row.deletedAt !== null) {
@@ -116,10 +128,7 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: RedirectDeps)
 
       // A link without an active target is unreadable, not removed.
       if (row.targetUrl === null) {
-        return reply
-          .code(404)
-          .type('text/html')
-          .send(renderView('not-found', { title: 'Not found', slug: parsed.data.slug }));
+        return sendNotFound(request, reply, parsed.data.slug);
       }
 
       const response = reply

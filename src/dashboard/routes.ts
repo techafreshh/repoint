@@ -1,38 +1,20 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { csrfTokenFor } from '../auth/csrf.js';
 import { resolveRequestSession, type ResolvedSession } from '../auth/session.js';
-import type { Config } from '../config.js';
-import type { Db } from '../db/client.js';
 import { loadLinkDetail } from '../links/detail.js';
 import { listLinks, type LinkSummary } from '../links/service.js';
 import { renderDashboardPage, renderView } from '../views/render.js';
 import { loadAnalyticsSection } from './analytics/section.js';
 import { loadHitTableSection } from './hits/table.js';
 import { toLinkDetailViewModel, toLinksViewModel } from './links/view-model.js';
-
-interface DashboardDeps {
-  db: Db;
-  config: Config;
-}
+import { shellModel, type ShellDeps } from './shell.js';
 
 const linkParams = z.object({ slug: z.string().min(1) });
-
-/** The shell needs the same navigation/identity model on every page. */
-function shellModel(session: ResolvedSession | null, deps: DashboardDeps, current: string) {
-  return {
-    signedIn: Boolean(session),
-    user: session?.user ?? null,
-    devAuth: deps.config.devAuth,
-    current,
-    csrfToken: session ? csrfTokenFor(deps.config.sessionSecret, session.token) : '',
-  };
-}
 
 /** Renders the shared shell around a 403/404 body; the detail page never leaks data through it. */
 function sendDashboardError(
   reply: FastifyReply,
-  deps: DashboardDeps,
+  deps: ShellDeps,
   session: ResolvedSession,
   status: 403 | 404,
   heading: string,
@@ -52,7 +34,7 @@ function sendDashboardError(
     );
 }
 
-export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDeps): void {
+export function registerDashboardRoutes(app: FastifyInstance, deps: ShellDeps): void {
   app.get('/', async (request, reply) => {
     return reply.type('text/html').send(
       renderView('home', {
