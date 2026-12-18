@@ -56,7 +56,11 @@
 
         <div class="min-w-0">
           <dt class="text-sm text-muted">Repoints</dt>
-          <dd class="mt-1 font-mono text-sm" data-repoints-left="<%= view.repointsLeft %>">
+          <dd
+            class="mt-1 font-mono text-sm"
+            data-repoints-left="<%= view.repointsLeft %>"
+            data-repoint-limit="<%= view.repointLimit %>"
+          >
             <%= view.repointsLabel %>
           </dd>
         </div>

@@ -102,6 +102,19 @@
   function setLimitState() {
     limitReached = true;
     clearWarning();
+    // A 409 means the page is stale: rewrite every count and drop the
+    // last-repoint banner so the summary cannot contradict the form.
+    var summary = document.querySelector('[data-repoints-left]');
+    var limit = summary ? summary.getAttribute('data-repoint-limit') : '';
+    var label = limit ? '0 of ' + limit + ' repoints left' : 'No repoints left';
+    if (summary) {
+      summary.setAttribute('data-repoints-left', '0');
+      summary.textContent = label;
+    }
+    var formCount = document.getElementById('repoint-count');
+    if (formCount) formCount.textContent = label;
+    var lastWarning = document.getElementById('last-repoint-warning');
+    if (lastWarning) lastWarning.remove();
     if (target) target.disabled = true;
     if (targetHint) targetHint.textContent = 'The free repoint limit is reached. Upgrading is not available yet.';
     if (submit) submit.textContent = 'Upgrade to repoint more';

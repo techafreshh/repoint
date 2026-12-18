@@ -48,6 +48,7 @@ export interface LinkDetailViewModel {
   healthBadgeClass: string;
   healthDetail: string | null;
   repointsLeft: number;
+  repointLimit: number;
   repointsLabel: string;
   unlimitedRepoints: boolean;
   lastRepointWarning: boolean;
@@ -171,6 +172,7 @@ export function toLinkDetailViewModel(
     healthBadgeClass: BADGE_CLASS[health],
     healthDetail: detail.activeHealthDetail,
     repointsLeft,
+    repointLimit: options.repointLimit,
     repointsLabel: unlimitedRepoints
       ? 'Unlimited repoints'
       : `${repointsLeft} of ${options.repointLimit} repoints left`,

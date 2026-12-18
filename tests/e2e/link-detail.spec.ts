@@ -73,6 +73,28 @@ test('switches to the disabled upgrade state after three repoints', async ({ pag
   await expect(page.getByLabel('New target URL')).toBeDisabled();
 });
 
+test('reconciles every count when a stale page hits the repoint limit', async ({ page }) => {
+  await signIn(page);
+  const slug = uniqueSlug('stale');
+  await createLink(page, slug);
+  await page.goto(`/links/${slug}`);
+  await repointViaApi(page, slug, 'https://example.com/b');
+  await repointViaApi(page, slug, 'https://example.com/c');
+  await page.reload();
+  await expect(page.locator('#last-repoint-warning')).toBeVisible();
+
+  // The final repoint is consumed in another tab, so this page is stale.
+  await repointViaApi(page, slug, 'https://example.com/d');
+  await page.getByLabel('New target URL').fill('https://example.com/e');
+  await page.getByRole('button', { name: 'Repoint target' }).click();
+
+  await expect(page.locator('#repoint-submit')).toHaveText('Upgrade to repoint more');
+  await expect(page.locator('#repoint-submit')).toBeDisabled();
+  await expect(page.locator('[data-repoints-left]')).toHaveText('0 of 3 repoints left');
+  await expect(page.locator('#repoint-count')).toHaveText('0 of 3 repoints left');
+  await expect(page.locator('#last-repoint-warning')).toHaveCount(0);
+});
+
 test('stacks history rows with every field label at 390px', async ({ page }) => {
   await signIn(page);
   const slug = uniqueSlug('stack');
