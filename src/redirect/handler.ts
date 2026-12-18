@@ -13,17 +13,20 @@ const NO_CACHE_HEADERS = {
 
 const slugParams = z.object({ slug: z.string() });
 
-interface ActiveTargetRow {
-  targetUrl: string;
+interface LinkLookupRow {
+  deletedAt: string | null;
+  targetUrl: string | null;
 }
 
 export function registerRedirectRoutes(app: FastifyInstance, deps: { db: Db }): void {
   // One indexed lookup per request; this module never touches dashboard or auth.
+  // deleted_at is selected instead of filtered so a removed link can answer 410
+  // while a slug that never existed still answers 404.
   const lookup = deps.db.prepare(
-    `SELECT t.target_url AS targetUrl
+    `SELECT l.deleted_at AS deletedAt, t.target_url AS targetUrl
      FROM links l
-     JOIN link_targets t ON t.id = l.active_target_id
-     WHERE l.slug = ? AND l.deleted_at IS NULL`,
+     LEFT JOIN link_targets t ON t.id = l.active_target_id
+     WHERE l.slug = ?`,
   );
 
   app.route({
@@ -35,8 +38,24 @@ export function registerRedirectRoutes(app: FastifyInstance, deps: { db: Db }): 
         return reply.code(404).type('text/html').send(renderView('not-found', { title: 'Not found', slug: '' }));
       }
 
-      const row = lookup.get(parsed.data.slug) as ActiveTargetRow | undefined;
+      const row = lookup.get(parsed.data.slug) as LinkLookupRow | undefined;
       if (!row) {
+        return reply
+          .code(404)
+          .type('text/html')
+          .send(renderView('not-found', { title: 'Not found', slug: parsed.data.slug }));
+      }
+
+      if (row.deletedAt !== null) {
+        return reply
+          .code(410)
+          .headers(NO_CACHE_HEADERS)
+          .type('text/html')
+          .send(renderView('gone', { title: 'Link removed', slug: parsed.data.slug }));
+      }
+
+      // A link without an active target is unreadable, not removed.
+      if (row.targetUrl === null) {
         return reply
           .code(404)
           .type('text/html')
