@@ -112,4 +112,10 @@ On the VPS, copy `.env.example` to `.env` and set `BASE_URL`
 GitHub OAuth pair; keep `DEV_AUTH=0`. `docker compose config --quiet` validates
 the stack before you bring it up.
 
+Backups and restores are operator scripts, not app features:
+`scripts/backup.sh` takes an online SQLite snapshot (14 daily + 8 weekly
+retention), and `scripts/restore.sh` verifies it on a scratch database before
+it may replace `app_data`. See [docs/DEPLOY.md](docs/DEPLOY.md) for the deploy,
+backup, offsite-copy and restore-drill runbook.
+
 Built with the pi-dark-factory.
