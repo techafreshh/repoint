@@ -12,6 +12,7 @@ swapped without resubmitting the link.
 - Agent operating rules: [AGENTS.md](AGENTS.md)
 - Visual brief: [DESIGN.md](DESIGN.md)
 - UI library ledger: [docs/UI_LIBRARY.md](docs/UI_LIBRARY.md)
+- Operator docs: [DEPLOY.md](docs/DEPLOY.md), [RUNBOOK.md](docs/RUNBOOK.md), [ANALYTICS.md](docs/ANALYTICS.md), [ONBOARDING.md](docs/ONBOARDING.md)
 
 ## Stack
 
@@ -117,7 +118,8 @@ the stack before you bring it up.
 Backups and restores are operator scripts, not app features:
 `scripts/backup.sh` takes an online SQLite snapshot (14 daily + 8 weekly
 retention), and `scripts/restore.sh` verifies it on a scratch database before
-it may replace `app_data`. See [docs/DEPLOY.md](docs/DEPLOY.md) for the deploy,
-backup, offsite-copy and restore-drill runbook.
+it may replace `app_data`. See [docs/DEPLOY.md](docs/DEPLOY.md) to deploy and
+[docs/RUNBOOK.md](docs/RUNBOOK.md) for the backup, offsite-copy and
+restore-drill runbook.
 
 Built with the pi-dark-factory.

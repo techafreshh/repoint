@@ -1,8 +1,279 @@
 # Runbook
 
-Operational procedures that must hold across restarts and redeploys. Deploying,
-backing up and restoring are covered in [DEPLOY.md](DEPLOY.md); this file covers
-proving that a running deployment keeps its links and hits.
+Day-2 operations for a running Repoint deployment: proving it is up,
+restarting it, backing it up, restoring it, and handling support and abuse.
+Installing and upgrading are covered in [DEPLOY.md](DEPLOY.md).
+
+## Uptime check (/healthz)
+
+```sh
+curl -fsS https://repoint.techa.pro/healthz
+# {"ok":true,"db":"ok","version":"0.1.0","uptime":123.45}
+```
+
+`/healthz` answers `200` when the process is alive and one cheap database query
+succeeds, and `503` with `{"ok":false,"db":"error",...}` when the database probe
+fails. A `503` means the process is still up but the database is not usable; a
+connection error means the process or the proxy is down.
+
+External monitor recipe:
+
+- HTTPS `GET https://repoint.techa.pro/healthz`, every 60 seconds, expect
+  status `200` and the keyword `"ok":true`; alert after 2 consecutive failures.
+- A second monitor on one known slug with **redirects disabled**, expecting
+  `302`. Following the redirect would blame the target's outage on Repoint.
+
+In-stack check:
+
+```sh
+docker compose ps          # the app health column
+docker compose logs --tail=100 app
+```
+
+What it does not prove: `/healthz` is process and database liveness only. It
+does not prove that redirects resolve, that analytics are written, or that
+TLS is valid for every browser - the slug monitor and the HTTPS check in
+[DEPLOY.md](DEPLOY.md) cover those.
+
+## Restart and redeploy
+
+```sh
+docker compose restart app                  # restart the app container
+docker compose up -d --force-recreate app    # recreate it from the current image
+docker compose restart caddy                # after editing Caddyfile
+docker compose down && docker compose up -d  # whole stack
+```
+
+Never add `-v` to `docker compose down`: it deletes the `app_data` volume, and
+that volume is the database.
+
+After each operation:
+
+```sh
+docker compose ps
+curl -fsS https://repoint.techa.pro/healthz
+```
+
+The survival check below proves the links and hits are still there after a
+restart; `/healthz` alone does not.
+
+## Backup schedule
+
+`scripts/backup.sh` takes an online snapshot with SQLite's backup API (the app
+may keep serving), integrity-checks it, gzips it, writes a count manifest and
+prunes old files. `scripts/restore.sh` restores it. Both need Node.js >= 22.16
+with `node:sqlite`; the app image already pins 22.24.
+
+Never put backups inside `app_data` - the backup script refuses a backup
+directory inside the database directory. The default is `<repo>/backups`.
+
+On a host where the database is a plain filesystem path:
+
+```sh
+DATABASE_PATH=/srv/repoint/data/repoint.db \
+BACKUP_DIR=/srv/repoint-backups \
+scripts/backup.sh
+```
+
+Against the Compose stack, run a one-off container that mounts `app_data` at
+`/data` and the backup directory separately (the app image does not ship
+`scripts/`, so the checkout is mounted read-only). The container runs as `node`
+(uid 1000), so the host backup directory must be writable by that uid:
+
+```sh
+mkdir -p /srv/repoint-backups && chown 1000:1000 /srv/repoint-backups
+cd /srv/repoint
+docker compose run --rm \
+  -v /srv/repoint/scripts:/scripts:ro \
+  -v /srv/repoint-backups:/backups \
+  --entrypoint bash \
+  app /scripts/backup.sh --database /data/repoint.db --backup-dir /backups
+```
+
+Output is machine-readable:
+
+```
+backup_file=/backups/repoint-20260101T120000123456789Z.db.gz
+links=42
+hits=1337
+retention: kept_daily=14 kept_weekly=8 deleted=0
+```
+
+Schedule it with cron (or a systemd timer); Repoint does not schedule backups
+itself. Replace `/srv/repoint`, `/srv/repoint-backups` and the rsync
+destination with your paths - `/etc/cron.d/repoint-backup`:
+
+```cron
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 2 * * * root cd /srv/repoint && docker compose run --rm -v /srv/repoint/scripts:/scripts:ro -v /srv/repoint-backups:/backups --entrypoint bash app /scripts/backup.sh --database /data/repoint.db --backup-dir /backups >>/var/log/repoint-backup.log 2>&1
+45 2 * * * root rsync -a --delete /srv/repoint-backups/ backup@offsite.example:/srv/repoint-backups/ >>/var/log/repoint-backup.log 2>&1
+```
+
+### Retention
+
+The newest 14 archives are the daily set. Of what remains, the newest archive
+per ISO week is kept for up to 8 weeks; everything else is deleted together
+with its `.counts` manifest. Override with `BACKUP_DAILY_KEEP` and
+`BACKUP_WEEKLY_KEEP`, or run only the pruning step:
+
+```sh
+BACKUP_DIR=/srv/repoint-backups scripts/backup.sh --retention-only
+```
+
+### The count manifest
+
+Each archive has a sidecar `<archive>.counts` with the raw row counts of the
+completed backup:
+
+```
+links=42
+hits=1337
+```
+
+It is read from the backup, not from the live database, so an older backup with
+fewer rows is still valid. Restore compares the manifest with the restored
+database when the sidecar is present; a mismatch stops the restore.
+
+### Offsite copy
+
+A backup on the same VPS does not survive the VPS. The cron line above copies
+the backup directory offsite; keep at least one copy on different storage:
+
+```sh
+rsync -av --delete /srv/repoint-backups/ backup@offsite.example:/srv/repoint-backups/
+# or, with object storage configured in rclone:
+rclone sync /srv/repoint-backups remote:repoint-backups
+```
+
+Verify a copied archive before trusting it:
+
+```sh
+gunzip -t /srv/repoint-backups/repoint-20260101T120000123456789Z.db.gz
+```
+
+Once a month, run the restore drill against a scratch directory (step 2 below)
+and compare the printed counts with the manifest. A backup that has never
+been restored is a guess.
+
+## Restore procedure
+
+Restore is two-phase: decompress, verify and count into a scratch database
+first, and only then replace production. Corrupt input never reaches
+`app_data`.
+
+1. Stop the stack so the app is not writing while production is replaced:
+
+   ```sh
+   cd /srv/repoint
+   docker compose down
+   ```
+
+2. Prove the backup on the scratch volume:
+
+   ```sh
+   docker compose run --rm \
+     -v /srv/repoint/scripts:/scripts:ro \
+     -v /srv/repoint-backups:/backups \
+     --entrypoint bash \
+     app /scripts/restore.sh --scratch --backup /backups/repoint-20260101T120000123456789Z.db.gz --scratch-dir /backups/scratch
+   ```
+
+   It prints `scratch_database=`, `links=` and `hits=` and stops there.
+
+3. Restore into production (the stack is still down):
+
+   ```sh
+   docker compose run --rm \
+     -v /srv/repoint/scripts:/scripts:ro \
+     -v /srv/repoint-backups:/backups \
+     --entrypoint bash \
+     app /scripts/restore.sh --backup /backups/repoint-20260101T120000123456789Z.db.gz --database /data/repoint.db --scratch-dir /backups/scratch
+   ```
+
+   The script refuses to run while `docker compose ps` shows a running
+   service; `--force` bypasses that check. Inside this one-off container the
+   Docker CLI is absent, so the script skips the check - stopping the stack in
+   step 1 is the operator's job. The old database is checkpointed and copied
+   to `<database>.pre-restore.<timestamp>.<pid>` before the swap.
+
+4. Start the stack and check it:
+
+   ```sh
+   docker compose up -d
+   curl -fsS https://repoint.techa.pro/healthz
+   ```
+
+Without `--backup`, restore uses the newest `*.db.gz` in the backup directory.
+Without `--scratch`, it still stages and verifies the scratch copy first.
+
+### Failure behavior
+
+Restore exits non-zero and leaves production untouched when the archive cannot
+be decompressed, fails `PRAGMA integrity_check`, is not a Repoint database
+(missing `links`/`hits`), has unreadable counts, or disagrees with its count
+manifest. A truncated or corrupted `.gz` is rejected by `gzip` itself.
+
+## Admin CLI
+
+`npm run admin` runs `scripts/admin.ts` with the app's environment and
+database. Commands:
+
+```sh
+npm run admin -- list-links [--user <github_login>]
+npm run admin -- reset-repoints <slug>
+npm run admin -- reset-limit <github_login>
+```
+
+- `list-links` prints one JSON object per link (soft-deleted ones included)
+  with `slug`, `owner`, `target_url`, `repoint_count`, `deleted_at` and
+  `expires_at`.
+- `reset-repoints` sets a link's `repoint_count` to `0` and records an
+  `admin_reset_repoints` event.
+- `reset-limit` grants one account unlimited active links and records an
+  `admin_reset_limit` event.
+- An unknown slug or login prints a message to stderr and exits `1`.
+
+When the database only exists in the Compose volume, run the CLI in a one-off
+container (requires `npm ci` once on the host so `tsx` exists in the mounted
+checkout):
+
+```sh
+cd /srv/repoint
+repoint_admin() {
+  docker compose run --rm \
+    -v "$PWD:/repo" -w /repo \
+    --entrypoint node \
+    app --import tsx scripts/admin.ts "$@"
+}
+repoint_admin list-links
+repoint_admin list-links --user alice
+repoint_admin reset-repoints onboarding-demo
+repoint_admin reset-limit alice
+```
+
+The `app` service already mounts `app_data` at `/data`, so the CLI reads the
+same database as the server. It is a brief second writer: do not run it in the
+middle of a repoint or a restore. On a host with a plain database path, the
+direct form works too:
+
+```sh
+DATABASE_PATH=/srv/repoint/data/repoint.db npm run admin -- list-links
+```
+
+## Abuse contact
+
+The abuse contact for an instance is its operator. For the reference
+deployment that is the GitHub account (or accounts) listed in
+`ADMIN_GITHUB_LOGINS`, or an issue at
+`https://github.com/techafreshh/repoint/issues` titled `abuse: <slug>`.
+
+Include the slug, the target you were sent to, and what happened. An operator
+can reset the owning account's limits with `repoint_admin reset-limit <login>`
+above. There is no admin delete: deleting a link is an owner action
+(`DELETE /api/links/:slug`), so act from the owner's account or with a direct
+database statement. No raw IP address exists anywhere, so a visitor cannot be
+traced by address - only the link and its targets can be acted on.
 
 ## Survival check
 
@@ -22,7 +293,7 @@ What it proves: the `app_data` SQLite database survives container and daemon
 restarts, and the boot migration runner is idempotent on an existing database.
 
 What it does not prove: Caddy/TLS (its volumes are not part of the link/hit
-contract), or backup/restore (see [DEPLOY.md](DEPLOY.md)).
+contract), or backup/restore (see the restore procedure above).
 
 ### Prerequisites
 
@@ -122,7 +393,8 @@ fi
 
 Containers return because both services use `restart: unless-stopped`. If the
 counts differ, stop: do not redeploy or run migrations over the data. Restore
-the last verified backup instead ([DEPLOY.md](DEPLOY.md)), then investigate.
+the last verified backup instead (see the restore procedure above), then
+investigate.
 
 ## Latency measurement
 

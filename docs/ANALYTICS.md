@@ -21,6 +21,8 @@ Honest limits, kept next to the chart and in the PRD:
   show the old title after a swap even though the click goes to the new target.
 - Without raw IPs, "unique visitor" is only a same-day approximation (the
   visitor hash rotates with a daily salt).
+- Cross-day unique visitors are not computable: the daily salt rotates at UTC
+  midnight, so the same person hashes differently on each day.
 
 ## Categories
 
