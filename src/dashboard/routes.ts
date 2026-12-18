@@ -13,6 +13,7 @@ import type { Db } from '../db/client.js';
 import { loadLinkDetail } from '../links/detail.js';
 import { listLinks, type LinkSummary } from '../links/service.js';
 import { renderDashboardPage, renderView } from '../views/render.js';
+import { loadAnalyticsSection } from './analytics/section.js';
 import { toLinkDetailViewModel, toLinksViewModel } from './links/view-model.js';
 
 interface DashboardDeps {
@@ -128,6 +129,13 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: DashboardDep
         view: toLinkDetailViewModel(outcome.detail, {
           baseUrl: deps.config.baseUrl,
           repointLimit: deps.config.freeRepointLimit,
+        }),
+        analytics: loadAnalyticsSection({
+          db: deps.db,
+          linkId: outcome.detail.linkId,
+          slug: outcome.detail.slug,
+          query: request.query,
+          logger: request.log,
         }),
       }),
     );

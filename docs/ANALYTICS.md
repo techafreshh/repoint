@@ -1,0 +1,114 @@
+# Analytics
+
+How Repoint turns the append-only `hits` log into the numbers on the dashboard
+and on `/links/:slug`. The short version: every number is derived from the raw
+rows at read time - there is no counter table to drift.
+
+## What a click means
+
+A click is one HTTP request that reached the redirect (`GET`/`HEAD /:slug`),
+answered with a `302` (or a `410` for an expired/removed link). It is not a
+person and it is not a view: a video may never have been watched, and a chat
+preview may have fetched the link with no human involved.
+
+Honest limits, kept next to the chart and in the PRD:
+
+- A click does not prove a human watched the video.
+- The user-agent is self-reported: bots can look human and humans can look like
+  bots. Bot labels are best-effort, never authoritative.
+- In-app browsers and chat previews fetch links without a human.
+- Chat platforms cache previews; a preview may still show the old title after a
+  swap even though the click goes to the new target.
+- Without raw IPs, "unique visitor" is only a same-day approximation (the
+  visitor hash rotates with a daily salt).
+
+## Categories
+
+The three categories partition the raw log. Bot first: a bot that repeats
+inside the dedupe window is a bot hit, never a duplicate.
+
+| Category | Predicate | Meaning |
+|---|---|---|
+| Human | `bot_name IS NULL AND is_duplicate = 0` | A request that was not bot-labeled and not a 30-second repeat. |
+| Bot | `bot_name IS NOT NULL` | A crawler, preview unfurler or other labeled bot. |
+| Duplicate | `bot_name IS NULL AND is_duplicate = 1` | Same visitor hash and link within 30 seconds of an earlier hit. |
+
+The predicates live once in `src/hits/metrics.ts`; the dashboard link list and
+the analytics queries both interpolate them.
+
+## Buckets and swap markers
+
+- Ranges up to 48 hours are bucketed hourly, longer ranges daily, always in
+  UTC. Buckets are gap-filled, so a quiet hour is a zero, not a straight line
+  between distant hits.
+- Each target version from `link_targets.created_at` is a vertical marker
+  labeled `v1`, `v2`, ... A marker is shown when its timestamp is inside the
+  selected range; the selected version is emphasized.
+- A marker is positioned against the plotted bucket grid (first bucket start
+  through the end of the last bucket), not the raw filter range: with a
+  mid-bucket `from`, it still sits inside the bucket that contains it.
+- The step line joins vertically at a bucket edge whenever a drawn series
+  edge changes, including into and out of a zero bucket - a quiet hour is held
+  by the joins and the dashed baseline, never a gap in the line. In the
+  stacked view a zero-height band draws no join of its own, so it cannot
+  overdraw the band it rides on in its own color.
+- The per-bucket hover title names the version live at the bucket start.
+
+## Filters
+
+`GET /links/:slug` accepts ordinary query parameters, so the form works
+without JavaScript:
+
+| Parameter | Aliases | Values | Default |
+|---|---|---|---|
+| `from` | `start` | `YYYY-MM-DD` or an ISO timestamp with a timezone | start of the data extent, clamped so the date-only form stays within 366 days |
+| `to` | `end` | same; date-only `to` covers the whole UTC day | now (or the latest data point) |
+| `kind` | `type`, `filter` | `human`, `bot`, `all` | `human` |
+| `version` | `target` | an existing target version number | all versions |
+| `stacked` | - | `1`/`true` maps to `kind=all` | - |
+
+Bounds are inclusive, a reversed range or one longer than 366 days is rejected,
+and an unknown kind or version renders `Could not load analytics` inline while
+the rest of the page keeps working. Target versions are never pruned, so a link
+older than the cap defaults to its last year instead of failing its own
+validation - the default leaves a day of headroom, because the form submits
+date-only bounds and `to` then covers its whole UTC day.
+
+A filter that excludes every hit is not an empty link: the summary shows
+`0 / 0 / 0`, the chart keeps its axes and any swap markers inside the range, and
+a `No clicks in this range` note explains the zeros. `No clicks yet` is only
+shown when the link has no hits at all.
+
+**The summary is never filtered by kind.** It always shows human, bot and
+duplicate totals for the selected date range and version, so the default page
+still answers "10 human, 3 bot, 2 duplicates". `kind` only selects which
+series the chart draws (`human`, `bot`, or the stacked `all`).
+
+## Reconciliation
+
+The chart and the summary come from the same buckets, and the dashboard list
+uses the same human predicate. For a link `L`, all three must agree:
+
+```sql
+-- Human clicks, the acceptance query (dashboard list and analytics summary)
+SELECT count(*) FROM hits
+WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 0;
+
+-- Bot hits
+SELECT count(*) FROM hits
+WHERE link_id = L AND bot_name IS NOT NULL;
+
+-- Duplicates
+SELECT count(*) FROM hits
+WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 1;
+```
+
+An integration test seeds a synthetic 10 human / 3 bot / 2 duplicate dataset and
+asserts the rendered summary, the dashboard row and the literal SQL above
+against each other.
+
+## Retention
+
+Hits are append-only; only the retention job removes rows older than
+`RETENTION_DAYS` (default 30). No IP address is stored anywhere - visitor
+identity is a truncated HMAC with a daily-rotated salt.

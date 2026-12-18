@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatTimestamp,
-  toLinkDetailViewModel,
-} from '../../src/dashboard/links/view-model.js';
+import { formatTimestamp } from '../../src/dashboard/format.js';
+import { toLinkDetailViewModel } from '../../src/dashboard/links/view-model.js';
 import type { TargetRepointEventRow } from '../../src/events/audit.js';
 import type { LinkDetail } from '../../src/links/detail.js';
 import type { TargetHistoryRow } from '../../src/links/targets.js';
