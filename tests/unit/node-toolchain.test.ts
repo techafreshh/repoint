@@ -9,7 +9,18 @@ const NODE_SECURITY_FLOOR: [number, number, number] = [22, 23, 4];
 // a floating tag would silently move on the next build.
 const PINNED_NODE_TAG = /^\d+\.\d+\.\d+-bookworm-slim$/;
 
-const DOCKERFILE = readFileSync(new URL('../../Dockerfile', import.meta.url), 'utf8');
+function read(path: string): string {
+  return readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+}
+
+const DOCKERFILE = read('Dockerfile');
+const MANIFEST = JSON.parse(read('package.json')) as { engines?: { node?: string } };
+const LOCKFILE = JSON.parse(read('package-lock.json')) as {
+  packages?: Record<string, { engines?: { node?: string } }>;
+};
+const NVMRC = read('.nvmrc').trim();
+const README = read('README.md');
+const AGENTS = read('AGENTS.md');
 
 interface ImageReference {
   repository: string;
@@ -85,8 +96,10 @@ function stageLabel(stage: Stage): string {
   return stage.name === undefined ? `FROM ${stage.target}` : `${stage.name} (FROM ${stage.target})`;
 }
 
-function versionOf(tag: string): [number, number, number] | null {
-  const match = /^(\d+)\.(\d+)\.(\d+)-/.exec(tag);
+// Accepts a bare pin (`22.24.0`, `v22.24.0`) as well as an image tag
+// (`22.24.0-bookworm-slim`) so one parser reads every declaration.
+function parseVersion(value: string): [number, number, number] | null {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(value);
   if (match === null) return null;
   const [, major = '', minor = '', patch = ''] = match;
   return [Number(major), Number(minor), Number(patch)];
@@ -98,6 +111,18 @@ function atLeast(version: [number, number, number], floor: [number, number, numb
   if (major !== floorMajor) return major > floorMajor;
   if (minor !== floorMinor) return minor > floorMinor;
   return patch >= floorPatch;
+}
+
+// A range is auditable only when it has one concrete lower bound. npm also
+// accepts `>=22`, `22.x`, `lts/*` and `||` unions, which name no patch.
+const LOWER_BOUNDED_RANGE = /^(?:>=|\^|~)?(\d+)\.(\d+)\.(\d+)(?: <\S+)?$/;
+
+function minimumOfRange(range: string): [number, number, number] | null {
+  if (range.includes('||')) return null;
+  const match = LOWER_BOUNDED_RANGE.exec(range.trim());
+  if (match === null) return null;
+  const [, major = '', minor = '', patch = ''] = match;
+  return [Number(major), Number(minor), Number(patch)];
 }
 
 function baseImageProblems(dockerfile: string): string[] {
@@ -117,7 +142,7 @@ function baseImageProblems(dockerfile: string): string[] {
       problems.push(`${label}: expected an exact patch tag`);
       continue;
     }
-    const version = versionOf(tag);
+    const version = parseVersion(tag);
     if (version === null || !atLeast(version, NODE_SECURITY_FLOOR)) {
       problems.push(`${label}: below the 22.23.4 security floor`);
     }
@@ -131,6 +156,77 @@ describe('Dockerfile Node.js base images', () => {
     const nodeStages = parseStages(DOCKERFILE).filter((stage) => stage.image?.repository === 'node');
     expect(nodeStages.length).toBeGreaterThan(0);
     expect(baseImageProblems(DOCKERFILE)).toEqual([]);
+  });
+});
+
+describe('Node toolchain declarations', () => {
+  it.each([
+    { range: '>=22', minimum: null },
+    { range: '22.x', minimum: null },
+    { range: 'lts/*', minimum: null },
+    { range: '>=22.23.4 || 22.0.0', minimum: null },
+    { range: '>=22.23.4', minimum: [22, 23, 4] },
+    { range: '^22.24.0', minimum: [22, 24, 0] },
+    { range: '~22.24.0', minimum: [22, 24, 0] },
+    { range: '22.24.0', minimum: [22, 24, 0] },
+    { range: '>=22.23.4 <23', minimum: [22, 23, 4] },
+  ])('reads the minimum of $range as $minimum', ({ range, minimum }) => {
+    expect(minimumOfRange(range)).toEqual(minimum);
+  });
+
+  it('declares a manifest floor at or above the security floor', () => {
+    const minimum = minimumOfRange(MANIFEST.engines?.node ?? '');
+    expect(minimum).not.toBeNull();
+    expect(atLeast(minimum ?? [0, 0, 0], NODE_SECURITY_FLOOR)).toBe(true);
+  });
+
+  it('mirrors the manifest range in the lockfile root metadata', () => {
+    expect(LOCKFILE.packages?.['']?.engines?.node).toBe(MANIFEST.engines?.node);
+  });
+
+  it.each([
+    { pin: '22.24.0', version: [22, 24, 0] },
+    { pin: 'v22.24.0', version: [22, 24, 0] },
+    { pin: '22', version: null },
+    { pin: '22.24', version: null },
+    { pin: 'lts/*', version: null },
+  ])('parses the .nvmrc pin $pin as $version', ({ pin, version }) => {
+    expect(parseVersion(pin)).toEqual(version);
+  });
+
+  it('pins .nvmrc to an exact version at or above the floor and the manifest', () => {
+    const pinned = parseVersion(NVMRC);
+    const manifestMinimum = minimumOfRange(MANIFEST.engines?.node ?? '');
+    expect(pinned).not.toBeNull();
+    expect(manifestMinimum).not.toBeNull();
+    expect(atLeast(pinned ?? [0, 0, 0], NODE_SECURITY_FLOOR)).toBe(true);
+    expect(atLeast(pinned ?? [0, 0, 0], manifestMinimum ?? [0, 0, 0])).toBe(true);
+  });
+
+  it('keeps every Node image stage at or above the manifest minimum', () => {
+    const manifestMinimum = minimumOfRange(MANIFEST.engines?.node ?? '');
+    expect(manifestMinimum).not.toBeNull();
+    const nodeImages = parseStages(DOCKERFILE)
+      .map((stage) => stage.image)
+      .filter((image): image is ImageReference => image?.repository === 'node');
+    expect(nodeImages.length).toBeGreaterThan(0);
+    for (const image of nodeImages) {
+      const version = parseVersion(image.tag ?? '');
+      expect(version).not.toBeNull();
+      expect(atLeast(version ?? [0, 0, 0], manifestMinimum ?? [0, 0, 0])).toBe(true);
+    }
+  });
+});
+
+describe('toolchain documentation', () => {
+  it('names the floor and the pin in README.md', () => {
+    expect(README).toContain('22.23.4');
+    expect(README).toContain('.nvmrc');
+    expect(README).toContain('nvm use');
+  });
+
+  it('names the floor in AGENTS.md', () => {
+    expect(AGENTS).toContain('22.23.4');
   });
 });
 

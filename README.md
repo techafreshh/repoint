@@ -17,12 +17,14 @@ swapped without resubmitting the link.
 
 ## Stack
 
-Node.js 22 LTS, TypeScript (strict), Fastify 5, SQLite via `better-sqlite3`
+Node.js 22 LTS (>= 22.23.4 - the October 2026 security floor), TypeScript
+(strict), Fastify 5, SQLite via `better-sqlite3`
 (WAL), server-rendered EJS + Tailwind CSS v4 (Preline markup), Caddy in front.
 
 ## Quickstart
 
 ```sh
+nvm use                    # reads .nvmrc (22.24.0); skip if Node is already >= 22.23.4
 npm ci
 cp .env.example .env        # set GitHub OAuth credentials or keep DEV_AUTH=1
 npm run dev                # http://localhost:3000
