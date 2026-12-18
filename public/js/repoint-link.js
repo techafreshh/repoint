@@ -30,6 +30,7 @@
     invalid_target: 'Target must be an http(s) URL of at most 2048 characters.',
     no_op: 'That is already the current target. Enter a different URL.',
     repoint_limit: 'The free repoint limit is reached. Upgrading is not available yet.',
+    link_expired: 'This link has expired. An expiry cannot be extended from here.',
     forbidden: 'You can only repoint links you own.',
     not_found: 'This link no longer exists.',
     csrf: 'The form expired. Reload the page and try again.',

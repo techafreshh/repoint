@@ -10,7 +10,16 @@
       <p id="repoint-count" class="font-mono text-sm text-muted"><%= view.repointsLabel %></p>
     </div>
 
-    <% if (view.lastRepointWarning) { %>
+    <% if (view.expired) { %>
+    <div id="expired-notice" role="note" class="alert alert-warning mt-4">
+      <p class="font-medium">Link expired</p>
+      <p class="mt-1">
+        This link passed its expiry date, so it no longer redirects and its target can no longer be changed.
+      </p>
+    </div>
+    <% } %>
+
+    <% if (view.lastRepointWarning && !view.expired) { %>
     <div id="last-repoint-warning" role="note" class="alert alert-warning mt-4">
       <p class="font-medium">Last repoint</p>
       <p class="mt-1">
@@ -37,10 +46,12 @@
           spellcheck="false"
           placeholder="https://example.com/new-demo"
           aria-describedby="repoint-target-hint repoint-target-error"
-          <% if (view.limitReached) { %>disabled<% } %>
+          <% if (view.repointDisabled) { %>disabled<% } %>
         />
         <p id="repoint-target-hint" class="hint">
-          <% if (view.limitReached) { %>
+          <% if (view.expired) { %>
+          <%= view.repointDisabledReason %>
+          <% } else if (view.limitReached) { %>
           The free repoint limit is reached. Upgrading is not available yet.
           <% } else { %>
           http(s) URL, up to 2048 characters. It is checked before the swap.
@@ -77,9 +88,9 @@
         id="repoint-submit"
         type="submit"
         class="btn btn-primary w-full sm:w-auto sm:px-4"
-        <% if (view.limitReached) { %>disabled<% } %>
+        <% if (view.repointDisabled) { %>disabled<% } %>
       >
-        <% if (view.limitReached) { %>Upgrade to repoint more<% } else { %>Repoint target<% } %>
+        <%= view.repointSubmitLabel %>
       </button>
     </form>
   </div>

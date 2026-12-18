@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { healthBadge, toLinksViewModel } from '../../src/dashboard/links/view-model.js';
+import {
+  expiryBadge,
+  healthBadge,
+  toLinksViewModel,
+} from '../../src/dashboard/links/view-model.js';
 import type { LinkSummary } from '../../src/links/service.js';
 
 function summary(overrides: Partial<LinkSummary> = {}): LinkSummary {
@@ -12,6 +16,7 @@ function summary(overrides: Partial<LinkSummary> = {}): LinkSummary {
     repointsRemaining: 2,
     humanClicks: 4,
     createdAt: '2026-01-01T00:00:00.000Z',
+    expiresAt: null,
     ...overrides,
   };
 }
@@ -27,6 +32,35 @@ describe('healthBadge', () => {
 
   it.each([null, 'degraded', '', 'OK'])('maps %j to unknown', (status) => {
     expect(healthBadge(status)).toBe('unknown');
+  });
+});
+
+describe('expiryBadge', () => {
+  const NOW = new Date('2026-06-01T12:00:00.000Z');
+
+  it('has no badge for a link that never expires', () => {
+    expect(expiryBadge(null, NOW)).toBeNull();
+    expect(expiryBadge(undefined, NOW)).toBeNull();
+  });
+
+  it('labels a future expiry with the warning badge', () => {
+    expect(expiryBadge('2026-06-02T03:04:00.000Z', NOW)).toEqual({
+      state: 'scheduled',
+      label: 'Expires 2026-06-02 03:04 UTC',
+      badgeClass: 'badge badge-warn',
+    });
+  });
+
+  it('labels a past expiry as the muted Expired badge', () => {
+    expect(expiryBadge('2026-06-01T11:59:00.000Z', NOW)).toEqual({
+      state: 'expired',
+      label: 'Expired',
+      badgeClass: 'badge',
+    });
+  });
+
+  it('fails closed on an unreadable stored value', () => {
+    expect(expiryBadge('not-a-date', NOW)?.state).toBe('expired');
   });
 });
 
@@ -58,7 +92,20 @@ describe('toLinksViewModel', () => {
       repointsLeft: 2,
       repointsLabel: '2 repoints left',
       humanClicks: 4,
+      expiry: null,
     });
+  });
+
+  it('carries the expiry badge into each row', () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    const [scheduled, expired] = toLinksViewModel([
+      summary({ expiresAt: future }),
+      summary({ slug: 'second', expiresAt: past }),
+    ]).items;
+    expect(scheduled?.expiry?.state).toBe('scheduled');
+    expect(scheduled?.expiry?.label).toMatch(/^Expires /);
+    expect(expired?.expiry).toEqual({ state: 'expired', label: 'Expired', badgeClass: 'badge' });
   });
 
   it('encodes the detail href and keeps clicks as a number', () => {

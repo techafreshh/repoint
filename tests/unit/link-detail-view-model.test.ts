@@ -98,6 +98,9 @@ describe('toLinkDetailViewModel summary', () => {
     expect(view.repointsLeft).toBe(0);
     expect(view.lastRepointWarning).toBe(false);
     expect(view.limitReached).toBe(true);
+    expect(view.repointDisabled).toBe(true);
+    expect(view.repointDisabledReason).toContain('repoint limit');
+    expect(view.repointSubmitLabel).toBe('Upgrade to repoint more');
 
     expect(toLinkDetailViewModel(detail({ repointCount: 9 }), OPTIONS).repointsLeft).toBe(0);
   });
@@ -110,11 +113,41 @@ describe('toLinkDetailViewModel summary', () => {
     expect(view.limitReached).toBe(false);
   });
 
-  it('renders an expiry badge only when an expiry is set', () => {
-    expect(toLinkDetailViewModel(detail({ expiresAt: '2030-01-02T03:04:00.000Z' }), OPTIONS).expiresLabel).toBe(
-      '2030-01-02 03:04 UTC',
-    );
-    expect(toLinkDetailViewModel(detail({ expiresAt: null }), OPTIONS).expiresLabel).toBeNull();
+  it('renders no expiry badge when no expiry is set', () => {
+    const view = toLinkDetailViewModel(detail({ expiresAt: null }), OPTIONS);
+    expect(view.expiry).toBeNull();
+    expect(view.expired).toBe(false);
+    expect(view.repointDisabled).toBe(false);
+    expect(view.repointDisabledReason).toBeNull();
+    expect(view.repointSubmitLabel).toBe('Repoint target');
+  });
+
+  it('renders a scheduled expiry as the warning badge and keeps repointing enabled', () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    const view = toLinkDetailViewModel(detail({ expiresAt: future }), OPTIONS);
+    expect(view.expiry?.state).toBe('scheduled');
+    expect(view.expiry?.label).toMatch(/^Expires \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/);
+    expect(view.expiry?.badgeClass).toBe('badge badge-warn');
+    expect(view.expired).toBe(false);
+    expect(view.repointDisabled).toBe(false);
+  });
+
+  it('disables repointing with a stated reason once expired', () => {
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    const view = toLinkDetailViewModel(detail({ expiresAt: past }), OPTIONS);
+    expect(view.expiry).toEqual({ state: 'expired', label: 'Expired', badgeClass: 'badge' });
+    expect(view.expired).toBe(true);
+    expect(view.repointDisabled).toBe(true);
+    expect(view.repointDisabledReason).toContain('expired');
+    expect(view.repointSubmitLabel).toBe('Link expired');
+  });
+
+  it('lets expiry win over the repoint limit', () => {
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    const view = toLinkDetailViewModel(detail({ expiresAt: past, repointCount: 3 }), OPTIONS);
+    expect(view.limitReached).toBe(true);
+    expect(view.repointSubmitLabel).toBe('Link expired');
+    expect(view.repointDisabledReason).toContain('expired');
   });
 
   it('maps an unknown health status to the neutral badge', () => {

@@ -183,8 +183,10 @@ describe('GET /links/:slug access', () => {
     await createLink(cookie, 'expiring', 'https://example.com/a', '2030-01-02T03:04:00.000Z');
     await createLink(cookie, 'forever', 'https://example.com/b');
 
-    expect((await detail(cookie, 'expiring')).body).toContain('expires 2030-01-02 03:04 UTC');
-    expect((await detail(cookie, 'forever')).body).not.toContain('expires ');
+    const scheduled = (await detail(cookie, 'expiring')).body;
+    expect(scheduled).toContain('Expires 2030-01-02 03:04 UTC');
+    expect(scheduled).toContain('data-expiry-state="scheduled"');
+    expect((await detail(cookie, 'forever')).body).not.toContain('data-expiry-state=');
   });
 });
 

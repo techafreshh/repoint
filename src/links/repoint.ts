@@ -2,6 +2,7 @@ import type { Db } from '../db/client.js';
 import { recordTargetRepointed } from '../events/audit.js';
 import { checkTarget } from '../health/checker.js';
 import type { CheckFn, HealthResult, HealthStatus } from '../health/types.js';
+import { isExpired } from './expiry.js';
 import { canRepoint } from './limits.js';
 import {
   findLinkTargetState,
@@ -22,6 +23,7 @@ export type RepointOutcome =
   | { status: 'ok'; link: RepointedLink }
   | { status: 'not_found' }
   | { status: 'forbidden' }
+  | { status: 'link_expired' }
   | { status: 'no_op' }
   | { status: 'repoint_limit' }
   | { status: 'health_warning'; health: HealthResult };
@@ -51,6 +53,9 @@ export async function repointLink(db: Db, input: RepointInput): Promise<RepointO
   const state = findLinkTargetState(db, input.slug);
   if (!state) return { status: 'not_found' };
   if (state.userId !== input.userId) return { status: 'forbidden' };
+  // Expiry precedes the no-op and the limit: an expired link answers
+  // link_expired whatever the requested target or remaining allowance is.
+  if (isExpired(state.expiresAt)) return { status: 'link_expired' };
   // Ownership precedes the no-op so a stranger cannot probe the current target.
   if (isSameTarget(state.activeTargetUrl, input.targetUrl)) return { status: 'no_op' };
   if (!limitAllows(db, state, input)) return { status: 'repoint_limit' };
@@ -82,6 +87,8 @@ function applyRepoint(db: Db, input: CheckedRepointInput): RepointOutcome {
     const state = findLinkTargetState(db, input.slug);
     if (!state) return { status: 'not_found' };
     if (state.userId !== input.userId) return { status: 'forbidden' };
+    // Re-checked here because the awaited probe above may outlive the expiry.
+    if (isExpired(state.expiresAt)) return { status: 'link_expired' };
     if (isSameTarget(state.activeTargetUrl, input.targetUrl)) return { status: 'no_op' };
     if (!limitAllows(db, state, input)) return { status: 'repoint_limit' };
 

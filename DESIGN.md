@@ -56,8 +56,8 @@ overrides the same names, not a second vocabulary.
 | `--color-accent` | `#2563EB` | Primary action, links, active nav |
 | `--color-accent-ink` | `#FFFFFF` | Text on accent |
 | `--color-success` | `#15803D` | Healthy target |
-| `--color-warning` | `#B45309` | Health warning, last repoint |
-| `--color-danger` | `#B91C1C` | Errors, expired, blocked |
+| `--color-warning` | `#B45309` | Health warning, last repoint, scheduled expiry |
+| `--color-danger` | `#B91C1C` | Errors, blocked, destructive actions |
 | `--color-chart-human` | `#2563EB` | Human clicks |
 | `--color-chart-bot` | `#94A3B8` | Bot / preview hits |
 | `--color-chart-duplicate` | `#F59E0B` | Duplicate hits |
@@ -162,8 +162,12 @@ tokens above (see `docs/UI_LIBRARY.md`).
 - **Alert** - inline status with a leading label; danger, warning and success
   variants. A live form error uses `role="alert"`; a static specimen is labeled
   and uses `role="note"`.
-- **Badge** - health and version chips; always a text label (`ok`, `warn`,
-  `error`, `unknown`), never color alone.
+- **Badge** - health, version and expiry chips; always a text label (`ok`,
+  `warn`, `error`, `unknown`, `Expires ...`, `Expired`), never color alone. A
+  scheduled expiry uses the warning badge because something will change; an
+  expired link uses the neutral muted badge because it is a settled past state,
+  not an error the owner must act on (the issue #12 contract overrides the
+  earlier danger-token reading).
 - **Skeleton** - loading skeleton shapes, `aria-hidden`, `animate-pulse`
   with `motion-reduce:animate-none`.
 - **Link card** - slug in mono, current target truncated, health badge,
@@ -222,14 +226,16 @@ The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
   same links.
 - Link creation lives on Dashboard; per-link evidence lives on `/links/:slug`.
 - `/links/:slug` is owner-only: the summary (short URL, current target, health,
-  repoints left, expiry), the repoint form and the target history. A health
-  warning is confirmed inline with a checkbox; the final repoint is flagged
-  before the swap, and a used-up allowance disables the form with an upgrade
-  hint. The danger zone at the bottom soft-deletes the link after a
-  type-the-slug confirmation.
+  repoints left, expiry badge), the repoint form and the target history. A
+  health warning is confirmed inline with a checkbox; the final repoint is
+  flagged before the swap, and a used-up allowance disables the form with an
+  upgrade hint. An expired link disables the repoint form with a stated reason
+  and a `Link expired` notice. The danger zone at the bottom soft-deletes the
+  link after a type-the-slug confirmation.
 - `/:slug` is public: `302` to the active target while the link is live, `410`
-  with a `This link was removed` page once its owner deletes it, `404` when the
-  slug never existed.
+  with a `This link was removed` page once its owner deletes it, `410` with a
+  `This link has expired` page once its expiry passes, `404` when the slug never
+  existed.
 - `/login` hosts GitHub sign-in and is linked from the home hero and the
   signed-out account menu. A signed-in visitor is sent straight to Dashboard.
 - Footer carries the privacy statement.
@@ -250,7 +256,9 @@ Every screen reuses four states, and the dashboard with no links shows all four:
   tied to it with `aria-invalid` and `aria-errormessage`; the target value is
   preserved so the user only fixes the wrong field.
 - **Disabled** - the control stays visible, carries the `disabled` attribute
-  and is explained with `aria-describedby` text.
+  and is explained with `aria-describedby` text. The expired repoint form is
+  the current example: the reason is stated in the hint and the submit reads
+  `Link expired`.
 
 The sign-in screen (`/login`) uses the same vocabulary: the GitHub control is
 replaced by a disabled button with a reason when `GITHUB_CLIENT_ID` /

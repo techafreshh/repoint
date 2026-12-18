@@ -65,10 +65,12 @@
           </dd>
         </div>
 
-        <% if (view.expiresLabel) { %>
+        <% if (view.expiry) { %>
         <div class="min-w-0">
           <dt class="text-sm text-muted">Expiry</dt>
-          <dd class="mt-1"><span class="badge badge-warn">expires <%= view.expiresLabel %></span></dd>
+          <dd class="mt-1">
+            <span class="<%= view.expiry.badgeClass %>" data-expiry-state="<%= view.expiry.state %>"><%= view.expiry.label %></span>
+          </dd>
         </div>
         <% } %>
       </dl>

@@ -12,11 +12,12 @@ import type { Db } from '../db/client.js';
 import type { CheckFn } from '../health/types.js';
 import { sendRateLimited, type RateLimits } from '../security/rate-limit.js';
 import { deleteLink } from './delete.js';
+import { parseExpiresAt } from './expiry.js';
 import { FreeLinkLimitError } from './limits.js';
 import { repointLink } from './repoint.js';
 import { parseSlug } from './slug.js';
 import { createLink, SlugTakenError } from './service.js';
-import { parseExpiresAt, validateTarget } from './validation.js';
+import { validateTarget } from './validation.js';
 
 const createLinkBody = z
   .object({
@@ -145,6 +146,8 @@ export function registerLinkRoutes(
         return reply.code(404).send({ error: 'not_found' });
       case 'forbidden':
         return reply.code(403).send({ error: 'forbidden' });
+      case 'link_expired':
+        return reply.code(409).send({ error: 'link_expired' });
       case 'no_op':
         return reply.code(400).send({ error: 'no_op' });
       case 'repoint_limit':
