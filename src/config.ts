@@ -69,6 +69,11 @@ function normalizeBaseUrl(raw: string | undefined, port: number): string {
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
+    // Retention is destructive, so its failure must name the variable an
+    // operator has to fix instead of hiding in the generic issue list.
+    if (parsed.error.issues.some((issue) => issue.path[0] === 'RETENTION_DAYS')) {
+      throw new Error('invalid RETENTION_DAYS: must be a positive integer');
+    }
     throw new Error(`Invalid environment: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
   }
   const data = parsed.data;

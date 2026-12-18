@@ -36,4 +36,10 @@ describe('startup guards', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('SESSION_SECRET');
   });
+
+  it('refuses to boot with RETENTION_DAYS=0 instead of deleting every hit', () => {
+    const result = startServer({ NODE_ENV: 'test', RETENTION_DAYS: '0' });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('invalid RETENTION_DAYS');
+  });
 });

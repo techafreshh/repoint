@@ -88,4 +88,14 @@ describe('loadConfig', () => {
   it('rejects a non-http BASE_URL', () => {
     expect(() => loadConfig({ NODE_ENV: 'test', BASE_URL: 'ftp://example.com' })).toThrow(/BASE_URL/);
   });
+
+  it('defaults RETENTION_DAYS to 30 and rejects values that are not a positive integer', () => {
+    expect(loadConfig({ NODE_ENV: 'test' }).retentionDays).toBe(30);
+    expect(loadConfig({ NODE_ENV: 'test', RETENTION_DAYS: '7' }).retentionDays).toBe(7);
+    for (const value of ['0', '-1', '1.5', 'abc', '']) {
+      expect(() => loadConfig({ NODE_ENV: 'test', RETENTION_DAYS: value }), value).toThrow(
+        /invalid RETENTION_DAYS/,
+      );
+    }
+  });
 });

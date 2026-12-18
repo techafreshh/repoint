@@ -109,9 +109,17 @@ against each other.
 
 ## Retention
 
-Hits are append-only; only the retention job removes rows older than
-`RETENTION_DAYS` (default 30). No IP address is stored anywhere - visitor
-identity is a truncated HMAC with a daily-rotated salt.
+Hits are append-only; only the retention job removes rows. It runs once at
+boot and every 24 hours, deleting `hits` older than `RETENTION_DAYS` (default
+30, must be a positive integer). The cutoff is strict: a hit exactly
+`RETENTION_DAYS` old is kept. Links, target versions and events are never
+deleted, so a link's history survives its hits aging out. Each run logs a single
+JSON line with the deleted row count - `{"deleted":4}` - and nothing from the
+hit content (no user-agent, referer or visitor hash). An invalid
+`RETENTION_DAYS` stops the app at startup instead of defaulting.
+
+No IP address is stored anywhere - visitor identity is a truncated HMAC with a
+daily-rotated salt.
 
 ## Raw hits and export
 
