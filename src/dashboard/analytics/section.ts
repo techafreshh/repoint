@@ -79,7 +79,6 @@ export interface BucketTableRow {
 export interface AnalyticsSectionView {
   state: 'error' | 'empty' | 'ready';
   errorMessage: string | null;
-  errorField: string | null;
   resetHref: string;
   filters: AnalyticsFiltersView | null;
   summary: AnalyticsSummaryView | null;
@@ -131,7 +130,6 @@ function emptyView(base: string): AnalyticsSectionView {
   return {
     state: 'error',
     errorMessage: 'The analytics query failed. Reload the page to try again.',
-    errorField: null,
     resetHref: `${base}#analytics`,
     filters: null,
     summary: null,
@@ -164,7 +162,6 @@ export function loadAnalyticsSection(input: AnalyticsSectionInput): AnalyticsSec
       return {
         ...emptyView(base),
         errorMessage: parsed.error.message,
-        errorField: parsed.error.field,
         filters: filtersView(
           base,
           defaultFilters(extent.from, extent.to),
@@ -217,11 +214,11 @@ export function loadAnalyticsSection(input: AnalyticsSectionInput): AnalyticsSec
       // An empty filtered range still keeps the chart and markers; only a link
       // with no hits at all gets the empty state.
       if (linkHasHits(input.db, input.linkId)) {
-        return { ...common, state: 'ready', filteredEmpty: true, errorMessage: null, errorField: null };
+        return { ...common, state: 'ready', filteredEmpty: true, errorMessage: null };
       }
-      return { ...common, state: 'empty', filteredEmpty: false, errorMessage: null, errorField: null };
+      return { ...common, state: 'empty', filteredEmpty: false, errorMessage: null };
     }
-    return { ...common, state: 'ready', filteredEmpty: false, errorMessage: null, errorField: null };
+    return { ...common, state: 'ready', filteredEmpty: false, errorMessage: null };
   } catch (error) {
     input.logger.error({ err: error }, 'failed to load analytics');
     return emptyView(base);

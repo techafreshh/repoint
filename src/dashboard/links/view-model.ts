@@ -25,7 +25,6 @@ export interface LinkListItem {
   health: HealthBadge;
   healthBadgeClass: string;
   repointsLeft: number;
-  repointsLabel: string;
   humanClicks: number;
   expiry: ExpiryBadgeView | null;
 }
@@ -61,7 +60,6 @@ export interface LinkDetailViewModel {
   repointsLeft: number;
   repointLimit: number;
   repointsLabel: string;
-  unlimitedRepoints: boolean;
   lastRepointWarning: boolean;
   limitReached: boolean;
   expiry: ExpiryBadgeView | null;
@@ -69,7 +67,6 @@ export interface LinkDetailViewModel {
   repointDisabled: boolean;
   repointDisabledReason: string | null;
   repointSubmitLabel: string;
-  createdAtLabel: string | null;
   history: DetailHistoryItem[];
   historyCount: number;
   hasRepoints: boolean;
@@ -128,7 +125,6 @@ function toListItem(link: LinkSummary): LinkListItem {
     health,
     healthBadgeClass: BADGE_CLASS[health],
     repointsLeft: link.repointsRemaining,
-    repointsLabel: `${link.repointsRemaining} repoints left`,
     humanClicks: link.humanClicks,
     expiry: expiryBadge(link.expiresAt),
   };
@@ -207,7 +203,6 @@ export function toLinkDetailViewModel(
     repointsLabel: unlimitedRepoints
       ? 'Unlimited repoints'
       : `${repointsLeft} of ${options.repointLimit} repoints left`,
-    unlimitedRepoints,
     lastRepointWarning: !unlimitedRepoints && repointsLeft === 1,
     limitReached,
     expiry: expiryBadge(detail.expiresAt),
@@ -223,7 +218,6 @@ export function toLinkDetailViewModel(
       : limitReached
         ? 'Upgrade to repoint more'
         : 'Repoint target',
-    createdAtLabel: formatTimestamp(detail.createdAt),
     history,
     historyCount: history.length,
     hasRepoints: detail.targets.length > 1,
