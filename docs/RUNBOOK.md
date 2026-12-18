@@ -124,6 +124,41 @@ Containers return because both services use `restart: unless-stopped`. If the
 counts differ, stop: do not redeploy or run migrations over the data. Restore
 the last verified backup instead ([DEPLOY.md](DEPLOY.md)), then investigate.
 
+## Latency measurement
+
+`scripts/loadtest.ts` measures the public redirect path at a fixed request
+rate and records the result as evidence. The PRD budget is p95 under 50 ms at
+100 rps.
+
+Prerequisites:
+
+- A running stack (local or VPS) with at least one valid link: not deleted, not
+  expired, and with an active target.
+- Both the app and the loadtest started with `LOADTEST_SKIP_HITS=1`, so hit and
+  analytics writes stay out of the measurement. The flag is test-only: the app
+  (and the script) refuse to start with it when `NODE_ENV=production`.
+
+```sh
+LOADTEST_SKIP_HITS=1 npm run dev
+# in another shell
+LOADTEST_SKIP_HITS=1 npm run loadtest -- --rps 100 --duration 60
+```
+
+Options and defaults: `--rps 100`, `--duration 60`, `--slug` (defaults to the
+first valid link in `DATABASE_PATH`, read read-only), `--base-url` (defaults to
+`BASE_URL`), `--evidence-dir` (defaults to `docs/evidence`).
+
+stdout is one JSON object with `p50`, `p95`, `p99`, `min`, `max`, `mean`,
+`requests`, `errors`, `rps`, `slug`, `skipHits` and an `environment` block; the
+same object is written to `docs/evidence/latency-<timestamp>.json`. Progress,
+warnings and the evidence path go to stderr.
+
+Exit status is `0` when p95 is below 50 ms and `1` when it is 50 ms or more.
+Errors are reported in the JSON, not folded into the exit code. Evidence files
+are run artifacts and are gitignored; copy one somewhere durable when it must
+outlive the checkout. A local staging figure is acceptable when the VPS is
+unavailable - the `environment` block records where the number came from.
+
 ## Cleanup
 
 The script removes its isolated stack on exit. After a run with

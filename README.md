@@ -56,6 +56,7 @@ npm run dev             # tsx watch src/server.ts (reads PORT, default 3000)
 npm run build           # tsc -> dist/ + Tailwind CSS + migrations
 npm start               # node dist/server.js (runs the build first)
 npm run migrate         # apply SQL migrations (also runs at boot)
+npm run loadtest -- --rps 100 --duration 60   # redirect latency evidence (valid link required)
 npm test                # vitest run
 npm run test:watch      # vitest
 npm run test:e2e        # playwright test
@@ -93,7 +94,8 @@ message to stderr and exits `1`.
 Names only - values are never committed. See `.env.example`:
 `DATABASE_PATH`, `BASE_URL`, `PORT`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
 `SESSION_SECRET`, `IP_HASH_SECRET`, `RETENTION_DAYS`, `FREE_LINK_LIMIT`,
-`FREE_REPOINT_LIMIT`, `CREATE_RATE_LIMIT`, `DEV_AUTH`, `TRUST_PROXY`, `ADMIN_GITHUB_LOGINS`.
+`FREE_REPOINT_LIMIT`, `CREATE_RATE_LIMIT`, `DEV_AUTH`, `LOADTEST_SKIP_HITS`,
+`TRUST_PROXY`, `ADMIN_GITHUB_LOGINS`.
 
 `SESSION_SECRET` is required when `NODE_ENV=production`; development and test
 fall back to an ephemeral per-process secret so a clean clone boots (dev
