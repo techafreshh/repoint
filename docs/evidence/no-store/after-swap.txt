@@ -1,0 +1,5 @@
+HTTP/1.1 302 Found
+cache-control: no-store, no-cache, must-revalidate, max-age=0, private
+pragma: no-cache
+expires: 0
+location: <target>/b
