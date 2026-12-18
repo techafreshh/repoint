@@ -25,13 +25,17 @@ describe('loadConfig', () => {
   it('treats an empty IP_HASH_SECRET as unset and rejects a short one', () => {
     expect(loadConfig({ NODE_ENV: 'test', IP_HASH_SECRET: '' }).ipHashSecret).toMatch(/^[0-9a-f]{64}$/);
     expect(() => loadConfig({ NODE_ENV: 'test', IP_HASH_SECRET: 'short' })).toThrow(/IP_HASH_SECRET/);
+    expect(() =>
+      loadConfig({ NODE_ENV: 'production', SESSION_SECRET: randomBytes(32).toString('hex'), IP_HASH_SECRET: '' }),
+    ).toThrow(/IP_HASH_SECRET is required/);
     expect(() => loadConfig({ NODE_ENV: 'test', CREATE_RATE_LIMIT: '0' })).toThrow(/CREATE_RATE_LIMIT/);
   });
 
-  it('keeps the ephemeral session secret stable within a process', () => {
-    expect(loadConfig({ NODE_ENV: 'test' }).sessionSecret).toBe(
-      loadConfig({ NODE_ENV: 'test' }).sessionSecret,
-    );
+  it('keeps the ephemeral session and IP hash secrets stable within a process', () => {
+    const first = loadConfig({ NODE_ENV: 'test' });
+    const second = loadConfig({ NODE_ENV: 'test' });
+    expect(first.sessionSecret).toBe(second.sessionSecret);
+    expect(first.ipHashSecret).toBe(second.ipHashSecret);
   });
 
   it('honors an explicit SESSION_SECRET outside production', () => {
@@ -74,11 +78,28 @@ describe('loadConfig', () => {
     ).toThrow(message);
   });
 
-  it('requires SESSION_SECRET in production', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/SESSION_SECRET/);
-    expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow(/SESSION_SECRET is required/);
-    const secret = randomBytes(32).toString('hex');
-    expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: secret }).sessionSecret).toBe(secret);
+  it('requires SESSION_SECRET and IP_HASH_SECRET in production', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(
+      /SESSION_SECRET and IP_HASH_SECRET are required/,
+    );
+    expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow(
+      /SESSION_SECRET and IP_HASH_SECRET are required/,
+    );
+    const sessionSecret = randomBytes(32).toString('hex');
+    const ipHashSecret = randomBytes(32).toString('hex');
+    expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: sessionSecret })).toThrow(
+      /IP_HASH_SECRET is required when NODE_ENV=production/,
+    );
+    expect(() => loadConfig({ NODE_ENV: 'production', IP_HASH_SECRET: ipHashSecret })).toThrow(
+      /SESSION_SECRET is required when NODE_ENV=production/,
+    );
+    const config = loadConfig({
+      NODE_ENV: 'production',
+      SESSION_SECRET: sessionSecret,
+      IP_HASH_SECRET: ipHashSecret,
+    });
+    expect(config.sessionSecret).toBe(sessionSecret);
+    expect(config.ipHashSecret).toBe(ipHashSecret);
   });
 
   it('treats an empty SESSION_SECRET as unset outside production', () => {
@@ -105,9 +126,14 @@ describe('loadConfig', () => {
     expect(() =>
       loadConfig({ NODE_ENV: 'production', DEV_AUTH: '1', SESSION_SECRET: randomBytes(32).toString('hex') }),
     ).toThrow(message);
-    expect(loadConfig({ NODE_ENV: 'production', DEV_AUTH: '0', SESSION_SECRET: randomBytes(32).toString('hex') }).devAuth).toBe(
-      false,
-    );
+    expect(
+      loadConfig({
+        NODE_ENV: 'production',
+        DEV_AUTH: '0',
+        SESSION_SECRET: randomBytes(32).toString('hex'),
+        IP_HASH_SECRET: randomBytes(32).toString('hex'),
+      }).devAuth,
+    ).toBe(false);
   });
 
   it('rejects a non-http BASE_URL', () => {

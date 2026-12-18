@@ -21,6 +21,7 @@ function configFor(overrides: Record<string, string> = {}): Config {
     DATABASE_PATH: join(dir, 'test.db'),
     BASE_URL: 'http://localhost:3000',
     SESSION_SECRET: randomBytes(32).toString('hex'),
+    IP_HASH_SECRET: randomBytes(32).toString('hex'),
     GITHUB_CLIENT_ID: 'client-id',
     GITHUB_CLIENT_SECRET: 'client-secret',
     ...overrides,

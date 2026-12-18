@@ -42,8 +42,9 @@ export interface Config {
 }
 
 // A clean clone must boot without a .env, but no secret value belongs in source.
-// The fallback is generated once per process, so development sessions do not
-// survive a restart; production still refuses to boot without an explicit one.
+// These fallbacks are development/test only, generated once per process, so dev
+// sessions and visitor hashes do not survive a restart; production refuses to
+// boot without an explicit value for either.
 const EPHEMERAL_SESSION_SECRET = randomBytes(32).toString('hex');
 // Independent of SESSION_SECRET so rotating sessions does not reset rate-limit keys.
 const EPHEMERAL_IP_HASH_SECRET = randomBytes(32).toString('hex');
@@ -90,8 +91,19 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   if (data.NODE_ENV === 'production' && loadtestSkipHits) {
     throw new Error('LOADTEST_SKIP_HITS is not allowed in production');
   }
-  if (data.NODE_ENV === 'production' && !data.SESSION_SECRET) {
-    throw new Error('SESSION_SECRET is required when NODE_ENV=production');
+  // Production must never run on an invented secret: the per-process fallback
+  // silently resets rate-limit buckets and visitor hashes on every restart, so
+  // a missing one is a boot failure, not a warning.
+  if (data.NODE_ENV === 'production') {
+    const missingSecrets = [
+      data.SESSION_SECRET === undefined ? 'SESSION_SECRET' : null,
+      data.IP_HASH_SECRET === undefined ? 'IP_HASH_SECRET' : null,
+    ].filter((name): name is string => name !== null);
+    if (missingSecrets.length > 0) {
+      throw new Error(
+        `${missingSecrets.join(' and ')} ${missingSecrets.length === 1 ? 'is' : 'are'} required when NODE_ENV=production`,
+      );
+    }
   }
 
   return {

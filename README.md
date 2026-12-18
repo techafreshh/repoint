@@ -105,9 +105,9 @@ Names only - values are never committed. See `.env.example`:
 `FREE_REPOINT_LIMIT`, `CREATE_RATE_LIMIT`, `DEV_AUTH`, `LOADTEST_SKIP_HITS`,
 `TRUST_PROXY`, `ADMIN_GITHUB_LOGINS`.
 
-`SESSION_SECRET` is required when `NODE_ENV=production`; development and test
-fall back to an ephemeral per-process secret so a clean clone boots (dev
-sessions do not survive a restart).
+`SESSION_SECRET` and `IP_HASH_SECRET` are required when `NODE_ENV=production`;
+development and test fall back to ephemeral per-process secrets so a clean
+clone boots (dev sessions and visitor hashes do not survive a restart).
 
 ## Deployment
 
