@@ -22,7 +22,7 @@ function testConfig(databasePath: string): Config {
   return loadConfig({
     NODE_ENV: 'test',
     DATABASE_PATH: databasePath,
-    BASE_URL: 'http://localhost:3000',
+    BASE_URL: 'https://repoint.test',
     SESSION_SECRET: randomBytes(32).toString('hex'),
     IP_HASH_SECRET: randomBytes(32).toString('hex'),
     DEV_AUTH: '1',
@@ -163,7 +163,8 @@ describe('GET /links/:slug access', () => {
     const response = await detail(cookie);
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('2 of 3 repoints left');
-    expect(response.body).toContain('http://localhost:3000/acme-demo');
+    expect(response.body).toContain('href="https://repoint.test/acme-demo"');
+    expect(response.body).toContain('>https://repoint.test/acme-demo</a');
     expect(response.body).toContain('https://example.com/a');
     expect(response.body).toContain('https://example.com/b');
     expect(response.body).toContain('data-version="1"');
