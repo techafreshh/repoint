@@ -151,7 +151,8 @@ tokens above (see `docs/UI_LIBRARY.md`).
 
 - **Navbar / header** - brand, primary nav, theme toggle, account menu.
 - **Dropdown** - the account menu; disclosure semantics (`aria-expanded`,
-  `aria-controls`), Escape closes and returns focus, outside click closes.
+  `aria-controls`), Escape closes and returns focus, outside click closes,
+  and focus leaving the menu closes it (Tab past the last panel item).
 - **Button** - primary (accent fill), secondary (surface + border), ghost (text
   only), danger (danger fill for destructive actions). Height `40px` on mobile
   (touch target), `32px` from `sm`.

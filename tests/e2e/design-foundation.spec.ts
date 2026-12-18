@@ -39,6 +39,33 @@ test('below sm the primary nav collapses into the account menu', async ({ page }
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('the account menu closes when focus leaves it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dev-login');
+
+  const toggle = page.locator('[data-account-menu-toggle]');
+  const panel = page.locator('#account-menu-panel');
+  const items = panel.locator('a, button');
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // The panel's visibility is transitioned; wait until it is focusable.
+  await expect(panel).toBeVisible();
+
+  // Moving focus between the toggle and the panel items keeps it open.
+  const count = await items.count();
+  for (let index = 0; index < count; index++) {
+    await page.keyboard.press('Tab');
+    await expect(items.nth(index)).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+
+  // One more Tab leaves the disclosure: it closes instead of staying open.
+  await page.keyboard.press('Tab');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel).toBeHidden();
+});
+
 test('the primary nav is visible at desktop width', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/dev-login');

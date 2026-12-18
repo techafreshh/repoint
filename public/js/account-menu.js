@@ -24,6 +24,17 @@
     if (!root.contains(event.target)) setOpen(false);
   });
 
+  // Tab past the last panel item (or Shift+Tab back out of the toggle) and the
+  // disclosure closes: focus left it. Focus moving between the toggle and the
+  // panel items stays inside root, so the menu stays open. A null
+  // relatedTarget means focus went to the body or the browser chrome - also a
+  // leave. Unlike Escape, this does not pull focus back to the toggle.
+  root.addEventListener('focusout', function (event) {
+    if (!isOpen()) return;
+    if (event.relatedTarget && root.contains(event.relatedTarget)) return;
+    setOpen(false);
+  });
+
   root.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape' || !isOpen()) return;
     setOpen(false);
