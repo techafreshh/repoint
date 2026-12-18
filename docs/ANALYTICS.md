@@ -17,8 +17,8 @@ Honest limits, kept next to the chart and in the PRD:
 - The user-agent is self-reported: bots can look human and humans can look like
   bots. Bot labels are best-effort, never authoritative.
 - In-app browsers and chat previews fetch links without a human.
-- Chat platforms cache previews; a preview may still show the old title after a
-  swap even though the click goes to the new target.
+- Chat platforms cache previews outside server control; a preview may still
+  show the old title after a swap even though the click goes to the new target.
 - Without raw IPs, "unique visitor" is only a same-day approximation (the
   visitor hash rotates with a daily salt).
 
