@@ -13,6 +13,8 @@ const composeFile = read('docker-compose.yml');
 const caddyfile = read('Caddyfile');
 const envExample = read('.env.example');
 const dockerfile = read('Dockerfile');
+const README = read('README.md');
+const AGENTS = read('AGENTS.md');
 
 interface ComposePort {
   target: number;
@@ -165,5 +167,29 @@ describe('Dockerfile', () => {
     expect(dockerfile).toMatch(/^USER node$/m);
     expect(dockerfile).toMatch(/^EXPOSE 3000$/m);
     expect(dockerfile).toMatch(/^CMD \["node", "dist\/server\.js"\]$/m);
+  });
+});
+
+/**
+ * Backticked ALL_CAPS names in a markdown section. `NAME=value` mentions are
+ * examples (`NODE_ENV=production`, `DEV_AUTH=1`), not list entries.
+ */
+function envNamesInSection(markdown: string, heading: string): string[] {
+  const headingMatch = new RegExp(`^## ${heading}$`, 'm').exec(markdown);
+  if (headingMatch === null) throw new Error(`missing "## ${heading}" section`);
+  const rest = markdown.slice(headingMatch.index + headingMatch[0].length);
+  const end = rest.search(/^## /m);
+  const section = end === -1 ? rest : rest.slice(0, end);
+  const names = [...section.matchAll(/`([A-Z][A-Z0-9_]+)`(?!\s*=)/g)]
+    .map((match) => match[1])
+    .filter((name): name is string => name !== undefined);
+  return [...new Set(names)].sort();
+}
+
+describe('environment documentation', () => {
+  it('AGENTS.md names every environment variable README documents', () => {
+    expect(envNamesInSection(AGENTS, 'Environment and secrets')).toEqual(
+      envNamesInSection(README, 'Environment'),
+    );
   });
 });
