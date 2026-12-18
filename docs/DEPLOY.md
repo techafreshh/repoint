@@ -33,6 +33,9 @@ Migrations run at boot and are additive, so an upgrade is the same command as a
 fresh start. `/healthz` answers `200` when the process and database are ready;
 point your uptime monitor at it.
 
+Restart, redeploy and daemon-restart survival checks (with their evidence log)
+and the manual daemon-restart procedure live in [RUNBOOK.md](RUNBOOK.md).
+
 ## Backup
 
 `scripts/backup.sh` takes an online snapshot with SQLite's backup API (the app
