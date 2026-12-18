@@ -1,3 +1,5 @@
+name: repoint
+
 services:
   app:
     build: .
@@ -6,17 +8,20 @@ services:
       NODE_ENV: production
       PORT: "3000"
       DATABASE_PATH: /data/repoint.db
-      BASE_URL: ${BASE_URL:-http://localhost}
-      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      BASE_URL: ${BASE_URL:-https://repoint.techa.pro}
+      # Empty means unset: the app refuses to start in production without one.
+      SESSION_SECRET: ${SESSION_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       IP_HASH_SECRET: ${IP_HASH_SECRET:-}
       CREATE_RATE_LIMIT: ${CREATE_RATE_LIMIT:-10}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      FREE_LINK_LIMIT: ${FREE_LINK_LIMIT:-1}
+      FREE_REPOINT_LIMIT: ${FREE_REPOINT_LIMIT:-3}
+      ADMIN_GITHUB_LOGINS: ${ADMIN_GITHUB_LOGINS:-}
       TRUST_PROXY: "1"
     volumes:
-      - repoint-data:/data
-    expose:
-      - "3000"
+      - app_data:/data
     healthcheck:
       # The runtime image has no curl; node can probe /healthz itself.
       test:
@@ -24,7 +29,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 30s
       timeout: 5s
@@ -34,19 +39,17 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on:
       - app
 
 volumes:
-  repoint-data:
-  caddy-data:
-  caddy-config:
+  app_data:
+  caddy_data:
+  caddy_config:

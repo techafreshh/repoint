@@ -1,4 +1,17 @@
-{$SITE_ADDRESS:localhost} {
+# Public entrypoint: Caddy terminates TLS for repoint.techa.pro (automatic
+# HTTPS; ACME HTTP-01 is available on the published port 80) and proxies to
+# the app container.
+repoint.techa.pro {
 	encode zstd gzip
 	reverse_proxy app:3000
 }
+
+# Access logs stay off: with no `log` directive Caddy does not record requests,
+# so visitor addresses are never written. If an access log is ever enabled,
+# redact both address fields first:
+# log {
+#     format filter {
+#         request>remote_ip delete
+#         request>client_ip delete
+#     }
+# }
