@@ -67,6 +67,10 @@ function toMs(values: (string | null)[]): number[] {
  * at least one hour so a brand-new link still has a drawable axis - and to the
  * filter range cap, because targets are never pruned and an old link would
  * otherwise default to a range its own filter validation rejects.
+ *
+ * The clamp leaves one day of headroom: the filter form submits date-only
+ * values, and `to` then expands to the end of its UTC day, so re-applying the
+ * pre-filled range spans up to a full day more than the extent itself.
  */
 export function analyticsExtent(
   db: Db,
@@ -83,7 +87,7 @@ export function analyticsExtent(
   const nowMs = now.getTime();
   const first = Math.min(nowMs, ...times);
   const last = Math.max(nowMs, ...times);
-  const capped = Math.max(first, last - MAX_RANGE_DAYS * DAY_MS);
+  const capped = Math.max(first, last - (MAX_RANGE_DAYS - 1) * DAY_MS);
   return {
     from: new Date(Math.min(capped, last - HOUR_MS)).toISOString(),
     to: new Date(last).toISOString(),

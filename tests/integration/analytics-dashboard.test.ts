@@ -215,6 +215,19 @@ describe('analytics summary and markers', () => {
     expect(response.body).toContain('data-analytics-chart');
     // The default window is clamped to the 366-day cap, so only the recent hit counts.
     expect(response.body).toContain('data-human-clicks="1"');
+
+    // The form submits date-only values that widen the pre-filled range to whole
+    // UTC days, so re-applying its own defaults must still fit under the cap.
+    const inputValue = (id: string) =>
+      new RegExp(`id="${id}"[\\s\\S]*?value="([^"]*)"`).exec(response.body)?.[1];
+    const from = inputValue('analytics-from');
+    const to = inputValue('analytics-to');
+    expect(from).toBeTruthy();
+    expect(to).toBeTruthy();
+    const reapplied = await detail(cookie, 'veteran', `?from=${from}&to=${to}&kind=bot`);
+    expect(reapplied.statusCode).toBe(200);
+    expect(reapplied.body).not.toContain('Could not load analytics');
+    expect(reapplied.body).toContain('data-analytics-chart');
   });
 
   it('keeps the summary and chart when a filter excludes every hit', async () => {
