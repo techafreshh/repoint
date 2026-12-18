@@ -182,6 +182,7 @@ tokens above (see `docs/UI_LIBRARY.md`).
   analytics with the same date/kind/version filters, `Export CSV` and
   `Export JSON` buttons, a latest-window table and stacked card rows below
   `sm` - the export always carries the whole log.
+- **QR actions** - compact `QR SVG` / `QR PNG` secondary-button group beside the short URL on dashboard rows and the link-detail summary. Below `sm` it collapses into a `QR` disclosure with an in-flow menu panel; controls go busy/disabled while generating and a failure shows the danger `QR failed` toast.
 - **Toast** - bottom right, `4s`, success/info/danger.
 - **Dialog** - for destructive actions; the repoint health confirmation is an
   inline warning alert with an explicit checkbox, not a dialog. The delete-link
@@ -279,6 +280,8 @@ titled `Sign-in failed`.
   inside their own container.
 - Dashboard link rows are one semantic table from `sm` (640px) up and stacked
   cards below it, so all fields stay readable at 360px without sideways scroll.
+- QR actions use the same `sm` breakpoint: a button group on desktop, a `QR`
+  disclosure below it, never a second row that forces horizontal scroll.
 - Desktop is the dense view; mobile is the same information, stacked.
 - Touch targets `>= 40px` on mobile.
 

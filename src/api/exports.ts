@@ -1,12 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
-import { resolveRequestSession } from '../auth/session.js';
 import type { Config } from '../config.js';
 import { listTargetMarkers } from '../dashboard/analytics/queries.js';
 import { parseHitTableFilters } from '../dashboard/hits/filters.js';
 import type { Db } from '../db/client.js';
 import { hitExtent, loadRawHits, type RawHit } from '../hits/raw.js';
-import { findLinkTargetState } from '../links/targets.js';
+import { resolveOwnedLink } from './owned-link.js';
 
 /** PRD raw-hit order; the CSV header and the JSON key order both follow it. */
 export const EXPORT_FIELDS = [
@@ -40,8 +38,6 @@ export interface ExportHit {
 }
 
 export type ExportFormat = 'csv' | 'json';
-
-const exportParams = z.object({ slug: z.string().min(1) });
 
 const CONTENT_TYPES: Record<ExportFormat, string> = {
   csv: 'text/csv; charset=utf-8',
@@ -92,20 +88,13 @@ function sendExportError(reply: FastifyReply, status: number, body: Record<strin
 }
 
 /**
- * Owner-only evidence exports. Auth precedence matches the link API routes:
- * session (401) -> slug (404) -> ownership (403) -> filters (400).
+ * Owner-only evidence exports. The shared owner-only resolution answers
+ * session (401), slug (404) and ownership (403); only filters (400) are local.
  */
 export function registerExportRoutes(app: FastifyInstance, deps: { db: Db; config: Config }): void {
   const handler = (format: ExportFormat) => (request: FastifyRequest, reply: FastifyReply) => {
-    const session = resolveRequestSession(request, reply, deps);
-    if (!session) return sendExportError(reply, 401, { error: 'unauthorized' });
-
-    const params = exportParams.safeParse(request.params);
-    if (!params.success) return sendExportError(reply, 404, { error: 'not_found' });
-
-    const link = findLinkTargetState(deps.db, params.data.slug);
-    if (!link) return sendExportError(reply, 404, { error: 'not_found' });
-    if (link.userId !== session.user.id) return sendExportError(reply, 403, { error: 'forbidden' });
+    const link = resolveOwnedLink(request, reply, deps);
+    if (!link) return reply;
 
     const extent = hitExtent(deps.db, link.linkId);
     const versions = listTargetMarkers(deps.db, link.linkId).map((marker) => marker.version);

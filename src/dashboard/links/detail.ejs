@@ -32,11 +32,14 @@
         <div class="min-w-0 sm:col-span-2">
           <dt class="text-sm text-muted">Short URL</dt>
           <dd class="mt-1">
-            <a
-              href="<%= view.shortUrl %>"
-              class="inline-flex min-h-10 max-w-full items-center rounded-control font-mono text-sm break-all text-accent hover:text-accent-hover sm:min-h-0"
-              ><%= view.shortUrl %></a
-            >
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <a
+                href="<%= view.shortUrl %>"
+                class="inline-flex min-h-10 max-w-full items-center rounded-control font-mono text-sm break-all text-accent hover:text-accent-hover sm:min-h-0"
+                ><%= view.shortUrl %></a
+              >
+              <%- include('qr-actions', { slug: view.slug }) %>
+            </div>
           </dd>
         </div>
 
@@ -86,3 +89,4 @@
   </div>
 </div>
 <script src="/static/js/filter-form.js" defer></script>
+<script src="/static/js/qr-actions.js" defer></script>
