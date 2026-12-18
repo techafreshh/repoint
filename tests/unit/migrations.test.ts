@@ -215,7 +215,9 @@ describe('migrate', () => {
   it('exposes the contract indexes', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(indexNames(db, 'hits')).toEqual(expect.arrayContaining(['hits_link_id_ts_idx', 'hits_target_id_idx']));
+    expect(indexNames(db, 'hits')).toEqual(
+      expect.arrayContaining(['hits_link_id_ts_idx', 'hits_target_id_idx', 'hits_ts_idx']),
+    );
     expect(indexNames(db, 'links')).toEqual(expect.arrayContaining(['links_slug_idx', 'links_slug_nocase_idx']));
     expect(indexNames(db, 'link_targets')).toContain('link_targets_link_id_version_idx');
     expect(indexNames(db, 'sessions')).toContain('sessions_expires_at_idx');
