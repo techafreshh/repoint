@@ -18,7 +18,7 @@ test('creates a link from the dashboard form and lists it', async ({ page }) => 
   await createLink(page, slug);
 
   const row = page.locator(`[data-link-row][data-slug="${slug}"]`);
-  await expect(row.getByRole('link', { name: slug })).toHaveAttribute('href', `/links/${slug}`);
+  await expect(row.getByRole('link', { name: slug, exact: true })).toHaveAttribute('href', `/links/${slug}`);
   await expect(row).toContainText(`https://example.com/${slug}`);
   await expect(row).toContainText('unknown');
 });

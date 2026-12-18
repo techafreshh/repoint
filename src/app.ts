@@ -5,6 +5,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { registerCsrfApiRoutes } from './api/csrf.js';
 import { registerExportRoutes } from './api/exports.js';
+import { registerQrRoutes } from './api/qr.js';
 import { registerCsrfGuard } from './auth/csrf.js';
 import { registerDevAuthRoutes } from './auth/dev.js';
 import { registerAuthRoutes } from './auth/routes.js';
@@ -82,6 +83,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerAuthRoutes(app, { ...deps, limits });
   registerCsrfApiRoutes(app, deps);
   registerExportRoutes(app, deps);
+  registerQrRoutes(app, deps);
   registerLinkRoutes(app, { ...deps, limits });
   registerDashboardRoutes(app, deps);
 

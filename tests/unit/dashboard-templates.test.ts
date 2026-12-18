@@ -8,7 +8,7 @@ const LINKS_DIR = join(ROOT, 'src', 'dashboard', 'links');
 const ANALYTICS_DIR = join(ROOT, 'src', 'dashboard', 'analytics');
 const HITS_DIR = join(ROOT, 'src', 'dashboard', 'hits');
 
-const LINKS_TEMPLATES = ['page.ejs', 'create-form.ejs', 'list.ejs', 'detail.ejs', 'repoint-form.ejs', 'history-table.ejs', 'delete-dialog.ejs'];
+const LINKS_TEMPLATES = ['page.ejs', 'create-form.ejs', 'list.ejs', 'detail.ejs', 'repoint-form.ejs', 'history-table.ejs', 'delete-dialog.ejs', 'qr-actions.ejs'];
 const ANALYTICS_TEMPLATES = ['view.ejs', 'filters.ejs', 'summary.ejs', 'chart-card.ejs'];
 const HITS_TEMPLATES = ['table.ejs', 'filters.ejs'];
 

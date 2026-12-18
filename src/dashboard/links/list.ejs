@@ -77,6 +77,7 @@
               <% if (item.expiry) { %>
               <span class="<%= item.expiry.badgeClass %>" data-expiry-state="<%= item.expiry.state %>"><%= item.expiry.label %></span>
               <% } %>
+              <%- include('qr-actions', { slug: item.slug }) %>
             </div>
           </td>
           <td role="cell" class="mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
