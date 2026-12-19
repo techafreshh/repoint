@@ -302,7 +302,7 @@ describe('GET /links/:slug raw-hit table', () => {
   });
 
   it('renders the inline error instead of a 500 when the hit log is unreadable', async () => {
-    // Last in the file: it breaks the hits table every later query reads.
+    // Safe to break hits here: beforeEach gives every test its own migrated database.
     await seedDataset();
     const cookie = await devCookie();
     db.exec('DROP TABLE hits');
