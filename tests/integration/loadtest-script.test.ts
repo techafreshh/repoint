@@ -11,6 +11,7 @@ import { buildApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
+import { P95_BUDGET_MS } from '../../scripts/loadtest/metrics.js';
 
 interface CliResult {
   status: number | null;
@@ -61,6 +62,15 @@ function latencyFiles(evidenceDir: string): string[] {
   return readdirSync(evidenceDir).filter((file) => /^latency-.+\.json$/.test(file));
 }
 
+/** Reserve then release a port so the connection is refused deterministically. */
+async function refusedPort(): Promise<number> {
+  const server = http.createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-loadtest-'));
   dbPath = join(dir, 'loadtest.db');
@@ -106,7 +116,9 @@ describe('loadtest script', () => {
       expect(evidence.errors).toBe(0);
       expect(evidence.rps).toBe(100);
       expect(evidence.slug).toBe('walk');
-      expect(result.status).toBe((evidence.p95 as number) >= 50 ? 1 : 0);
+      const expectedExit =
+        (evidence.errors as number) > 0 || (evidence.p95 as number) >= P95_BUDGET_MS ? 1 : 0;
+      expect(result.status).toBe(expectedExit);
 
       const files = latencyFiles(evidenceDir);
       expect(files).toHaveLength(1);
@@ -163,6 +175,43 @@ describe('loadtest script', () => {
         slow.closeAllConnections();
         await new Promise<void>((resolve) => slow.close(() => resolve()));
       }
+    },
+    20_000,
+  );
+
+  it(
+    'exits 1 when every request fails, even though fast failures keep p95 low',
+    async () => {
+      const port = await refusedPort();
+      const evidenceDir = join(dir, 'evidence-refused');
+      const result = await runLoadtest(
+        [
+          '--slug',
+          'walk',
+          '--base-url',
+          `http://127.0.0.1:${port}`,
+          '--rps',
+          '20',
+          '--duration',
+          '0.2',
+          '--evidence-dir',
+          evidenceDir,
+        ],
+        {
+          NODE_ENV: 'test',
+          DATABASE_PATH: dbPath,
+          BASE_URL: `http://127.0.0.1:${port}`,
+          SESSION_SECRET: randomBytes(32).toString('hex'),
+          LOADTEST_SKIP_HITS: '1',
+        },
+      );
+
+      expect(result.status, result.stderr).toBe(1);
+      const evidence = JSON.parse(result.stdout.trim()) as Record<string, unknown>;
+      expect(evidence.errors).toBe(evidence.requests);
+      expect(evidence.errors as number).toBeGreaterThan(0);
+      expect(evidence.p95 as number).toBeLessThan(P95_BUDGET_MS);
+      expect(latencyFiles(evidenceDir)).toHaveLength(1);
     },
     20_000,
   );
