@@ -10,6 +10,7 @@ import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import type { CheckFn } from '../../src/health/types.js';
+import { renderQrPng, renderQrSvg } from '../../src/links/qr.js';
 import { csrfHeaders } from '../helpers/csrf.js';
 
 let dir: string;
@@ -129,6 +130,23 @@ describe('GET /api/links/:slug/qr.png', () => {
     expect((await qr('acme-demo', 'png', stranger)).statusCode).toBe(403);
 
     expect((await qr('missing', 'png', cookie)).statusCode).toBe(404);
+  });
+});
+
+describe('QR payload', () => {
+  it('encodes the link short URL in the SVG and PNG symbols', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'acme-demo');
+    // The symbol's only job: the URL the redirect serves, from the stored slug.
+    const expected = `${config.baseUrl}/acme-demo`;
+
+    const svg = await qr('acme-demo', 'svg', cookie);
+    expect(svg.statusCode).toBe(200);
+    expect(svg.body).toBe(await renderQrSvg(expected));
+
+    const png = await qr('acme-demo', 'png', cookie);
+    expect(png.statusCode).toBe(200);
+    expect(png.rawPayload.equals(await renderQrPng(expected))).toBe(true);
   });
 });
 
