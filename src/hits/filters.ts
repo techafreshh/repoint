@@ -202,21 +202,33 @@ export function parseAnalyticsFilters(raw: unknown, options: ParseFilterOptions)
   };
 }
 
+/** Query keys that already decide the kind; their presence suppresses the default. */
+const KIND_KEYS = ['kind', 'type', 'filter', 'stacked'] as const;
+/** Every key the shared parser reads, for the "has the owner filtered anything" flag. */
+const FILTER_KEYS = ['from', 'start', 'to', 'end', ...KIND_KEYS, 'version', 'target'] as const;
+
+/** Whether the request actually carried one of `keys` - a default is not a filter. */
+export function hasQueryValue(raw: unknown, keys: readonly string[]): boolean {
+  if (raw === null || typeof raw !== 'object') return false;
+  const query = raw as Record<string, unknown>;
+  return keys.some((key) => {
+    const value = query[key];
+    return typeof value === 'string' && value.trim() !== '';
+  });
+}
+
 /**
- * `YYYY-MM-DDTHH:mm[:ss[.sss]]` for a native datetime-local input, in UTC.
- * This is the normalized HTML form: zero seconds and a zero fraction are
- * omitted, and the fraction is as short as possible.
+ * The analytics filter contract with one raw-log default: `kind=all`, so the
+ * table and the exports show bots and duplicates unless the owner narrows
+ * them. An explicit kind (or the stacked alias) always wins, and the injected
+ * default never counts as an active filter.
  */
-export function dateTimeInputValue(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (part: number, length = 2): string => String(part).padStart(length, '0');
-  const minute =
-    `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}` +
-    `T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
-  const seconds = date.getUTCSeconds();
-  const ms = date.getUTCMilliseconds();
-  if (seconds === 0 && ms === 0) return minute;
-  const second = `${minute}:${pad(seconds)}`;
-  return ms === 0 ? second : `${second}.${pad(ms, 3).replace(/0+$/, '')}`;
+export function parseHitTableFilters(raw: unknown, options: ParseFilterOptions): ParseFiltersResult {
+  if (hasQueryValue(raw, KIND_KEYS)) return parseAnalyticsFilters(raw, options);
+  if (raw !== null && raw !== undefined && (typeof raw !== 'object' || Array.isArray(raw))) {
+    return parseAnalyticsFilters(raw, options);
+  }
+  const active = hasQueryValue(raw, FILTER_KEYS);
+  const result = parseAnalyticsFilters({ ...(raw ?? {}), kind: 'all' }, options);
+  return result.ok ? { ok: true, filters: { ...result.filters, active } } : result;
 }

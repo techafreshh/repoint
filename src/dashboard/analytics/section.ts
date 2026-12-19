@@ -1,13 +1,13 @@
 import type { Db } from '../../db/client.js';
-import { formatTimestamp } from '../format.js';
-import { renderAnalyticsChart, type RenderedChart } from './chart.js';
 import {
-  dateTimeInputValue,
   parseAnalyticsFilters,
   type AnalyticsFilters,
   type AnalyticsKind,
-} from './filters.js';
-import { analyticsExtent, linkHasHits, listTargetMarkers, loadAnalytics } from './queries.js';
+} from '../../hits/filters.js';
+import { listTargetMarkers } from '../../links/targets.js';
+import { dateTimeInputValue, formatTimestamp } from '../format.js';
+import { renderAnalyticsChart, type RenderedChart } from './chart.js';
+import { analyticsExtent, linkHasHits, loadAnalytics } from './queries.js';
 
 export const ANALYTICS_CAVEAT =
   'A click proves an HTTP request reached the redirect - not that the video was watched.';

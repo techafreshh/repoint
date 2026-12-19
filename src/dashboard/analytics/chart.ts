@@ -1,4 +1,4 @@
-import type { AnalyticsKind } from './filters.js';
+import type { AnalyticsKind } from '../../hits/filters.js';
 import { bucketEnd, type AnalyticsBucket } from './queries.js';
 
 export interface ChartRange {

@@ -37,6 +37,12 @@ export interface TargetHistoryRow {
   createdAt: string;
 }
 
+export interface TargetMarker {
+  version: number;
+  targetUrl: string;
+  createdAt: string;
+}
+
 interface LinkTargetRow {
   linkId: number;
   userId: number;
@@ -83,6 +89,16 @@ export function listTargetVersions(db: Db, linkId: number): TargetHistoryRow[] {
        ORDER BY t.version ASC`,
     )
     .all(linkId) as TargetHistoryRow[];
+}
+
+/** Every immutable version of the link, oldest first - one marker per swap. */
+export function listTargetMarkers(db: Db, linkId: number): TargetMarker[] {
+  return db
+    .prepare(
+      `SELECT version, target_url AS targetUrl, created_at AS createdAt
+       FROM link_targets WHERE link_id = ? ORDER BY version ASC`,
+    )
+    .all(linkId) as TargetMarker[];
 }
 
 /**
