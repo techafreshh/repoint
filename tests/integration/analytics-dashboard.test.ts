@@ -168,6 +168,17 @@ function legendSeries(body: string): string[] {
   return [...block.matchAll(/data-series="([a-z]+)"/g)].map((match) => match[1] ?? '');
 }
 
+/** The card heading and the SVG accessible title, both read from inside the chart card. */
+function chartTitles(body: string): { heading: string; svgTitle: string } {
+  const start = body.indexOf('data-analytics-chart');
+  expect(start, 'chart card is missing').toBeGreaterThanOrEqual(0);
+  const block = body.slice(start, body.indexOf('data-chart-legend', start));
+  return {
+    heading: /<h3[^>]*>([^<]*)<\/h3>/.exec(block)?.[1] ?? '',
+    svgTitle: /<title id="analytics-chart-title">([^<]*)<\/title>/.exec(block)?.[1] ?? '',
+  };
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-analytics-'));
   db = openDb(join(dir, 'test.db'));
@@ -299,6 +310,25 @@ describe('analytics filters', () => {
       expect(legendSeries(body), kind).toEqual(expected[kind]);
     }
   });
+
+  it.each(ANALYTICS_KINDS)(
+    'keeps the card heading and the SVG title in agreement for kind=%s',
+    async (kind) => {
+      await seedDataset();
+      const expected: Record<AnalyticsKind, string> = {
+        human: 'Human clicks over time',
+        bot: 'Bot hits over time',
+        all: 'All hits over time',
+      };
+      const titles = chartTitles(
+        (await detail(await devCookie(), 'acme-demo', `?kind=${kind}`)).body,
+      );
+      expect(titles.heading, kind).not.toBe('');
+      expect(titles.svgTitle, kind).not.toBe('');
+      expect(titles.heading, kind).toBe(titles.svgTitle);
+      expect(titles.heading, kind).toBe(expected[kind]);
+    },
+  );
 
   it('draws only the human step series by default', async () => {
     await seedDataset();

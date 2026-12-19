@@ -46,6 +46,8 @@ export interface ChartMarker {
 
 export interface RenderedChart {
   svg: string;
+  /** The chart's own heading copy; the card renders this so heading and SVG title cannot drift. */
+  title: string;
   yMax: number;
   yTicks: number[];
   /** Widest y tick label in characters; the gutter must reserve at least this many `ch`. */
@@ -96,7 +98,7 @@ const DRAWN_SERIES: Record<AnalyticsKind, readonly [SeriesKey, ...SeriesKey[]]> 
   all: ['human', 'bot', 'duplicate'],
 };
 
-const TITLES: Record<AnalyticsKind, string> = {
+const CHART_TITLES: Record<AnalyticsKind, string> = {
   human: 'Human clicks over time',
   bot: 'Bot hits over time',
   all: 'All hits over time',
@@ -297,7 +299,7 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
     );
   }
 
-  const title = TITLES[input.kind];
+  const title = CHART_TITLES[input.kind];
   const description = `${input.unit === 'hour' ? 'Hourly' : 'Daily'} step chart from ${input.range.from} to ${input.range.to}, ${count} buckets, times in UTC.`;
   const svg = [
     `<svg width="100%" height="${CHART_HEIGHT}" role="img" aria-labelledby="analytics-chart-title analytics-chart-desc" data-chart-kind="${input.kind}">`,
@@ -309,6 +311,7 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
 
   return {
     svg,
+    title,
     yMax,
     yTicks,
     yAxisChars: Math.max(...yTicks.map((tick) => String(tick).length)),
