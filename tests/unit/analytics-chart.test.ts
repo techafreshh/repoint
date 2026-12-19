@@ -6,6 +6,7 @@ import {
   type ChartInput,
 } from '../../src/dashboard/analytics/chart.js';
 import type { AnalyticsBucket } from '../../src/dashboard/analytics/queries.js';
+import { ANALYTICS_KINDS, type AnalyticsKind } from '../../src/dashboard/analytics/filters.js';
 
 const RANGE = { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T12:00:00.000Z' };
 const MARKERS = [
@@ -133,11 +134,21 @@ describe('renderAnalyticsChart swap markers', () => {
 });
 
 describe('renderAnalyticsChart series', () => {
+  const expectedKeys: Record<AnalyticsKind, string[]> = {
+    human: ['human'],
+    bot: ['bot'],
+    all: ['human', 'bot', 'duplicate'],
+  };
+
+  it.each(ANALYTICS_KINDS)('lists exactly the drawn series for kind=%s', (kind) => {
+    const chart = render({ kind });
+    expect(chart.series.length).toBeGreaterThanOrEqual(1);
+    expect(chart.series.map((series) => series.key)).toEqual(expectedKeys[kind]);
+  });
+
   it('draws only humans by default', () => {
     const chart = render({ buckets: [bucket({ human: 4, bot: 2, duplicate: 1 })] });
-    expect(chart.series.filter((series) => series.visible).map((series) => series.key)).toEqual([
-      'human',
-    ]);
+    expect(chart.series.map((series) => series.key)).toEqual(['human']);
     expect(chart.svg).toContain('stroke-chart-human');
     expect(chart.svg).not.toContain('stroke-chart-bot');
     expect(chart.svg).not.toContain('stroke-chart-duplicate');
@@ -151,7 +162,7 @@ describe('renderAnalyticsChart series', () => {
 
   it('stacks all three series for the all view', () => {
     const chart = render({ kind: 'all', buckets: [bucket({ human: 4, bot: 2, duplicate: 1 })] });
-    expect(chart.series.filter((series) => series.visible)).toHaveLength(3);
+    expect(chart.series).toHaveLength(3);
     for (const key of ['human', 'bot', 'duplicate']) {
       expect(chart.svg).toContain(`stroke-chart-${key}`);
       expect(chart.svg).toContain(`data-band="${key}"`);

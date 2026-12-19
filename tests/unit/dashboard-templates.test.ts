@@ -56,6 +56,11 @@ describe('dashboard analytics templates', () => {
       expect(source, file).not.toContain('resolveSession');
     }
   });
+
+  it('has no empty-legend fallback: every kind draws at least one series', () => {
+    const source = readFileSync(join(ANALYTICS_DIR, 'chart-card.ejs'), 'utf8');
+    expect(source).not.toContain('No series visible');
+  });
 });
 
 describe('dashboard session templates', () => {

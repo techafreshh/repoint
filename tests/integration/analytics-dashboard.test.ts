@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
+import { ANALYTICS_KINDS, type AnalyticsKind } from '../../src/dashboard/analytics/filters.js';
 import { loadAnalyticsSection } from '../../src/dashboard/analytics/section.js';
 import { createSession } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
@@ -159,6 +160,14 @@ function rowFor(body: string, slug: string): string {
   return body.slice(start, next === -1 ? body.indexOf('</tbody>', start) : next);
 }
 
+/** Legend entries in render order, read from the chart card's legend block. */
+function legendSeries(body: string): string[] {
+  const start = body.indexOf('data-chart-legend');
+  expect(start, 'chart legend is missing').toBeGreaterThanOrEqual(0);
+  const block = body.slice(start, body.indexOf('</div>', start));
+  return [...block.matchAll(/data-series="([a-z]+)"/g)].map((match) => match[1] ?? '');
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-analytics-'));
   db = openDb(join(dir, 'test.db'));
@@ -276,6 +285,21 @@ describe('analytics summary and markers', () => {
 });
 
 describe('analytics filters', () => {
+  it('lists exactly the drawn series in the legend for every kind', async () => {
+    await seedDataset();
+    const cookie = await devCookie();
+    const expected: Record<AnalyticsKind, string[]> = {
+      human: ['human'],
+      bot: ['bot'],
+      all: ['human', 'bot', 'duplicate'],
+    };
+    for (const kind of ANALYTICS_KINDS) {
+      const body = (await detail(cookie, 'acme-demo', `?kind=${kind}`)).body;
+      expect(body, kind).not.toContain('No series visible');
+      expect(legendSeries(body), kind).toEqual(expected[kind]);
+    }
+  });
+
   it('draws only the human step series by default', async () => {
     await seedDataset();
     const body = (await detail(await devCookie())).body;
