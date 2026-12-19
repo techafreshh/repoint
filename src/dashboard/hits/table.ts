@@ -1,14 +1,13 @@
 import type { Db } from '../../db/client.js';
-import { countRawHits, loadRawHits, type RawHit } from '../../hits/raw.js';
-import type { AnalyticsFilters } from '../analytics/filters.js';
-import { analyticsExtent, linkHasHits, listTargetMarkers } from '../analytics/queries.js';
 import {
-  buildHitFiltersView,
-  defaultHitFilters,
   hasQueryValue,
   parseHitTableFilters,
-  type HitFiltersView,
-} from './filters.js';
+  type AnalyticsFilters,
+} from '../../hits/filters.js';
+import { countRawHits, loadRawHits, type RawHit } from '../../hits/raw.js';
+import { listTargetMarkers } from '../../links/targets.js';
+import { analyticsExtent, linkHasHits } from '../analytics/queries.js';
+import { buildHitFiltersView, defaultHitFilters, type HitFiltersView } from './filters.js';
 
 /** The table is a latest window; the export is the full log. */
 export const RAW_HIT_ROW_LIMIT = 100;

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { dateTimeInputValue } from '../../src/dashboard/format.js';
 import {
-  dateTimeInputValue,
   parseAnalyticsFilters,
   type AnalyticsFilters,
   type ParseFiltersResult,
-} from '../../src/dashboard/analytics/filters.js';
+} from '../../src/hits/filters.js';
 
 const EXTENT = { from: '2026-01-01T00:00:00.000Z', to: '2026-01-31T12:00:00.000Z' };
 const OPTIONS = { extent: EXTENT, versions: [1, 2] };

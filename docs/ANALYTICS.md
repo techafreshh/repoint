@@ -82,7 +82,9 @@ without JavaScript:
 
 Bounds are inclusive, a reversed range or one longer than 366 days is rejected,
 and an unknown kind or version renders `Could not load analytics` inline while
-the rest of the page keeps working. An offset-less timestamp is read as UTC,
+the rest of the page keeps working. The parser lives in `src/hits/filters.ts`
+and is shared by the dashboard and the export API. An offset-less timestamp is
+read as UTC,
 because the dashboard reads and writes UTC everywhere. Target versions are
 never pruned, so a link older than the cap defaults to its last year instead of
 failing its own validation - the default leaves a day of headroom for

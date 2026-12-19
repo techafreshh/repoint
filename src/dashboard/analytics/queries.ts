@@ -1,13 +1,8 @@
 import type { Db } from '../../db/client.js';
+import { MAX_RANGE_DAYS, type AnalyticsFilters } from '../../hits/filters.js';
 import { BOT_HIT_SQL, DUPLICATE_HIT_SQL, HUMAN_HIT_SQL } from '../../hits/metrics.js';
 import { hitRangeWhere } from '../../hits/raw.js';
-import { MAX_RANGE_DAYS, type AnalyticsFilters } from './filters.js';
-
-export interface TargetMarker {
-  version: number;
-  targetUrl: string;
-  createdAt: string;
-}
+import { listTargetMarkers, type TargetMarker } from '../../links/targets.js';
 
 export interface AnalyticsBucket {
   /** ISO instant at the start of the bucket. */
@@ -105,16 +100,6 @@ export function analyticsExtent(
 /** Whether the link has any raw hit at all, independent of the active filters. */
 export function linkHasHits(db: Db, linkId: number): boolean {
   return db.prepare('SELECT 1 FROM hits WHERE link_id = ? LIMIT 1').get(linkId) !== undefined;
-}
-
-/** Every immutable version of the link, oldest first - one marker per swap. */
-export function listTargetMarkers(db: Db, linkId: number): TargetMarker[] {
-  return db
-    .prepare(
-      `SELECT version, target_url AS targetUrl, created_at AS createdAt
-       FROM link_targets WHERE link_id = ? ORDER BY version ASC`,
-    )
-    .all(linkId) as TargetMarker[];
 }
 
 function bucketStart(iso: string, unit: BucketUnit): string {

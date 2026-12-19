@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildHitFiltersView,
-  defaultHitFilters,
-  parseHitTableFilters,
-} from '../../src/dashboard/hits/filters.js';
-import type { ParseFilterOptions } from '../../src/dashboard/analytics/filters.js';
+import { buildHitFiltersView, defaultHitFilters } from '../../src/dashboard/hits/filters.js';
+import { parseHitTableFilters, type ParseFilterOptions } from '../../src/hits/filters.js';
 
 const options: ParseFilterOptions = {
   extent: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-03T00:00:00.000Z' },

@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
-import { listTargetMarkers } from '../dashboard/analytics/queries.js';
-import { parseHitTableFilters } from '../dashboard/hits/filters.js';
 import type { Db } from '../db/client.js';
+import { parseHitTableFilters } from '../hits/filters.js';
 import { hitExtent, loadRawHits, type RawHit } from '../hits/raw.js';
+import { listTargetMarkers } from '../links/targets.js';
 import { resolveOwnedLink } from './owned-link.js';
 
 /** PRD raw-hit order; the CSV header and the JSON key order both follow it. */

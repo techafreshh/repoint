@@ -6,7 +6,7 @@ import {
   type ChartInput,
 } from '../../src/dashboard/analytics/chart.js';
 import type { AnalyticsBucket } from '../../src/dashboard/analytics/queries.js';
-import { ANALYTICS_KINDS, type AnalyticsKind } from '../../src/dashboard/analytics/filters.js';
+import { ANALYTICS_KINDS, type AnalyticsKind } from '../../src/hits/filters.js';
 
 const RANGE = { from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T12:00:00.000Z' };
 const MARKERS = [
