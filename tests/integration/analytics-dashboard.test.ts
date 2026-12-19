@@ -13,6 +13,7 @@ import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import type { CheckFn } from '../../src/health/types.js';
 import { csrfHeaders } from '../helpers/csrf.js';
+import { seedInstant } from '../helpers/seed-time.js';
 
 let dir: string;
 let db: Db;
@@ -26,15 +27,6 @@ interface SeededLink {
 }
 
 type HitKind = 'human' | 'bot' | 'duplicate';
-
-const DAY_MS = 86_400_000;
-
-/** A UTC instant `days` before today at `hour:minute`, so the default range never ages out. */
-function seedInstant(days: number, hour: number, minute = 0): string {
-  const now = new Date();
-  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return new Date(midnight - days * DAY_MS + hour * 3_600_000 + minute * 60_000).toISOString();
-}
 
 /** The mono timestamp label the page prints (`formatTimestamp`). */
 function stamp(iso: string): string {

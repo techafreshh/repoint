@@ -11,13 +11,13 @@ import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import type { CheckFn } from '../../src/health/types.js';
 import { csrfHeaders } from '../helpers/csrf.js';
+import { seedInstant } from '../helpers/seed-time.js';
 
 let dir: string;
 let db: Db;
 let app: FastifyInstance;
 let config: Config;
 
-const DAY_MS = 86_400_000;
 const CSV_HEADER = 'ts,method,path,status,ua,referer,device,bot,target_version,visitor_hash,duplicate';
 const JSON_KEYS = [
   'ts',
@@ -32,12 +32,6 @@ const JSON_KEYS = [
   'visitor_hash',
   'duplicate',
 ];
-
-function seedInstant(days: number, hour: number, minute = 0): string {
-  const now = new Date();
-  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return new Date(midnight - days * DAY_MS + hour * 3_600_000 + minute * 60_000).toISOString();
-}
 
 const V1_CREATED = seedInstant(2, 10);
 const V2_CREATED = seedInstant(1, 15);
