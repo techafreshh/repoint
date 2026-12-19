@@ -220,6 +220,26 @@ describe('renderAnalyticsChart series', () => {
     );
   });
 
+  it('represents a zero bucket by the baseline and joins, not a zero-height segment', () => {
+    const chart = render({
+      buckets: [
+        bucket({ human: 4 }),
+        bucket({ start: '2026-01-01T01:00:00.000Z' }),
+        bucket({ start: '2026-01-01T02:00:00.000Z', human: 2 }),
+      ],
+    });
+    // The baseline is the only horizontal stroke at zero, and it is dashed.
+    expect(chart.svg).toContain(
+      '<line x1="0" x2="100%" y1="210" y2="210" class="stroke-border" stroke-dasharray="4 4" />',
+    );
+    // The quiet hour draws no top edge and no band; only buckets 0 and 2 do.
+    expect(count(chart.svg, 'data-series="human"')).toBe(2);
+    expect(count(chart.svg, 'data-band="human"')).toBe(2);
+    expect(chart.svg).not.toContain('height="0.00"');
+    // It is held by its two joins: down into zero, then back up.
+    expect(count(chart.svg, 'data-series-join="human"')).toBe(2);
+  });
+
   it('does not overdraw the stacked joins with a zero-height series', () => {
     const chart = render({
       kind: 'all',

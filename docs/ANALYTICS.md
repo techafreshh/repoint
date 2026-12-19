@@ -45,19 +45,22 @@ the analytics queries both interpolate them.
 ## Buckets and swap markers
 
 - Ranges up to 48 hours are bucketed hourly, longer ranges daily, always in
-  UTC. Buckets are gap-filled, so a quiet hour is a zero, not a straight line
-  between distant hits.
+  UTC. Buckets are gap-filled, so a quiet hour is a zero-valued bucket, not a
+  straight line between distant hits.
 - Each target version from `link_targets.created_at` is a vertical marker
   labeled `v1`, `v2`, ... A marker is shown when its timestamp is inside the
   selected range; the selected version is emphasized.
 - A marker is positioned against the plotted bucket grid (first bucket start
   through the end of the last bucket), not the raw filter range: with a
   mid-bucket `from`, it still sits inside the bucket that contains it.
-- The step line joins vertically at a bucket edge whenever a drawn series
-  edge changes, including into and out of a zero bucket - a quiet hour is held
-  by the joins and the dashed baseline, never a gap in the line. In the
+- A zero-height series is skipped: a quiet hour draws no band and no
+  horizontal segment at zero. Zero is carried by the dashed baseline at the
+  bottom of the plot and by the vertical joins at the bucket edges - the step
+  line drops to the baseline on entering a quiet hour and rises again on
+  leaving it, so the joins and the baseline carry the line across it. In the
   stacked view a zero-height band draws no join of its own, so it cannot
-  overdraw the band it rides on in its own color.
+  overdraw the band it rides on in its own color. The y axis labels the
+  baseline `0`, and the `View as table` rows show the zero counts.
 - The per-bucket hover title names the version live at the bucket start.
 
 ## Filters
