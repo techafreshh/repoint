@@ -162,3 +162,32 @@ test('stacks filters and keeps the chart inside 390px', async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('keeps hourly axis labels apart at 360px and 390px', async ({ page }) => {
+  await signIn(page);
+  const slug = uniqueSlug('an-axis');
+  await createLink(page, slug);
+  await hit(page, slug, DESKTOP_UA);
+
+  const to = new Date();
+  const from = new Date(to.getTime() - 12 * 3_600_000);
+  const range = `from=${from.toISOString()}&to=${to.toISOString()}`;
+
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/links/${slug}?${range}`);
+    await expect(page.locator('[data-analytics-chart]')).toBeVisible();
+
+    const ticks = page.locator('[data-axis-tick]');
+    await expect(ticks).toHaveCount(2);
+    const boxes = await ticks.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return { left: rect.left, right: rect.right };
+      }),
+    );
+    for (let i = 1; i < boxes.length; i += 1) {
+      expect(boxes[i]!.left - boxes[i - 1]!.right, `width ${width}`).toBeGreaterThanOrEqual(8);
+    }
+  }
+});

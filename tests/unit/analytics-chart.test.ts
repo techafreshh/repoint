@@ -32,6 +32,13 @@ function hourlyBuckets(count: number): AnalyticsBucket[] {
   );
 }
 
+/** One bucket per day from RANGE.from, for the daily axis labels. */
+function dailyBuckets(count: number): AnalyticsBucket[] {
+  return [...Array(count).keys()].map((day) =>
+    bucket({ start: new Date(Date.parse(RANGE.from) + day * 86_400_000).toISOString() }),
+  );
+}
+
 function render(overrides: Partial<ChartInput> = {}) {
   return renderAnalyticsChart({
     kind: 'human',
@@ -65,6 +72,90 @@ function bandRects(svg: string): Record<string, BandRect> {
   }
   return rects;
 }
+
+interface ParsedTick {
+  index: number;
+  x: number;
+  anchor: string;
+  label: string;
+}
+
+/** The x-axis labels, parsed so density can be asserted without whole-string matches. */
+function parsedTicks(svg: string): ParsedTick[] {
+  return [...svg.matchAll(
+    /<text data-axis-tick="(\d+)" x="([\d.]+)%" y="[\d.]+" text-anchor="(start|middle|end)"[^>]*>([^<]*)<\/text>/g,
+  )].map(([, index, x, anchor, label]) => ({
+    index: Number(index),
+    x: Number(x),
+    anchor: anchor ?? 'middle',
+    label: label ?? '',
+  }));
+}
+
+// The 360px floor budget the chart plans against: 14px mono advance and the
+// plot width left after the shell, card, flex gap and five-digit y gutter.
+const AXIS_CHAR_PX = 8.5;
+const FLOOR_PLOT_PX = 240;
+
+/** Smallest pixel gap between neighbouring axis labels at the 360px floor. */
+function minGapPx(svg: string): number {
+  const boxes = parsedTicks(svg)
+    .map((tick) => {
+      const center = (tick.x / 100) * FLOOR_PLOT_PX;
+      const width = tick.label.length * AXIS_CHAR_PX;
+      const left =
+        tick.anchor === 'start'
+          ? center
+          : tick.anchor === 'end'
+            ? center - width
+            : center - width / 2;
+      return { left, right: left + width };
+    })
+    .sort((a, b) => a.left - b.left);
+  let min = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < boxes.length; i += 1) {
+    const previous = boxes[i - 1];
+    const box = boxes[i];
+    if (previous && box) min = Math.min(min, box.left - previous.right);
+  }
+  return min;
+}
+
+describe('renderAnalyticsChart x axis', () => {
+  it.each([1, 2, 3, 4, 5, 6, 12, 24, 42, 48])(
+    'keeps hourly labels at least 8px apart for %i buckets at 360px',
+    (count) => {
+      expect(minGapPx(render({ buckets: hourlyBuckets(count) }).svg)).toBeGreaterThanOrEqual(8);
+    },
+  );
+
+  it.each([1, 3, 5, 6, 12, 90, 366])(
+    'keeps daily labels at least 8px apart for %i buckets at 360px',
+    (count) => {
+      expect(minGapPx(render({ unit: 'day', buckets: dailyBuckets(count) }).svg)).toBeGreaterThanOrEqual(8);
+    },
+  );
+
+  it('pins the edges and drops the middle hourly label at the floor', () => {
+    const ticks = parsedTicks(render({ buckets: hourlyBuckets(12) }).svg);
+    expect(ticks).toHaveLength(2);
+    expect(ticks[0]).toMatchObject({ index: 0, x: 0, anchor: 'start' });
+    expect(ticks[1]).toMatchObject({ index: 11, x: 100, anchor: 'end' });
+  });
+
+  it('keeps four daily ticks with the edges pinned', () => {
+    const ticks = parsedTicks(render({ unit: 'day', buckets: dailyBuckets(12) }).svg);
+    expect(ticks).toHaveLength(4);
+    expect(ticks[0]).toMatchObject({ x: 0, anchor: 'start' });
+    expect(ticks[ticks.length - 1]).toMatchObject({ x: 100, anchor: 'end' });
+  });
+
+  it('separates two ticks on a two-bucket hourly chart', () => {
+    const svg = render({ buckets: hourlyBuckets(2) }).svg;
+    expect(parsedTicks(svg)).toHaveLength(2);
+    expect(minGapPx(svg)).toBeGreaterThanOrEqual(8);
+  });
+});
 
 describe('renderAnalyticsChart responsive contract', () => {
   it('is full width with a fixed pixel height and no viewBox', () => {
@@ -294,7 +385,7 @@ describe('renderAnalyticsChart series', () => {
     expect(render({ kind: 'all', buckets }).svg).toContain('4 human, 2 bot, 1 duplicate');
   });
 
-  it('labels hourly ticks by day and hour so three of them fit at 390px', () => {
+  it('labels hourly ticks by day and hour and drops the middle at the 360px floor', () => {
     const chart = render({
       buckets: [
         bucket({ start: '2026-01-01T00:00:00.000Z' }),
@@ -302,8 +393,7 @@ describe('renderAnalyticsChart series', () => {
         bucket({ start: '2026-01-01T02:00:00.000Z' }),
       ],
     });
-    expect(chart.svg).toContain('>01-01 00h</text>');
-    expect(chart.svg).toContain('>01-01 02h</text>');
+    expect(parsedTicks(chart.svg).map((tick) => tick.label)).toEqual(['01-01 00h', '01-01 02h']);
     expect(chart.svg).not.toContain('01-01 00:00</text>');
   });
 });

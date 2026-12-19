@@ -165,9 +165,8 @@ function bucketLabel(start: string): string {
   return `${start.slice(0, 10)} ${start.slice(11, 16)} UTC`;
 }
 
-function tickIndexes(count: number, unit: 'hour' | 'day'): number[] {
+function tickIndexes(count: number, maxTicks: number): number[] {
   if (count <= 1) return [0];
-  const maxTicks = unit === 'hour' ? 3 : 4;
   if (count <= maxTicks) return [...Array(count).keys()];
   const indexes = new Set<number>([0, count - 1]);
   const slots = maxTicks - 2;
@@ -175,6 +174,66 @@ function tickIndexes(count: number, unit: 'hour' | 'day'): number[] {
     indexes.add(Math.round((slot * (count - 1)) / (slots + 1)));
   }
   return [...indexes].sort((a, b) => a - b);
+}
+
+/** 14px mono advance (0.6em), rounded up so a wider fallback still fits. */
+const AXIS_CHAR_PX = 8.5;
+/** Plot width left at the 360px floor; see DESIGN.md section 9. */
+const AXIS_FLOOR_PLOT_PX = 240;
+/** Minimum gap between neighbouring x labels. */
+const AXIS_MIN_GAP_PX = 8;
+
+interface AxisTick {
+  index: number;
+  x: number;
+  anchor: 'start' | 'middle' | 'end';
+  label: string;
+}
+
+/** True when no two labels are closer than AXIS_MIN_GAP_PX at the 360px floor. */
+function ticksFit(ticks: AxisTick[], labelWidth: number): boolean {
+  const boxes = ticks
+    .map((tick) => {
+      const center = (tick.x / 100) * AXIS_FLOOR_PLOT_PX;
+      const left =
+        tick.anchor === 'start'
+          ? center
+          : tick.anchor === 'end'
+            ? center - labelWidth
+            : center - labelWidth / 2;
+      return { left, right: left + labelWidth };
+    })
+    .sort((a, b) => a.left - b.left);
+  for (let i = 1; i < boxes.length; i += 1) {
+    const previous = boxes[i - 1];
+    const box = boxes[i];
+    if (!previous || !box || box.left - previous.right < AXIS_MIN_GAP_PX) return false;
+  }
+  return true;
+}
+
+/** Edge ticks pin to the plot edges; interior ticks sit on bucket centers. */
+function axisTicks(buckets: AnalyticsBucket[], unit: 'hour' | 'day'): AxisTick[] {
+  if (buckets.length === 0) return [];
+  const count = buckets.length;
+  const labels = buckets.map((bucket) => axisLabel(bucket.start, unit));
+  const widest = Math.max(...labels.map((label) => label.length)) * AXIS_CHAR_PX;
+  const maxTicks = unit === 'hour' ? 3 : 4;
+  for (let wanted = Math.min(maxTicks, count); wanted > 1; wanted -= 1) {
+    const indexes = tickIndexes(count, wanted);
+    const ticks = indexes.map((index, position): AxisTick => {
+      const first = position === 0;
+      const last = position === indexes.length - 1;
+      return {
+        index,
+        x: first ? 0 : last ? 100 : ((index + 0.5) / count) * 100,
+        anchor: first ? 'start' : last ? 'end' : 'middle',
+        label: labels[index] ?? '',
+      };
+    });
+    if (ticksFit(ticks, widest)) return ticks;
+  }
+  return [{ index: 0, x: 0, anchor: 'start', label: labels[0] ?? '' }];
 }
 
 function tooltip(bucket: AnalyticsBucket, kind: AnalyticsKind): string {
@@ -288,14 +347,9 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
     );
   }
 
-  const ticks = tickIndexes(count, input.unit);
-  for (const index of ticks) {
-    const bucket = input.buckets[index];
-    if (!bucket) continue;
-    const center = index * width + width / 2;
-    const anchor = index === 0 ? 'start' : index === count - 1 ? 'end' : 'middle';
+  for (const tick of axisTicks(input.buckets, input.unit)) {
     parts.push(
-      `<text x="${pct(center)}" y="${AXIS_LABEL_Y}" text-anchor="${anchor}" class="fill-muted font-mono" font-size="14">${escapeXml(axisLabel(bucket.start, input.unit))}</text>`,
+      `<text data-axis-tick="${tick.index}" x="${pct(tick.x)}" y="${AXIS_LABEL_Y}" text-anchor="${tick.anchor}" class="fill-muted font-mono" font-size="14">${escapeXml(tick.label)}</text>`,
     );
   }
 
