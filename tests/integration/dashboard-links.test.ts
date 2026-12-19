@@ -117,7 +117,8 @@ describe('GET /dashboard empty state', () => {
     expect(submit).toContain('type="submit"');
     expect(submit).not.toContain('disabled');
     const loading = response.body.match(/<div[^>]*id="links-loading"[^>]*>/)?.[0] ?? '';
-    expect(loading).toContain('hidden');
+    const loadingClasses = loading.match(/class="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
+    expect(loadingClasses).toContain('hidden');
   });
 });
 
