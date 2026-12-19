@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../../src/config.js';
 
 function read(path: string): string {
   return readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -32,6 +33,7 @@ interface ComposeVolumeMount {
 interface ComposeService {
   ports?: ComposePort[];
   volumes?: ComposeVolumeMount[];
+  environment?: Record<string, string>;
   restart?: string;
   healthcheck?: { test: string[] };
 }
@@ -51,10 +53,11 @@ function composeAvailable(): boolean {
 }
 
 // --env-file /dev/null ignores any developer .env so the defaults are what is checked.
-function composeConfig(): ComposeConfig {
+function composeConfig(env: NodeJS.ProcessEnv = process.env): ComposeConfig {
   const output = execFileSync('docker', ['compose', '--env-file', '/dev/null', 'config', '--format', 'json'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
+    env,
   });
   return JSON.parse(output) as ComposeConfig;
 }
@@ -96,6 +99,17 @@ describe('docker compose stack', () => {
     expect(healthcheck).toContain('/healthz');
     expect(healthcheck).toContain('status === 200');
   });
+
+  it.skipIf(!hasCompose)('forwards DEV_AUTH so the production guard can refuse it', { timeout: 30_000 }, () => {
+    const unset = { ...process.env };
+    delete unset.DEV_AUTH;
+    expect(composeConfig(unset).services.app?.environment?.DEV_AUTH).toBe('0');
+
+    const enabled = composeConfig({ ...process.env, DEV_AUTH: '1' }).services.app?.environment ?? {};
+    expect(enabled.NODE_ENV).toBe('production');
+    expect(enabled.DEV_AUTH).toBe('1');
+    expect(() => loadConfig(enabled)).toThrow('DEV_AUTH is not allowed in production');
+  });
 });
 
 describe('compose file contract', () => {
@@ -105,6 +119,10 @@ describe('compose file contract', () => {
 
   it('mounts app_data at /data', () => {
     expect(composeFile).toContain('app_data:/data');
+  });
+
+  it('forwards DEV_AUTH with a production-safe default', () => {
+    expect(composeFile).toMatch(/^\s+DEV_AUTH: \$\{DEV_AUTH:-0\}$/m);
   });
 });
 

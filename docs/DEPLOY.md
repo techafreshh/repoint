@@ -49,9 +49,13 @@ docker compose config --quiet
 
 - `BASE_URL=https://repoint.techa.pro`
 - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from the OAuth app
-- `DEV_AUTH=0` (production refuses to boot with the dev login enabled)
+- `DEV_AUTH=0` - Compose forwards it and the app refuses to boot when it is
+  enabled
 - optionally `FREE_LINK_LIMIT`, `FREE_REPOINT_LIMIT`, `RETENTION_DAYS` and
   `CREATE_RATE_LIMIT`
+
+A stray `DEV_AUTH=1` in `.env` stops `docker compose up` with
+`DEV_AUTH is not allowed in production` instead of being silently ignored.
 
 Production refuses to boot without `SESSION_SECRET` and `IP_HASH_SECRET`.
 Both must be set explicitly: an invented per-process secret silently resets
