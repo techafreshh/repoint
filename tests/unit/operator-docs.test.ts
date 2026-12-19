@@ -49,6 +49,15 @@ function referencedPaths(text: string): string[] {
   return [...paths];
 }
 
+/** The body of one `## ` section, without its heading. */
+function docSection(markdown: string, heading: string): string {
+  const match = new RegExp(`^## ${heading}$`, 'm').exec(markdown);
+  if (match === null) throw new Error(`missing "## ${heading}" section`);
+  const rest = markdown.slice(match.index + match[0].length);
+  const end = rest.search(/^## /m);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
 describe('operator docs', () => {
   it.each(REQUIRED_LITERALS)('$file contains the required literals', ({ text, literals }) => {
     for (const literal of literals) expect(text).toContain(literal);
@@ -62,6 +71,13 @@ describe('operator docs', () => {
   it('every repo path the operator docs reference exists', () => {
     const missing = OPERATOR_DOCS.flatMap(referencedPaths).filter((path) => !existsSync(new URL(`../../${path}`, import.meta.url)));
     expect(missing).toEqual([]);
+  });
+
+  it('RUNBOOK.md names a real abuse contact channel', () => {
+    const abuse = docSection(RUNBOOK, 'Abuse contact');
+    expect(abuse).toContain('operator');
+    expect(abuse).toContain('https://github.com/techafreshh/repoint/issues');
+    expect(abuse).toContain('abuse: <slug>');
   });
 });
 

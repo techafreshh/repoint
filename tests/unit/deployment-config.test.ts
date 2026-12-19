@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -134,7 +135,6 @@ describe('.env.example', () => {
     'FREE_REPOINT_LIMIT',
     'TRUST_PROXY',
     'DEV_AUTH',
-    'ADMIN_GITHUB_LOGINS',
   ];
 
   function entries(): [string, string][] {
@@ -186,7 +186,52 @@ function envNamesInSection(markdown: string, heading: string): string[] {
   return [...new Set(names)].sort();
 }
 
+function tsFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return tsFiles(path);
+    return entry.isFile() && entry.name.endsWith('.ts') ? [path] : [];
+  });
+}
+
+/** Names declared in .env.example; a commented `# NAME=` still counts as documented. */
+function documentedEnvNames(): string[] {
+  return [...new Set([...envExample.matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]))]
+    .filter((name): name is string => name !== undefined)
+    .sort();
+}
+
 describe('environment documentation', () => {
+  const documented = documentedEnvNames();
+  const sourceText = [...tsFiles(join(REPO_ROOT, 'src')), ...tsFiles(join(REPO_ROOT, 'scripts'))]
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+
+  it('reads every documented variable in src/ or scripts/', () => {
+    // Guard against a vacuous pass: the scan must see a known variable.
+    expect(documented).toContain('DATABASE_PATH');
+    for (const name of documented) expect(new RegExp(`\\b${name}\\b`).test(sourceText), name).toBe(true);
+  });
+
+  it('interpolates only documented variables in docker-compose.yml', () => {
+    const interpolated = [
+      ...new Set([...composeFile.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map((match) => match[1])),
+    ].filter((name): name is string => name !== undefined);
+    expect(interpolated.length).toBeGreaterThan(0);
+    expect(interpolated.filter((name) => !documented.includes(name))).toEqual([]);
+  });
+
+  it('keeps the README and AGENTS environment lists in step with .env.example', () => {
+    const sections = [
+      envNamesInSection(README, 'Environment'),
+      envNamesInSection(AGENTS, 'Environment and secrets'),
+    ];
+    for (const names of sections) {
+      expect(names.filter((name) => !documented.includes(name))).toEqual([]);
+      expect(names).toEqual(expect.arrayContaining(documented.filter((name) => name !== 'NODE_ENV')));
+    }
+  });
+
   it('AGENTS.md names every environment variable README documents', () => {
     expect(envNamesInSection(AGENTS, 'Environment and secrets')).toEqual(
       envNamesInSection(README, 'Environment'),

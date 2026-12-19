@@ -19,7 +19,6 @@ const envSchema = z.object({
   RETENTION_DAYS: z.coerce.number().int().positive().default(30),
   FREE_LINK_LIMIT: z.coerce.number().int().nonnegative().default(1),
   FREE_REPOINT_LIMIT: z.coerce.number().int().nonnegative().default(3),
-  ADMIN_GITHUB_LOGINS: z.string().default(''),
 });
 
 export interface Config {
@@ -38,7 +37,6 @@ export interface Config {
   retentionDays: number;
   freeLinkLimit: number;
   freeRepointLimit: number;
-  adminGithubLogins: string[];
 }
 
 // A clean clone must boot without a .env, but no secret value belongs in source.
@@ -122,7 +120,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     retentionDays: data.RETENTION_DAYS,
     freeLinkLimit: data.FREE_LINK_LIMIT,
     freeRepointLimit: data.FREE_REPOINT_LIMIT,
-    adminGithubLogins: data.ADMIN_GITHUB_LOGINS.split(',').map((login) => login.trim()).filter(Boolean),
   };
 }
 

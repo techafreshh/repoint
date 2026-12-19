@@ -107,7 +107,7 @@ Names only - values are never committed. See `.env.example`:
 `DATABASE_PATH`, `BASE_URL`, `PORT`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
 `SESSION_SECRET`, `IP_HASH_SECRET`, `RETENTION_DAYS`, `FREE_LINK_LIMIT`,
 `FREE_REPOINT_LIMIT`, `CREATE_RATE_LIMIT`, `DEV_AUTH`, `LOADTEST_SKIP_HITS`,
-`TRUST_PROXY`, `ADMIN_GITHUB_LOGINS`.
+`TRUST_PROXY`.
 
 `SESSION_SECRET` and `IP_HASH_SECRET` are required when `NODE_ENV=production`;
 development and test fall back to ephemeral per-process secrets so a clean

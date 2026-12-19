@@ -360,7 +360,6 @@ Rejected: Postgres/MySQL (no need at this scale), a frontend SPA framework (dash
 | `FREE_REPOINT_LIMIT` | Repoints per link | `3` |
 | `TRUST_PROXY` | Behind Caddy | `1` |
 | `DEV_AUTH` | Local dev login bypass | `0` |
-| `ADMIN_GITHUB_LOGINS` | Operator escape hatch | empty |
 
 ### 9.3 Privacy
 
