@@ -7,6 +7,7 @@ import {
   resetLinkLimit,
   resetRepoints,
   type AdminLinkRow,
+  type LoginCandidate,
 } from '../src/links/admin.js';
 
 const USAGE = `Usage: npm run admin -- <command> [options]
@@ -75,6 +76,11 @@ function linkJson(link: AdminLinkRow): Record<string, unknown> {
   };
 }
 
+function ambiguousLoginMessage(login: string, candidates: LoginCandidate[]): string {
+  const accounts = candidates.map((c) => `id ${c.id} (${c.login})`).join(', ');
+  return `ambiguous login "${login}": matches ${candidates.length} accounts (${accounts})`;
+}
+
 function runCommand(db: Db, parsed: ParsedCommand): number {
   if (parsed.command === 'list-links') {
     const outcome = listLinksForAdmin(
@@ -83,6 +89,10 @@ function runCommand(db: Db, parsed: ParsedCommand): number {
     );
     if (outcome.status === 'unknown_login') {
       console.error(`unknown login: ${parsed.userLogin}`);
+      return 1;
+    }
+    if (outcome.status === 'ambiguous_login') {
+      console.error(ambiguousLoginMessage(outcome.login, outcome.candidates));
       return 1;
     }
     for (const link of outcome.links) console.log(JSON.stringify(linkJson(link)));
@@ -108,6 +118,10 @@ function runCommand(db: Db, parsed: ParsedCommand): number {
   const outcome = resetLinkLimit(db, parsed.argument);
   if (outcome.status === 'unknown_login') {
     console.error(`unknown login: ${parsed.argument}`);
+    return 1;
+  }
+  if (outcome.status === 'ambiguous_login') {
+    console.error(`${ambiguousLoginMessage(outcome.login, outcome.candidates)}; nothing was changed`);
     return 1;
   }
   console.log(

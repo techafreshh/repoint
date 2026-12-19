@@ -14,24 +14,46 @@ export interface AdminLinkRow {
   expiresAt: string | null;
 }
 
+export interface LoginCandidate {
+  id: number;
+  login: string;
+}
+
+export type AmbiguousLoginOutcome = {
+  status: 'ambiguous_login';
+  login: string;
+  candidates: LoginCandidate[];
+};
+
+type LoginResolution =
+  | { status: 'resolved'; user: LoginCandidate }
+  | { status: 'unknown' }
+  | { status: 'ambiguous'; login: string; candidates: LoginCandidate[] };
+
+/**
+ * GitHub logins are mutable and case-insensitive, so a reassignment can leave
+ * two local rows sharing one. Never pick one silently: the lowest-id row used
+ * to win, which made an operator reset target the wrong account. users.login
+ * therefore has no UNIQUE constraint; a sign-in must still be able to claim a
+ * login a stale row has not released yet.
+ */
+function resolveLogin(db: Db, login: string): LoginResolution {
+  const rows = db
+    .prepare('SELECT id, login FROM users WHERE login = ? COLLATE NOCASE ORDER BY id')
+    .all(login) as LoginCandidate[];
+  const [first, ...rest] = rows;
+  if (first === undefined) return { status: 'unknown' };
+  if (rest.length > 0) return { status: 'ambiguous', login, candidates: rows };
+  return { status: 'resolved', user: first };
+}
+
 export type ListLinksForAdminOutcome =
   | { status: 'ok'; links: AdminLinkRow[] }
-  | { status: 'unknown_login' };
+  | { status: 'unknown_login' }
+  | AmbiguousLoginOutcome;
 
 export interface ListLinksForAdminInput {
   userLogin?: string;
-}
-
-interface UserIdRow {
-  id: number;
-}
-
-/** GitHub logins are case-insensitive; the lowest id wins if duplicates exist. */
-function findUserIdByLogin(db: Db, login: string): number | undefined {
-  const row = db
-    .prepare('SELECT id FROM users WHERE login = ? COLLATE NOCASE ORDER BY id LIMIT 1')
-    .get(login) as UserIdRow | undefined;
-  return row?.id;
 }
 
 /**
@@ -42,8 +64,19 @@ export function listLinksForAdmin(
   db: Db,
   input: ListLinksForAdminInput = {},
 ): ListLinksForAdminOutcome {
-  const userId = input.userLogin === undefined ? null : findUserIdByLogin(db, input.userLogin);
-  if (input.userLogin !== undefined && userId === undefined) return { status: 'unknown_login' };
+  let userId: number | null = null;
+  if (input.userLogin !== undefined) {
+    const resolution = resolveLogin(db, input.userLogin);
+    if (resolution.status === 'unknown') return { status: 'unknown_login' };
+    if (resolution.status === 'ambiguous') {
+      return {
+        status: 'ambiguous_login',
+        login: resolution.login,
+        candidates: resolution.candidates,
+      };
+    }
+    userId = resolution.user.id;
+  }
 
   const rows = db
     .prepare(
@@ -105,7 +138,8 @@ export type ResetLinkLimitOutcome =
       newOverride: number;
       activeLinks: number;
     }
-  | { status: 'unknown_login' };
+  | { status: 'unknown_login' }
+  | AmbiguousLoginOutcome;
 
 interface LimitUserRow {
   id: number;
@@ -120,13 +154,18 @@ interface LimitUserRow {
  */
 export function resetLinkLimit(db: Db, login: string): ResetLinkLimitOutcome {
   const reset = db.transaction((): ResetLinkLimitOutcome => {
+    const resolution = resolveLogin(db, login);
+    if (resolution.status === 'unknown') return { status: 'unknown_login' };
+    if (resolution.status === 'ambiguous') {
+      return {
+        status: 'ambiguous_login',
+        login: resolution.login,
+        candidates: resolution.candidates,
+      };
+    }
     const user = db
-      .prepare(
-        `SELECT id, login, link_limit_override AS override FROM users
-         WHERE login = ? COLLATE NOCASE ORDER BY id LIMIT 1`,
-      )
-      .get(login) as LimitUserRow | undefined;
-    if (!user) return { status: 'unknown_login' };
+      .prepare('SELECT id, login, link_limit_override AS override FROM users WHERE id = ?')
+      .get(resolution.user.id) as LimitUserRow;
 
     const { count: activeLinks } = db
       .prepare('SELECT COUNT(*) AS count FROM links WHERE user_id = ? AND deleted_at IS NULL')

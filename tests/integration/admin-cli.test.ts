@@ -129,6 +129,14 @@ function linkOverride(login: string): number | null {
   ).override;
 }
 
+function overrideById(id: number): number | null {
+  return (
+    db.prepare('SELECT link_limit_override AS override FROM users WHERE id = ?').get(id) as {
+      override: number | null;
+    }
+  ).override;
+}
+
 function deletedAtBySlug(): Array<{ slug: string; deletedAt: string | null }> {
   return db
     .prepare('SELECT slug, deleted_at AS deletedAt FROM links ORDER BY id')
@@ -300,6 +308,47 @@ describe('admin CLI reset-limit', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('unknown login');
     expect(events('admin_reset_limit')).toHaveLength(0);
+  });
+});
+
+describe('admin CLI ambiguous login', () => {
+  it.each(['alice', 'ALICE'])('refuses list-links when a second account holds %s', (login) => {
+    const duplicateId = seedUser('gh-alice-2', login);
+
+    const result = runAdmin('list-links', '--user', 'alice');
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('ambiguous login');
+    expect(result.stderr).toContain(`id ${aliceId}`);
+    expect(result.stderr).toContain(`id ${duplicateId}`);
+    expect(result.stderr.indexOf(`id ${aliceId}`)).toBeLessThan(
+      result.stderr.indexOf(`id ${duplicateId}`),
+    );
+  });
+
+  it('refuses reset-limit and changes neither account', () => {
+    const duplicateId = seedUser('gh-alice-2', 'Alice');
+
+    const result = runAdmin('reset-limit', 'alice');
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('ambiguous login');
+    expect(result.stderr).toContain(`id ${aliceId}`);
+    expect(result.stderr).toContain(`id ${duplicateId}`);
+    expect(overrideById(aliceId)).toBeNull();
+    expect(overrideById(duplicateId)).toBeNull();
+    expect(events('admin_reset_limit')).toHaveLength(0);
+  });
+
+  it('still resolves an unrelated login while another is ambiguous', () => {
+    seedUser('gh-alice-2', 'alice');
+
+    const result = runAdmin('reset-limit', 'bob');
+
+    expect(result.status).toBe(0);
+    expect(overrideById(bobId)).toBe(-1);
   });
 });
 
