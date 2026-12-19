@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
-import { sendRateLimited, type RateLimits } from '../security/rate-limit.js';
+import { formatRetryWindow, sendRateLimited, type RateLimits } from '../security/rate-limit.js';
 import { renderView } from '../views/render.js';
 import {
   buildAuthorizeUrl,
@@ -51,9 +51,9 @@ function callbackUrl(config: Config): string {
   return `${config.baseUrl}/auth/github/callback`;
 }
 
-function loginPage(deps: AuthDeps, error: LoginError | null = null): string {
+function loginPage(deps: AuthDeps, error: LoginError | null = null, pageTitle?: string): string {
   return renderView('login', {
-    title: error ? 'Sign-in failed - Repoint' : 'Sign in - Repoint',
+    title: pageTitle ?? (error ? 'Sign-in failed - Repoint' : 'Sign in - Repoint'),
     signedIn: false,
     user: null,
     devAuth: deps.config.devAuth,
@@ -61,6 +61,18 @@ function loginPage(deps: AuthDeps, error: LoginError | null = null): string {
     oauthConfigured: oauthConfigured(deps.config),
     error,
   });
+}
+
+/** Sign-in navigation is browser-facing, so its 429 is the sign-in card, not bare JSON. */
+function rateLimitedLoginPage(deps: AuthDeps, retryAfterSeconds: number): string {
+  return loginPage(
+    deps,
+    {
+      title: 'Too many sign-in attempts',
+      detail: `The sign-in rate limit is reached. Try again in ${formatRetryWindow(retryAfterSeconds)}.`,
+    },
+    'Too many sign-in attempts - Repoint',
+  );
 }
 
 function secureCookie(request: FastifyRequest, config: Config): boolean {
@@ -88,7 +100,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
 
   app.get('/auth/github', async (request, reply) => {
     const limit = deps.limits.authAttempt(request.ip);
-    if (!limit.allowed) return sendRateLimited(reply, limit);
+    if (!limit.allowed) {
+      return sendRateLimited(reply, limit, {
+        html: rateLimitedLoginPage(deps, limit.retryAfterSeconds),
+      });
+    }
 
     const state = randomBytes(32).toString('base64url');
     reply.setCookie(OAUTH_STATE_COOKIE, state, {
@@ -114,7 +130,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
 
   app.get('/auth/github/callback', async (request, reply) => {
     const limit = deps.limits.authAttempt(request.ip);
-    if (!limit.allowed) return sendRateLimited(reply, limit);
+    if (!limit.allowed) {
+      return sendRateLimited(reply, limit, {
+        html: rateLimitedLoginPage(deps, limit.retryAfterSeconds),
+      });
+    }
 
     // Single-use: the state cookie is cleared on every callback outcome.
     reply.clearCookie(OAUTH_STATE_COOKIE, { path: OAUTH_STATE_PATH });

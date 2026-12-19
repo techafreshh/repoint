@@ -147,7 +147,8 @@ describe('auth attempt limit', () => {
       }
       const limited = await attempt('203.0.113.7');
       expect(limited.statusCode).toBe(429);
-      expect(limited.json()).toEqual({ error: 'rate_limited' });
+      expect(limited.headers['content-type']).toContain('text/html');
+      expect(limited.body).toContain('Too many sign-in attempts');
       expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
 
       const serialized = `${limited.body} ${JSON.stringify(limited.headers)}`;

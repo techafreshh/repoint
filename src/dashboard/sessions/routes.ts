@@ -10,8 +10,8 @@ import {
   SESSION_COOKIE,
   type ResolvedSession,
 } from '../../auth/session.js';
-import { sendRateLimited, type RateLimits } from '../../security/rate-limit.js';
-import { renderDashboardPage } from '../../views/render.js';
+import { formatRetryWindow, sendRateLimited, type RateLimits } from '../../security/rate-limit.js';
+import { renderDashboardPage, renderView } from '../../views/render.js';
 import { shellModel, type ShellDeps } from '../shell.js';
 import { toSessionsViewModel, type SessionsNotice } from './view-model.js';
 
@@ -23,6 +23,24 @@ const sessionParams = z.object({ id: z.string().regex(/^[0-9a-f]{64}$/) });
 
 interface SessionRouteDeps extends ShellDeps {
   limits: RateLimits;
+}
+
+/** Form callers get a real page with navigation; the JSON 429 stays for API clients. */
+function rateLimitedPage(
+  deps: SessionRouteDeps,
+  session: ResolvedSession | null,
+  retryAfterSeconds: number,
+): string {
+  return renderView('error', {
+    ...shellModel(session, deps, 'sessions'),
+    title: 'Too many requests - Repoint',
+    status: 429,
+    heading: 'Too many requests',
+    message: `You've made too many session changes. The rate limit resets in ${formatRetryWindow(retryAfterSeconds)}.`,
+    action: session
+      ? { href: '/account/sessions', label: 'Back to sessions' }
+      : { href: '/login', label: 'Sign in' },
+  });
 }
 
 /**
@@ -39,7 +57,9 @@ function limitSessionMutation(
   const limit = session
     ? deps.limits.sessionMutationByAccount(session.user.id)
     : deps.limits.sessionMutationByAddress(request.ip);
-  return limit.allowed ? null : sendRateLimited(reply, limit);
+  return limit.allowed
+    ? null
+    : sendRateLimited(reply, limit, { html: rateLimitedPage(deps, session, limit.retryAfterSeconds) });
 }
 
 /** Every answer here is per-caller state: never let a proxy or browser cache it. */
