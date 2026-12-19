@@ -216,7 +216,7 @@ describe('GET /dashboard populated state', () => {
 
 describe('GET /dashboard list failure', () => {
   it('keeps the page and create form, and shows the error alert', async () => {
-    // Last in the file: it breaks the hits table the list query reads.
+    // Safe to break hits here: beforeEach gives every test its own migrated database.
     db.exec('DROP TABLE hits');
     const response = await dashboard(await devCookie());
     expect(response.statusCode).toBe(200);
