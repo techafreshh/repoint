@@ -9,12 +9,15 @@ import { createSession } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
+import type { CheckFn } from '../../src/health/types.js';
 import { fetchCsrfToken } from '../helpers/csrf.js';
 
 let dir: string;
 let db: Db;
 let app: FastifyInstance;
 let config: Config;
+let healthCalls: string[];
+let healthResult: { status: 'ok' | 'warn' | 'error'; detail: string };
 
 function testConfig(databasePath: string): Config {
   return loadConfig({
@@ -63,12 +66,33 @@ function storedLink(slug: string): { slug: string; expiresAt: string | null } | 
     | undefined;
 }
 
+function targetRow(slug: string): {
+  healthStatus: string | null;
+  healthDetail: string | null;
+  checkedAt: string | null;
+} {
+  return db
+    .prepare(
+      `SELECT t.health_status AS healthStatus, t.health_detail AS healthDetail,
+              t.health_checked_at AS checkedAt
+       FROM link_targets t JOIN links l ON l.id = t.link_id
+       WHERE l.slug = ? AND t.version = 1`,
+    )
+    .get(slug) as { healthStatus: string | null; healthDetail: string | null; checkedAt: string | null };
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-create-'));
   db = openDb(join(dir, 'test.db'));
   migrate(db);
   config = testConfig(join(dir, 'test.db'));
-  app = await buildApp({ config, db });
+  healthCalls = [];
+  healthResult = { status: 'ok', detail: 'reachable' };
+  const checkTarget: CheckFn = async (url) => {
+    healthCalls.push(url);
+    return healthResult;
+  };
+  app = await buildApp({ config, db, checkTarget });
 });
 
 afterEach(async () => {
@@ -159,6 +183,81 @@ describe('link creation acceptance', () => {
     const response = await post(cookie, { slug: 'second-link', targetUrl: 'https://example.com/b' });
     expect(response.statusCode).toBe(409);
     expect(response.json()).toEqual({ error: 'free_link_limit' });
+  });
+});
+
+describe('initial target health', () => {
+  it('probes the first target once and stores the outcome on v1', async () => {
+    healthResult = { status: 'warn', detail: 'login required (example.com)' };
+    const cookie = await devCookie();
+
+    const response = await post(cookie, {
+      slug: 'acme-demo',
+      targetUrl: 'https://example.com/demo',
+    });
+    expect(response.statusCode).toBe(201);
+    expect(healthCalls).toEqual(['https://example.com/demo']);
+
+    const target = targetRow('acme-demo');
+    expect(target.healthStatus).toBe('warn');
+    expect(target.healthDetail).toBe('login required (example.com)');
+    expect(target.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+
+    const dashboard = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
+    expect(dashboard.body).toContain('>warn<');
+    expect(dashboard.body).not.toContain('>unknown<');
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: '/links/acme-demo',
+      headers: { cookie },
+    });
+    expect(detail.body).toContain('>warn<');
+    expect(detail.body).toContain('login required (example.com)');
+  });
+
+  it('creates the link even when the probe errors', async () => {
+    healthResult = { status: 'error', detail: 'unreachable: ECONNREFUSED' };
+
+    const response = await post(await devCookie(), {
+      slug: 'acme-demo',
+      targetUrl: 'https://example.com/down',
+    });
+    expect(response.statusCode).toBe(201);
+    expect(targetRow('acme-demo')).toMatchObject({
+      healthStatus: 'error',
+      healthDetail: 'unreachable: ECONNREFUSED',
+    });
+  });
+
+  it('probes the serialized target the redirect will use', async () => {
+    const response = await post(await devCookie(), {
+      slug: 'emoji',
+      targetUrl: 'https://example.com/😀',
+    });
+    expect(response.statusCode).toBe(201);
+    expect(healthCalls).toEqual(['https://example.com/%F0%9F%98%80']);
+  });
+
+  it('does not probe a create rejected by the slug or the plan limit', async () => {
+    const cookie = await devCookie();
+    expect(
+      (await post(cookie, { slug: 'acme-demo', targetUrl: 'https://example.com/a' })).statusCode,
+    ).toBe(201);
+    healthCalls = [];
+
+    const duplicate = await post(cookie, { slug: 'ACME-DEMO', targetUrl: 'https://example.com/b' });
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.json()).toEqual({ error: 'slug_taken' });
+
+    const overLimit = await post(cookie, {
+      slug: 'second-link',
+      targetUrl: 'https://example.com/c',
+    });
+    expect(overLimit.statusCode).toBe(409);
+    expect(overLimit.json()).toEqual({ error: 'free_link_limit' });
+
+    expect(healthCalls).toEqual([]);
   });
 });
 

@@ -1,9 +1,15 @@
 import type { Db } from '../db/client.js';
+import { checkTarget } from '../health/checker.js';
+import { storeHealthResult } from '../health/store.js';
+import type { CheckFn } from '../health/types.js';
 import { HUMAN_HIT_SQL } from '../hits/metrics.js';
 import { assertCanCreateLink, planForUser, repointAllowance } from './limits.js';
 import { generateSlug } from './slug.js';
 
 const MAX_GENERATED_SLUG_ATTEMPTS = 5;
+// Creation is the first action and must stay responsive; the daily re-check
+// still uses the checker's longer default for targets that are merely slow.
+const INITIAL_TARGET_CHECK_TIMEOUT_MS = 5_000;
 
 export class SlugTakenError extends Error {
   constructor(slug: string) {
@@ -47,6 +53,13 @@ export interface CreateLinkInput {
   baseUrl: string;
   repointLimit: number;
   freeLinkLimit: number;
+  /** Test seam; production uses the real checker. */
+  check?: CheckFn;
+}
+
+interface InsertedLink {
+  link: CreatedLink;
+  targetId: number;
 }
 
 interface LinkRow {
@@ -72,8 +85,8 @@ function isUniqueViolation(error: unknown): boolean {
  * pre-check is NOCASE because legacy rows may hold mixed case even though new
  * slugs are stored lowercase; the unique index remains the final authority.
  */
-export function createLink(db: Db, input: CreateLinkInput): CreatedLink {
-  const insert = db.transaction((slug: string) => {
+function insertLink(db: Db, input: CreateLinkInput): InsertedLink {
+  const insert = db.transaction((slug: string): number => {
     const existing = db
       .prepare('SELECT id FROM links WHERE slug = ? COLLATE NOCASE')
       .get(slug);
@@ -98,6 +111,7 @@ export function createLink(db: Db, input: CreateLinkInput): CreatedLink {
       )
       .get(link.id, input.targetUrl, input.userId) as { id: number };
     db.prepare('UPDATE links SET active_target_id = ? WHERE id = ?').run(target.id, link.id);
+    return target.id;
   });
 
   // A generated collision is invisible to the caller, so retry it; an
@@ -105,13 +119,16 @@ export function createLink(db: Db, input: CreateLinkInput): CreatedLink {
   for (let attempt = 1; ; attempt += 1) {
     const slug = input.slug ?? generateSlug();
     try {
-      insert(slug);
+      const targetId = insert(slug);
       return {
-        slug,
-        shortUrl: `${input.baseUrl}/${slug}`,
-        activeTarget: { version: 1, url: input.targetUrl },
-        repointsRemaining: repointAllowance(planForUser(db, input.userId), 0, input.repointLimit)
-          .remaining,
+        link: {
+          slug,
+          shortUrl: `${input.baseUrl}/${slug}`,
+          activeTarget: { version: 1, url: input.targetUrl },
+          repointsRemaining: repointAllowance(planForUser(db, input.userId), 0, input.repointLimit)
+            .remaining,
+        },
+        targetId,
       };
     } catch (error) {
       const retryable =
@@ -121,6 +138,21 @@ export function createLink(db: Db, input: CreateLinkInput): CreatedLink {
       if (!retryable) throw error;
     }
   }
+}
+
+/**
+ * Creates the link, then records one real health outcome for its first target.
+ * The probe runs after the insert commits so a slow target never holds the
+ * write lock, and its outcome never gates the create: warn and error are
+ * stored and rendered like any other state.
+ */
+export async function createLink(db: Db, input: CreateLinkInput): Promise<CreatedLink> {
+  const { link, targetId } = insertLink(db, input);
+  const health = await (input.check ?? checkTarget)(input.targetUrl, {
+    timeoutMs: INITIAL_TARGET_CHECK_TIMEOUT_MS,
+  });
+  storeHealthResult(db, targetId, health);
+  return link;
 }
 
 export function listLinks(db: Db, userId: number, repointLimit: number): LinkSummary[] {

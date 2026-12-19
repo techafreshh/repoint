@@ -103,7 +103,11 @@ beforeEach(async () => {
   db = openDb(join(dir, 'test.db'));
   migrate(db);
   config = testConfig(join(dir, 'test.db'));
-  app = await buildApp({ config, db });
+  app = await buildApp({
+    config,
+    db,
+    checkTarget: async () => ({ status: 'ok', detail: 'reachable' }),
+  });
 });
 
 afterEach(async () => {
@@ -194,6 +198,10 @@ describe('GET /dashboard populated state', () => {
     await createLink(cookie, 'acme-demo');
     const { targetId } = linkIds('acme-demo');
 
+    // A pre-fix row has no health outcome; the boot re-check fills it later.
+    db.prepare(
+      'UPDATE link_targets SET health_status = NULL, health_detail = NULL, health_checked_at = NULL WHERE id = ?',
+    ).run(targetId);
     const unknown = rowFor((await dashboard(cookie)).body, 'acme-demo');
     expect(unknown).toContain('>unknown<');
     expect(unknown).not.toContain('badge-ok');

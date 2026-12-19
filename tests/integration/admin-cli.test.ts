@@ -135,14 +135,15 @@ function deletedAtBySlug(): Array<{ slug: string; deletedAt: string | null }> {
     .all() as Array<{ slug: string; deletedAt: string | null }>;
 }
 
-function createAliceLink(targetUrl: string): void {
-  createLink(db, {
+async function createAliceLink(targetUrl: string): Promise<void> {
+  await createLink(db, {
     userId: aliceId,
     targetUrl,
     expiresAt: null,
     baseUrl: 'http://localhost:3000',
     repointLimit: 3,
     freeLinkLimit: 1,
+    check: async () => ({ status: 'ok', detail: 'reachable' }),
   });
 }
 
@@ -265,8 +266,8 @@ describe('admin CLI reset-repoints', () => {
 });
 
 describe('admin CLI reset-limit', () => {
-  it('grants unlimited links, records the event and soft-deletes nothing', () => {
-    expect(() => createAliceLink('https://example.com/blocked')).toThrow(FreeLinkLimitError);
+  it('grants unlimited links, records the event and soft-deletes nothing', async () => {
+    await expect(createAliceLink('https://example.com/blocked')).rejects.toThrow(FreeLinkLimitError);
     const deletedBefore = deletedAtBySlug();
 
     const result = runAdmin('reset-limit', 'alice');
@@ -286,8 +287,8 @@ describe('admin CLI reset-limit', () => {
     });
 
     // The override is unlimited, not a one-slot bump: repeated creates work.
-    expect(() => createAliceLink('https://example.com/second')).not.toThrow();
-    expect(() => createAliceLink('https://example.com/third')).not.toThrow();
+    await createAliceLink('https://example.com/second');
+    await createAliceLink('https://example.com/third');
     const active = db
       .prepare('SELECT COUNT(*) AS count FROM links WHERE user_id = ? AND deleted_at IS NULL')
       .get(aliceId) as { count: number };
