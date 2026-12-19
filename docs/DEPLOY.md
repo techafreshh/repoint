@@ -15,6 +15,8 @@ CLI and abuse handling - live in [RUNBOOK.md](RUNBOOK.md).
   `https://repoint.techa.pro/auth/github/callback` (the app builds that URL
   from `BASE_URL` in `src/auth/routes.ts`).
 - **A checkout** of the repo on the VPS. The examples use `/srv/repoint`.
+- **Node.js >= 22.16** on the host to run `scripts/backup.sh` or
+  `scripts/restore.sh` outside the app image (`node:sqlite`).
 
 ## The stack
 

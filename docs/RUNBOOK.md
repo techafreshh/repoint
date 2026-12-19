@@ -91,8 +91,9 @@ the database file itself, as in the restore procedure below.
 
 `scripts/backup.sh` takes an online snapshot with SQLite's backup API (the app
 may keep serving), integrity-checks it, gzips it, writes a count manifest and
-prunes old files. `scripts/restore.sh` restores it. Both need Node.js >= 22.16
-with `node:sqlite`; the app image already pins 22.24.
+prunes old files. `scripts/restore.sh` restores it. Both scripts require
+Node.js >= 22.16 with `node:sqlite` (`sqlite.backup()` landed in 22.16); the app
+image already pins 22.24.
 
 Never put backups inside `app_data` - the backup script refuses a backup
 directory inside the database directory. The default is `<repo>/backups`.
