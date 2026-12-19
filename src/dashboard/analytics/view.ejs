@@ -36,7 +36,13 @@
   </div>
   <% } else { %>
   <%- include('summary', { summary: analytics.summary }) %>
-  <% if (analytics.filteredEmpty) { %>
+  <% if (analytics.rangeCapped) { %>
+  <div role="note" class="alert mt-3 border-border bg-surface-2 text-muted" data-analytics-range-capped>
+    <p class="font-medium text-ink">Showing the last year only</p>
+    <p class="mt-1">The dashboard link count covers every retained hit, while this summary covers only the capped range above. Choose an explicit date range or export the raw hits to see the rest.</p>
+  </div>
+  <% } %>
+  <% if (analytics.filteredEmpty && !analytics.rangeCapped) { %>
   <div role="status" class="alert mt-3 border-border bg-surface-2 text-muted" data-analytics-filtered-empty>
     <p class="font-medium text-ink">No clicks in this range</p>
     <p class="mt-1">This link has clicks outside the selected filters. Widen the date range or pick another target version.</p>

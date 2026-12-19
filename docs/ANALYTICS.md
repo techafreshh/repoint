@@ -86,7 +86,9 @@ the rest of the page keeps working. An offset-less timestamp is read as UTC,
 because the dashboard reads and writes UTC everywhere. Target versions are
 never pruned, so a link older than the cap defaults to its last year instead of
 failing its own validation - the default leaves a day of headroom for
-hand-typed date-only bounds, whose `to` covers its whole UTC day.
+hand-typed date-only bounds, whose `to` covers its whole UTC day. The default is
+therefore a window, not an all-time total: when it hides hits, the summary says
+`Showing the last year only` while the dashboard count stays all-time.
 
 The filter form pre-fills exact UTC instants in `datetime-local` controls, so
 re-applying it unchanged submits the same range it displayed.
@@ -106,25 +108,46 @@ empty.
 ## Reconciliation
 
 The chart and the summary come from the same buckets, and the dashboard list
-uses the same human predicate. For a link `L`, all three must agree:
+uses the same human predicate without a range clause. The summary reconciles
+against the raw log inside its range; the dashboard row is the all-time count:
 
 ```sql
--- Human clicks, the acceptance query (dashboard list and analytics summary)
+-- Human clicks inside the analytics range :from..:to (chart and summary)
+SELECT count(*) FROM hits
+WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 0
+  AND ts >= :from AND ts <= :to;
+
+-- Bot hits inside the range
+SELECT count(*) FROM hits
+WHERE link_id = L AND bot_name IS NOT NULL
+  AND ts >= :from AND ts <= :to;
+
+-- Duplicates inside the range
+SELECT count(*) FROM hits
+WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 1
+  AND ts >= :from AND ts <= :to;
+
+-- The dashboard link row: the same predicates, no range clause
 SELECT count(*) FROM hits
 WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 0;
-
--- Bot hits
-SELECT count(*) FROM hits
-WHERE link_id = L AND bot_name IS NOT NULL;
-
--- Duplicates
-SELECT count(*) FROM hits
-WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 1;
 ```
+
+The first three equal the rendered summary for the same range; the last equals
+the dashboard row's `Human clicks`. All four agree only while the range covers
+the whole retained log. The default analytics range is the data extent clamped
+to 366 days (`MAX_RANGE_DAYS`), while the dashboard row counts every retained
+human hit - so with `RETENTION_DAYS` above 365 a hit can sit outside the default
+window and the numbers legitimately differ. The analytics section then shows a
+`Showing the last year only` note explaining the two scopes and pointing at an
+explicit range or the raw export (the raw-hit table shares the capped default;
+export defaults to the full extent). An explicitly chosen range is not flagged:
+it is reconciled exactly as submitted.
 
 An integration test seeds a synthetic 10 human / 3 bot / 2 duplicate dataset and
 asserts the rendered summary, the dashboard row and the literal SQL above
-against each other.
+against each other. A second test ages one hit past the cap and proves the
+default summary is the bounded window (with the note), an explicit range around
+the old day matches the range-scoped SQL, and the dashboard row stays all-time.
 
 ## Retention
 
@@ -132,10 +155,12 @@ Hits are append-only; only the retention job removes rows. It runs once at
 boot and every 24 hours, deleting `hits` older than `RETENTION_DAYS` (default
 30, must be a positive integer). The cutoff is strict: a hit exactly
 `RETENTION_DAYS` old is kept. Links, target versions and events are never
-deleted, so a link's history survives its hits aging out. Each run logs a single
-JSON line with the deleted row count - `{"deleted":4}` - and nothing from the
-hit content (no user-agent, referer or visitor hash). An invalid
-`RETENTION_DAYS` stops the app at startup instead of defaulting.
+deleted, so a link's history survives its hits aging out. A retention window
+longer than the analytics range cap is explained by the page's
+`Showing the last year only` note - see [Reconciliation](#reconciliation).
+Each run logs a single JSON line with the deleted row count - `{"deleted":4}` -
+and nothing from the hit content (no user-agent, referer or visitor hash). An
+invalid `RETENTION_DAYS` stops the app at startup instead of defaulting.
 
 No IP address is stored anywhere - visitor identity is a truncated HMAC with a
 daily-rotated salt.

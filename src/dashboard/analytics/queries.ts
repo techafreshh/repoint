@@ -74,12 +74,16 @@ function toMs(values: (string | null)[]): number[] {
  * The clamp leaves one day of headroom for hand-typed date-only bounds: `to`
  * then expands to the end of its UTC day. The form itself pre-fills exact
  * instants, so re-applying it unchanged stays inside the extent.
+ *
+ * `capped` means a hit lies before the returned `from` - the window hides part
+ * of the hit log. It is not "the link is old": targets are never pruned, so an
+ * old link whose hits are all recent is not capped.
  */
 export function analyticsExtent(
   db: Db,
   linkId: number,
   now: Date = new Date(),
-): { from: string; to: string } {
+): { from: string; to: string; capped: boolean } {
   const hits = db
     .prepare('SELECT MIN(ts) AS first, MAX(ts) AS last FROM hits WHERE link_id = ?')
     .get(linkId) as ExtentRow;
@@ -90,10 +94,11 @@ export function analyticsExtent(
   const nowMs = now.getTime();
   const first = Math.min(nowMs, ...times);
   const last = Math.max(nowMs, ...times);
-  const capped = Math.max(first, last - (MAX_RANGE_DAYS - 1) * DAY_MS);
+  const windowStart = Math.max(first, last - (MAX_RANGE_DAYS - 1) * DAY_MS);
   return {
-    from: new Date(Math.min(capped, last - HOUR_MS)).toISOString(),
+    from: new Date(Math.min(windowStart, last - HOUR_MS)).toISOString(),
     to: new Date(last).toISOString(),
+    capped: hits.first !== null && Date.parse(hits.first) < windowStart,
   };
 }
 
