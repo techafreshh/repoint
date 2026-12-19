@@ -49,6 +49,8 @@ export interface RenderedChart {
   svg: string;
   yMax: number;
   yTicks: number[];
+  /** Widest y tick label in characters; the gutter must reserve at least this many `ch`. */
+  yAxisChars: number;
   series: ChartSeries[];
   markers: ChartMarker[];
   bucketCount: number;
@@ -188,6 +190,7 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
   const series = seriesFor(input.kind);
   const maxValue = Math.max(0, ...input.buckets.map((bucket) => stackTotal(bucket, input.kind)));
   const yMax = niceMax(maxValue);
+  const yTicks = [yMax, yMax / 2, 0];
   const y = (value: number): number => PLOT_BOTTOM - (value / yMax) * PLOT_HEIGHT;
   const width = count > 0 ? 100 / count : 100;
   const parts: string[] = [];
@@ -302,7 +305,8 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
   return {
     svg,
     yMax,
-    yTicks: [yMax, yMax / 2, 0],
+    yTicks,
+    yAxisChars: Math.max(...yTicks.map((tick) => String(tick).length)),
     series,
     markers,
     bucketCount: count,

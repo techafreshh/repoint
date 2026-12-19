@@ -10,10 +10,12 @@
 
   <div class="mt-4 flex min-w-0 gap-2">
     <div
-      class="mt-2 flex h-[202px] min-w-8 shrink-0 flex-col justify-between text-right font-mono text-sm leading-none text-muted"
+      class="mt-2 flex h-[202px] w-max min-w-8 shrink-0 flex-col justify-between text-right font-mono text-sm leading-none text-muted"
+      data-y-axis
+      data-y-axis-chars="<%= chart.yAxisChars %>"
       aria-hidden="true"
     >
-      <% chart.yTicks.forEach(function (tick) { %><span><%= tick %></span><% }); %>
+      <% chart.yTicks.forEach(function (tick) { %><span class="whitespace-nowrap"><%= tick %></span><% }); %>
     </div>
     <div class="min-w-0 flex-1"><%- chart.svg %></div>
   </div>

@@ -373,6 +373,31 @@ describe('analytics filters', () => {
     expect(response.body).toContain('id="target-history"');
     expect(response.body).not.toContain('data-analytics-chart');
   });
+
+  it('sizes the y-axis gutter for a five-digit maximum', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'tall-axis');
+    const row = db
+      .prepare(
+        `SELECT l.id AS linkId, t.id AS targetId
+         FROM links l JOIN link_targets t ON t.link_id = l.id WHERE l.slug = ?`,
+      )
+      .get('tall-axis') as { linkId: number; targetId: number };
+    const ts = new Date().toISOString();
+    const insert = db.prepare(
+      'INSERT INTO hits (link_id, target_id, ts, bot_name, is_duplicate) VALUES (?, ?, ?, NULL, 0)',
+    );
+    const seedHits = db.transaction((count: number) => {
+      for (let i = 0; i < count; i += 1) insert.run(row.linkId, row.targetId, ts);
+    });
+    seedHits(12_000);
+
+    const body = (await detail(cookie, 'tall-axis')).body;
+    expect(body).toContain('data-y-axis-chars="5"');
+    expect(body).toContain('w-max');
+    expect(body).toContain('>20000</span>');
+    expect(body).toContain('>10000</span>');
+  });
 });
 
 describe('analytics reconciliation', () => {
