@@ -106,6 +106,12 @@ describe('loadConfig', () => {
     expect(loadConfig({ NODE_ENV: 'test', SESSION_SECRET: '' }).sessionSecret).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('ignores the removed ADMIN_GITHUB_LOGINS setting', () => {
+    const withSetting = loadConfig({ NODE_ENV: 'test', ADMIN_GITHUB_LOGINS: 'alice,bob' });
+    expect(withSetting).toEqual(loadConfig({ NODE_ENV: 'test' }));
+    expect(Object.keys(withSetting)).not.toContain('adminGithubLogins');
+  });
+
   it('parses optional GitHub OAuth credentials', () => {
     const config = loadConfig({
       NODE_ENV: 'test',
