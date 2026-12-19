@@ -263,6 +263,10 @@ npm run admin -- reset-limit <github_login>
 - `reset-limit` grants one account unlimited active links and records an
   `admin_reset_limit` event.
 - An unknown slug or login prints a message to stderr and exits `1`.
+- An ambiguous login (two accounts sharing one GitHub login after a
+  reassignment) prints every matching account id to stderr and exits `1`
+  without changing anything; the stale account releases the login on its next
+  sign-in.
 
 When the database only exists in the Compose volume, run the CLI in a one-off
 container (requires `npm ci` once on the host so `tsx` exists in the mounted

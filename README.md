@@ -93,6 +93,10 @@ npm run admin -- reset-limit <github_login>
 - `reset-limit` grants one account unlimited active links and records an
   `admin_reset_limit` event. The override is operator-only and never appears in
   the web UI.
+- An ambiguous login (two accounts sharing one GitHub login after a
+  reassignment) prints every matching account id to stderr and exits `1`
+  without changing anything; the stale account releases the login on its next
+  sign-in.
 
 Every command validates its arguments; an unknown slug or login prints a
 message to stderr and exits `1`.
