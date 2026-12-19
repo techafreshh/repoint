@@ -308,9 +308,16 @@ describe('session mutation rate limit', () => {
     }
     const limited = await revokeOthers(current, csrf);
     expect(limited.statusCode).toBe(429);
-    expect(limited.json()).toEqual({ error: 'rate_limited' });
-    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    expect(limited.headers['content-type']).toContain('text/html');
     expect(limited.headers['cache-control']).toBe('no-store');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    expect(limited.body).toContain('Too many requests');
+    expect(limited.body).toContain('rate limit');
+    expect(limited.body).not.toContain('"error":"rate_limited"');
+    // The signed-in shell stays, with a way back to the page that 429'd.
+    expect(limited.body).toContain('Signed in as');
+    expect(limited.body).toContain('Sign out');
+    expect(limited.body).toContain('href="/account/sessions" class="btn btn-primary px-4">Back to sessions');
 
     const bobCookie = sessionCookieFor(insertUser('u2', 'bob'));
     expect((await revokeOthers(bobCookie, await fetchCsrfToken(app, bobCookie))).statusCode).toBe(302);
@@ -326,7 +333,11 @@ describe('session mutation rate limit', () => {
     }
     const limited = await anonymous();
     expect(limited.statusCode).toBe(429);
-    expect(limited.json()).toEqual({ error: 'rate_limited' });
+    expect(limited.headers['content-type']).toContain('text/html');
+    expect(limited.body).toContain('Too many requests');
+    expect(limited.body).not.toContain('"error":"rate_limited"');
+    expect(limited.body).toContain('Not signed in');
+    expect(limited.body).toContain('href="/login" class="btn btn-primary px-4">Sign in');
 
     expect((await app.inject({ method: 'GET', url: '/auth/github' })).statusCode).toBe(302);
 

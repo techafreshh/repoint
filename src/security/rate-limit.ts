@@ -148,11 +148,26 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   };
 }
 
+/** The 429 body: JSON stays the default, browser-facing routes pass a rendered page. */
+export interface RateLimitedBody {
+  html?: string;
+}
+
+/** Humanized window for page copy; the exact seconds stay in the Retry-After header. */
+export function formatRetryWindow(seconds: number): string {
+  if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'}`;
+  const minutes = Math.ceil(seconds / 60);
+  return `about ${minutes} minute${minutes === 1 ? '' : 's'}`;
+}
+
 /** The single 429 shape: no address, no bucket key, just the limit outcome. */
-export function sendRateLimited(reply: FastifyReply, result: RateLimitResult): FastifyReply {
-  return reply
-    .code(429)
-    .header('retry-after', String(result.retryAfterSeconds))
-    .header('cache-control', 'no-store')
-    .send({ error: 'rate_limited' });
+export function sendRateLimited(
+  reply: FastifyReply,
+  result: RateLimitResult,
+  body: RateLimitedBody = {},
+): FastifyReply {
+  reply.code(429).header('retry-after', String(result.retryAfterSeconds)).header('cache-control', 'no-store');
+  return body.html === undefined
+    ? reply.send({ error: 'rate_limited' })
+    : reply.type('text/html').send(body.html);
 }

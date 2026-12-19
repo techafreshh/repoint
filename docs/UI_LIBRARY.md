@@ -27,6 +27,7 @@ the components actually installed; `DESIGN.md` owns the visual contract.
 - QR downloads (issue #19): reuses the installed Preline button and dropdown styling for the `QR SVG` / `QR PNG` action group on dashboard rows and the link-detail summary. From `sm` up it is a plain anchor pair; below `sm` it is a native `<details>` disclosure with the Preline menu panel, driven by first-party `public/js/qr-actions.js` (busy state, blob download, `QR failed` toast). `qrcode` is a server-side encoder in `src/links/qr.ts`, not a UI library. No new library, no Preline JS bundle and no `@ui-sdk` layer.
 - Repoint allowance display (issue #74): reuses the installed table, summary and form-control text patterns on the dashboard list and link detail; an uncapped plan renders `Unlimited` / `Unlimited repoints` in the same mono slot. No new library, no Preline JS bundle and no `@ui-sdk` layer.
 - Account sessions (`/account/sessions`, issue #63): reuses the installed card, table, badge, button, alert and form-control patterns for the live-session list and its revoke actions. Revocation is plain HTML forms guarded by the existing CSRF hook; no new library, no Preline JS bundle and no `@ui-sdk` layer.
+- Rate-limited browser forms (issue #135): the session revoke forms render the shared error page and the sign-in limits render the login card with a danger alert, instead of bare JSON. Reuses the installed error/alert/button patterns; `/api/*` keeps its JSON 429. No new library, no Preline JS bundle and no `@ui-sdk` layer.
 
 ## Not used
 

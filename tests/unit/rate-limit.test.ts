@@ -5,6 +5,7 @@ import {
   CREATE_LINK_WINDOW_MS,
   createRateLimits,
   dailySalt,
+  formatRetryWindow,
   rateLimitKey,
   SESSION_MUTATION_LIMIT,
   SESSION_MUTATION_WINDOW_MS,
@@ -38,6 +39,19 @@ describe('rateLimitKey', () => {
   it('changes with the secret and with the address', () => {
     expect(rateLimitKey(ip, secret, noon)).not.toBe(rateLimitKey(ip, 'b'.repeat(64), noon));
     expect(rateLimitKey(ip, secret, noon)).not.toBe(rateLimitKey('198.51.100.9', secret, noon));
+  });
+});
+
+describe('formatRetryWindow', () => {
+  it('uses seconds below one minute', () => {
+    expect(formatRetryWindow(1)).toBe('1 second');
+    expect(formatRetryWindow(59)).toBe('59 seconds');
+  });
+
+  it('rounds up to whole minutes from one minute on', () => {
+    expect(formatRetryWindow(60)).toBe('about 1 minute');
+    expect(formatRetryWindow(61)).toBe('about 2 minutes');
+    expect(formatRetryWindow(900)).toBe('about 15 minutes');
   });
 });
 

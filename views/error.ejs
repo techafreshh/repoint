@@ -5,7 +5,11 @@
     <p class="mt-3 text-sm text-muted"><%= message %></p>
     <div class="mt-6 flex flex-wrap gap-3">
       <a href="/" class="btn btn-secondary px-4">Back home</a>
-      <% if (signedIn) { %><a href="/dashboard" class="btn btn-primary px-4">Open dashboard</a><% } %>
+      <% if (action) { %>
+      <a href="<%= action.href %>" class="btn btn-primary px-4"><%= action.label %></a>
+      <% } else if (signedIn) { %>
+      <a href="/dashboard" class="btn btn-primary px-4">Open dashboard</a>
+      <% } %>
     </div>
   </div>
 </div>

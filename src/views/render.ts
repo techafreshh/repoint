@@ -31,7 +31,15 @@ function renderWithLayout(
   root: string,
   data: Record<string, unknown>,
 ): string {
-  const model = { signedIn: false, current: '', user: null, devAuth: false, csrfToken: '', ...data };
+  const model = {
+    signedIn: false,
+    current: '',
+    user: null,
+    devAuth: false,
+    csrfToken: '',
+    action: null,
+    ...data,
+  };
   const content = renderFile(filename, model, root);
   return renderFile(LAYOUT_FILE, { ...model, content }, DASHBOARD_DIR);
 }
