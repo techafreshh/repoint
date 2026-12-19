@@ -3,13 +3,20 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app.js';
 import { createSession } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
+import { recordTargetRepointed } from '../../src/events/audit.js';
 import type { CheckFn, HealthResult } from '../../src/health/types.js';
+import { loadLinkDetail } from '../../src/links/detail.js';
+import {
+  findLinkTargetState,
+  insertTargetVersion,
+  nextTargetVersion,
+} from '../../src/links/targets.js';
 import { fetchCsrfToken } from '../helpers/csrf.js';
 
 let dir: string;
@@ -258,5 +265,82 @@ describe('GET /links/:slug repoint states', () => {
     expect(response.statusCode).toBe(200);
     expect(rowForVersion(response.body, 2)).not.toContain('→');
     expect(rowForVersion(response.body, 2)).toContain('dev');
+  });
+});
+
+describe('loadLinkDetail snapshot', () => {
+  it('reads one snapshot when a repoint commits between the header and the history', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'acme-demo', 'https://example.com/a');
+    await repoint(cookie, 'acme-demo', 'https://example.com/b');
+    const viewer = db.prepare("SELECT id FROM users WHERE login = 'dev'").get() as { id: number };
+
+    // A second connection is the writer the issue describes: WAL lets it commit
+    // while the detail read still holds its snapshot.
+    const writer = openDb(join(dir, 'test.db'));
+    const realPrepare = db.prepare.bind(db);
+    let committed = false;
+    const prepare = vi.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+      // listTargetVersions is the first read after the header; commit a v3
+      // repoint exactly in the window the issue describes.
+      if (!committed && sql.includes('WHERE t.link_id = ?')) {
+        committed = true;
+        const state = findLinkTargetState(writer, 'acme-demo');
+        if (!state) throw new Error('seeded link disappeared');
+        writer.transaction(() => {
+          const version = nextTargetVersion(writer, state.linkId);
+          const target = insertTargetVersion(writer, {
+            linkId: state.linkId,
+            version,
+            targetUrl: 'https://example.com/c',
+            createdBy: viewer.id,
+            health: { status: 'ok', detail: 'reachable' },
+            checkedAt: new Date().toISOString(),
+          });
+          writer
+            .prepare(
+              'UPDATE links SET active_target_id = ?, repoint_count = repoint_count + 1 WHERE id = ?',
+            )
+            .run(target.id, state.linkId);
+          recordTargetRepointed(writer, {
+            linkId: state.linkId,
+            userId: viewer.id,
+            oldTargetId: state.activeTargetId,
+            newTargetId: target.id,
+            oldVersion: state.activeVersion,
+            newVersion: target.version,
+            health: { status: 'ok', detail: 'reachable' },
+          });
+        })();
+      }
+      return realPrepare(sql);
+    }) as Db['prepare']);
+
+    const outcome = (() => {
+      try {
+        return loadLinkDetail(db, 'acme-demo', viewer.id);
+      } finally {
+        prepare.mockRestore();
+        writer.close();
+      }
+    })();
+
+    expect(committed).toBe(true);
+    expect(outcome.status).toBe('ok');
+    if (outcome.status !== 'ok') return;
+    // Summary and history agree: both stop at v2.
+    expect(outcome.detail.activeVersion).toBe(2);
+    expect(outcome.detail.repointCount).toBe(1);
+    expect(outcome.detail.targets.map((t) => t.version)).toEqual([1, 2]);
+    expect(outcome.detail.targets.at(-1)?.id).toBe(outcome.detail.activeTargetId);
+    expect(outcome.detail.events).toHaveLength(1);
+
+    // The snapshot ends with the call: the next read serves the committed repoint.
+    const reread = loadLinkDetail(db, 'acme-demo', viewer.id);
+    expect(reread.status).toBe('ok');
+    if (reread.status !== 'ok') return;
+    expect(reread.detail.activeVersion).toBe(3);
+    expect(reread.detail.targets.map((t) => t.version)).toEqual([1, 2, 3]);
+    expect(reread.detail.events).toHaveLength(2);
   });
 });
