@@ -12,12 +12,6 @@ import { analyticsExtent, linkHasHits, listTargetMarkers, loadAnalytics } from '
 export const ANALYTICS_CAVEAT =
   'A click proves an HTTP request reached the redirect - not that the video was watched.';
 
-const CHART_TITLES: Record<AnalyticsKind, string> = {
-  human: 'Human clicks over time',
-  bot: 'Bot hits over time',
-  all: 'All hits over time',
-};
-
 export interface AnalyticsLogger {
   error(context: { err: unknown }, message: string): void;
 }
@@ -86,7 +80,6 @@ export interface AnalyticsSectionView {
   summary: AnalyticsSummaryView | null;
   /** The link has hits, but none inside the selected range/version. */
   filteredEmpty: boolean;
-  chartTitle: string;
   unitLabel: string;
   rangeLabel: string | null;
   chart: RenderedChart | null;
@@ -136,7 +129,6 @@ function emptyView(base: string): AnalyticsSectionView {
     filters: null,
     summary: null,
     filteredEmpty: false,
-    chartTitle: CHART_TITLES.human,
     unitLabel: '',
     rangeLabel: null,
     chart: null,
@@ -192,7 +184,6 @@ export function loadAnalyticsSection(input: AnalyticsSectionInput): AnalyticsSec
       resetHref: `${base}#analytics`,
       filters: filtersView(base, filters, versions),
       summary,
-      chartTitle: CHART_TITLES[filters.kind],
       unitLabel: data.unit === 'hour' ? 'hourly' : 'daily',
       rangeLabel: `${formatTimestamp(filters.from) ?? filters.from} - ${formatTimestamp(filters.to) ?? filters.to}`,
       chart,

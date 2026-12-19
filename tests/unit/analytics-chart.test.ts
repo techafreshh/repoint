@@ -74,11 +74,24 @@ describe('renderAnalyticsChart responsive contract', () => {
     expect(svg).not.toContain('viewBox');
   });
 
-  it('describes itself as an image with a title and a text alternative', () => {
+  it('describes itself as an image with a text alternative', () => {
     const { svg } = render();
     expect(svg).toContain('role="img"');
-    expect(svg).toContain('<title id="analytics-chart-title">Human clicks over time</title>');
     expect(svg).toContain('<desc id="analytics-chart-desc">');
+  });
+});
+
+describe('renderAnalyticsChart title', () => {
+  const expectedTitles: Record<AnalyticsKind, string> = {
+    human: 'Human clicks over time',
+    bot: 'Bot hits over time',
+    all: 'All hits over time',
+  };
+
+  it.each(ANALYTICS_KINDS)('exposes one title to the card and the SVG for kind=%s', (kind) => {
+    const chart = render({ kind });
+    expect(chart.title).toBe(expectedTitles[kind]);
+    expect(chart.svg).toContain(`<title id="analytics-chart-title">${chart.title}</title>`);
   });
 });
 
