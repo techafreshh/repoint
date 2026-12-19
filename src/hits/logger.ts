@@ -1,7 +1,7 @@
 import { labelBot } from './bot-rules.js';
-import type { Dedupe } from './dedupe.js';
+import { DEDUPE_WINDOW_MS, type Dedupe } from './dedupe.js';
 import { classifyUserAgent } from './device.js';
-import { visitorHash } from './visitor-hash.js';
+import { visitorHashesInWindow } from './visitor-hash.js';
 import type { HitWriter } from './writer.js';
 
 /** The request facts a hit needs; FastifyRequest satisfies this structurally. */
@@ -49,7 +49,13 @@ export function createHitLogger(deps: HitLoggerDeps): HitRecorder {
     const userAgent = request.headers['user-agent'];
     const botName = labelBot(userAgent);
     const { deviceClass, family } = classifyUserAgent(userAgent, botName);
-    const hash = visitorHash(deps.ipHashSecret, request.ip, family, at);
+    const hashes = visitorHashesInWindow(
+      deps.ipHashSecret,
+      request.ip,
+      family,
+      at,
+      DEDUPE_WINDOW_MS,
+    );
 
     deps.writer({
       linkId: link.id,
@@ -63,8 +69,8 @@ export function createHitLogger(deps: HitLoggerDeps): HitRecorder {
       referer: request.headers.referer ?? null,
       deviceClass,
       botName,
-      visitorHash: hash,
-      isDuplicate: deps.dedupe.isDuplicate(link.id, hash, at) ? 1 : 0,
+      visitorHash: hashes.current,
+      isDuplicate: hashes.lookup.some((hash) => deps.dedupe.isDuplicate(link.id, hash, at)) ? 1 : 0,
     });
   };
 }

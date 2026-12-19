@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { dailySalt, visitorHash } from '../../src/hits/visitor-hash.js';
+import { dailySalt, visitorHash, visitorHashesInWindow } from '../../src/hits/visitor-hash.js';
 
 const secret = 'a'.repeat(64);
 const ip = '203.0.113.7';
@@ -22,6 +22,35 @@ describe('dailySalt', () => {
 
   it('changes with the secret', () => {
     expect(dailySalt(secret, noon)).not.toBe(dailySalt('b'.repeat(64), noon));
+  });
+});
+
+describe('visitorHashesInWindow', () => {
+  const window = 30_000;
+  const midnight = dayStart + 24 * 60 * 60 * 1000;
+
+  it('offers one candidate away from midnight', () => {
+    const hashes = visitorHashesInWindow(secret, ip, 'desktop', noon, window);
+    expect(hashes.lookup).toEqual([hashes.current]);
+    expect(hashes.current).toBe(visitorHash(secret, ip, 'desktop', noon));
+  });
+
+  it('adds the previous day hash just after midnight', () => {
+    const hashes = visitorHashesInWindow(secret, ip, 'desktop', midnight + 5_000, window);
+    expect(hashes.lookup).toHaveLength(2);
+    expect(hashes.lookup[0]).toBe(hashes.current);
+    expect(hashes.lookup[1]).toBe(visitorHash(secret, ip, 'desktop', midnight - 5_000));
+    expect(hashes.lookup[1]).not.toBe(hashes.lookup[0]);
+  });
+
+  it('keeps the previous day hash while the window still reaches it', () => {
+    const hashes = visitorHashesInWindow(secret, ip, 'desktop', midnight + window - 1, window);
+    expect(hashes.lookup).toHaveLength(2);
+  });
+
+  it('drops the previous day hash once the window starts at midnight', () => {
+    const hashes = visitorHashesInWindow(secret, ip, 'desktop', midnight + window, window);
+    expect(hashes.lookup).toEqual([hashes.current]);
   });
 });
 
