@@ -462,8 +462,11 @@ stdout is one JSON object with `p50`, `p95`, `p99`, `min`, `max`, `mean`,
 same object is written to `docs/evidence/latency-<timestamp>.json`. Progress,
 warnings and the evidence path go to stderr.
 
-Exit status is `0` when p95 is below 50 ms and `1` when it is 50 ms or more.
-Errors are reported in the JSON, not folded into the exit code. Evidence files
+Exit status is `0` only for a clean run: p95 below 50 ms and no failed
+requests. It is `1` when p95 is 50 ms or more, or when any request failed - a
+run where every request fails (an unreachable stack) must not read as success
+just because fast failures keep p95 low. The error count is also in the JSON.
+Evidence files
 are run artifacts and are gitignored; copy one somewhere durable when it must
 outlive the checkout. A local staging figure is acceptable when the VPS is
 unavailable - the `environment` block records where the number came from.

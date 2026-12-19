@@ -43,7 +43,11 @@ export function summarize(values: readonly number[], errors: number): LoadSummar
   };
 }
 
-/** The issue's exit contract: a p95 at or over the budget fails the run. */
-export function exitCodeFor(p95: number): 0 | 1 {
-  return p95 >= P95_BUDGET_MS ? 1 : 0;
+/**
+ * The exit contract: 0 only for a clean run inside the p95 budget. Any failed
+ * request exits 1 even when fast failures keep p95 low - an unreachable stack
+ * must not read as success.
+ */
+export function exitCodeFor(summary: Pick<LoadSummary, 'errors' | 'p95'>): 0 | 1 {
+  return summary.errors > 0 || summary.p95 >= P95_BUDGET_MS ? 1 : 0;
 }

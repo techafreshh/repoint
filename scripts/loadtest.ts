@@ -211,10 +211,11 @@ async function main(argv: string[]): Promise<number> {
   // stdout is the machine contract; everything an operator reads goes to stderr.
   console.log(JSON.stringify(evidence));
   console.error(`evidence: ${evidencePath}`);
+  const code = exitCodeFor(summary);
   console.error(
-    `p50 ${summary.p50} ms, p95 ${summary.p95} ms, ${summary.errors} errors (budget ${P95_BUDGET_MS} ms)`,
+    `p50 ${summary.p50} ms, p95 ${summary.p95} ms, ${summary.errors} errors (budget ${P95_BUDGET_MS} ms) -> exit ${code}`,
   );
-  return exitCodeFor(summary.p95);
+  return code;
 }
 
 main(process.argv.slice(2)).then(

@@ -59,10 +59,18 @@ describe('summarize', () => {
 });
 
 describe('exitCodeFor', () => {
-  it('passes below the budget and fails at or above it', () => {
-    expect(exitCodeFor(0)).toBe(0);
-    expect(exitCodeFor(49.99)).toBe(0);
-    expect(exitCodeFor(50)).toBe(1);
-    expect(exitCodeFor(60)).toBe(1);
+  it('passes only a clean run below the budget', () => {
+    expect(exitCodeFor({ errors: 0, p95: 0 })).toBe(0);
+    expect(exitCodeFor({ errors: 0, p95: 49.99 })).toBe(0);
+  });
+
+  it('fails at or above the p95 budget', () => {
+    expect(exitCodeFor({ errors: 0, p95: 50 })).toBe(1);
+    expect(exitCodeFor({ errors: 0, p95: 60 })).toBe(1);
+  });
+
+  it('fails a run with failed requests even when p95 is under the budget', () => {
+    expect(exitCodeFor({ errors: 1, p95: 5.99 })).toBe(1);
+    expect(exitCodeFor({ errors: 6000, p95: 5.99 })).toBe(1);
   });
 });
