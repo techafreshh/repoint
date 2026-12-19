@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 function read(path: string): string {
@@ -81,6 +81,17 @@ describe('docs/UI_LIBRARY.md', () => {
     for (const component of ['navbar', 'dropdown', 'card', 'button', 'alert', 'badge', 'form controls', 'modal', 'skeleton']) {
       expect(library.toLowerCase()).toContain(component);
     }
+  });
+
+  it('names only first-party scripts that exist', () => {
+    const scripts = new Set(
+      [...library.matchAll(/`([\w./-]+\.js)`/g)].map((match) => match[1]).filter((script): script is string => script !== undefined),
+    );
+    expect(scripts).toContain('public/js/filter-form.js');
+    // A bare script name refers to a file under public/js.
+    const path = (script: string): string => (script.includes('/') ? script : `public/js/${script}`);
+    const missing = [...scripts].filter((script) => !existsSync(new URL(`../../${path(script)}`, import.meta.url)));
+    expect(missing).toEqual([]);
   });
 });
 
