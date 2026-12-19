@@ -71,10 +71,29 @@ describe('active-link limit override', () => {
     expect(canCreate()).toBe(true);
   });
 
-  it('leaves a paid plan unlimited even with a restrictive override', () => {
+  it('honors a numeric override on a paid plan', () => {
     db.prepare("UPDATE users SET plan = 'pro' WHERE id = ?").run(userId);
-    for (const slug of ['one', 'two']) addActiveLink(slug);
+    addActiveLink('one');
+
+    setOverride(2);
+    expect(effectiveLinkLimit(db, userId, FREE_LINK_LIMIT)).toBe(2);
+    expect(canCreate()).toBe(true);
+
+    addActiveLink('two');
+    expect(canCreate()).toBe(false);
+
     setOverride(0);
+    expect(canCreate()).toBe(false);
+  });
+
+  it('keeps a paid plan unlimited without an override or with the sentinel', () => {
+    db.prepare("UPDATE users SET plan = 'pro' WHERE id = ?").run(userId);
+    for (const slug of ['one', 'two', 'three']) addActiveLink(slug);
+
+    expect(effectiveLinkLimit(db, userId, FREE_LINK_LIMIT)).toBe(UNLIMITED_LINK_OVERRIDE);
+    expect(canCreate()).toBe(true);
+
+    setOverride(UNLIMITED_LINK_OVERRIDE);
     expect(canCreate()).toBe(true);
   });
 
