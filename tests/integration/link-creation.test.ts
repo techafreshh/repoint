@@ -392,4 +392,17 @@ describe('link creation storage', () => {
     expect(first.json().repointsRemaining).toBeNull();
     expect((await post(cookie, { slug: 'pro-two', targetUrl: 'https://example.com/b' })).statusCode).toBe(201);
   });
+
+  it('honors a numeric override on a non-free plan', async () => {
+    const cookie = userCookie('u-pro-capped', 'pro-capped', 'pro');
+    db.prepare("UPDATE users SET link_limit_override = 1 WHERE github_id = 'u-pro-capped'").run();
+
+    expect(
+      (await post(cookie, { slug: 'pro-capped-one', targetUrl: 'https://example.com/a' })).statusCode,
+    ).toBe(201);
+
+    const second = await post(cookie, { slug: 'pro-capped-two', targetUrl: 'https://example.com/b' });
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({ error: 'free_link_limit' });
+  });
 });

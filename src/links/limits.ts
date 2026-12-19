@@ -16,6 +16,11 @@ export function planForUser(db: Db, userId: number): string {
   return row?.plan ?? 'free';
 }
 
+/** Only the free plan is capped by default; every other plan is unlimited. */
+export function isUnlimitedPlan(plan: string): boolean {
+  return plan !== 'free';
+}
+
 /** Soft-deleted links do not occupy a slot; expired links still do until the
  * expiry lifecycle is defined by its own issue. */
 export function activeLinkCount(db: Db, userId: number): number {
@@ -40,9 +45,13 @@ export function linkLimitOverride(db: Db, userId: number): number | null {
   return row?.override ?? null;
 }
 
-/** The cap creation enforces: the operator override when present, else the plan limit. */
+/** The cap creation enforces: the operator override when present, else the
+ * plan default - the configured free limit on the free plan, no cap on any
+ * other plan. */
 export function effectiveLinkLimit(db: Db, userId: number, freeLinkLimit: number): number {
-  return linkLimitOverride(db, userId) ?? freeLinkLimit;
+  const override = linkLimitOverride(db, userId);
+  if (override !== null) return override;
+  return isUnlimitedPlan(planForUser(db, userId)) ? UNLIMITED_LINK_OVERRIDE : freeLinkLimit;
 }
 
 export interface LimitCheck {
@@ -51,7 +60,6 @@ export interface LimitCheck {
 }
 
 export function assertCanCreateLink(db: Db, check: LimitCheck): void {
-  if (planForUser(db, check.userId) !== 'free') return;
   const limit = effectiveLinkLimit(db, check.userId, check.freeLinkLimit);
   if (limit === UNLIMITED_LINK_OVERRIDE) return;
   if (activeLinkCount(db, check.userId) >= limit) throw new FreeLinkLimitError();
@@ -73,11 +81,6 @@ export interface RepointAllowance {
    * dashboard, where a magic number would have to be remembered or rendered.
    */
   remaining: number | null;
-}
-
-/** Only the free plan caps repoints; every other plan repoints without a limit. */
-export function isUnlimitedPlan(plan: string): boolean {
-  return plan !== 'free';
 }
 
 /**
