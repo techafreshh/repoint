@@ -298,9 +298,9 @@ DATABASE_PATH=/srv/repoint/data/repoint.db npm run admin -- list-links
 
 ## Abuse contact
 
-The abuse contact for an instance is its operator. For the reference
-deployment that is the GitHub account (or accounts) listed in
-`ADMIN_GITHUB_LOGINS`, or an issue at
+The abuse contact for an instance is its operator: the person or team that
+deployed and controls it. For the reference deployment that is the
+maintainer of this repository - open an issue at
 `https://github.com/techafreshh/repoint/issues` titled `abuse: <slug>`.
 
 Include the slug, the target you were sent to, and what happened. An operator
