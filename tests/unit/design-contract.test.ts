@@ -62,6 +62,13 @@ describe('DESIGN.md', () => {
   it("keeps a Do / Don't section", () => {
     expect(design).toMatch(/## .*Do \/ Don't/);
   });
+
+  it('records the dashboard state composition instead of claiming all four at once', () => {
+    const prose = design.replace(/\s+/g, ' ');
+    expect(prose).toContain('At rest the dashboard with no links shows Empty and Disabled together');
+    expect(prose).toContain('Loading appears only while a create is pending');
+    expect(prose).not.toContain('shows all four');
+  });
 });
 
 describe('docs/UI_LIBRARY.md', () => {

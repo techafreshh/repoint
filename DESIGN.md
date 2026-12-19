@@ -250,10 +250,15 @@ The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
 
 ## 8. States
 
-Every screen reuses four states, and the dashboard with no links shows all four:
+Every screen reuses the same four-state vocabulary, but a screen shows only the
+states it can reach. At rest the dashboard with no links shows Empty and
+Disabled together; Loading appears only while a create is pending, when the
+skeleton is revealed:
 
 - **Loading** - skeleton card with pulsing shapes (`aria-hidden`) and a short
-  sentence saying what is loading.
+  sentence saying what is loading. It is hidden at rest and revealed only while
+  a request is pending (a create on Dashboard, a filter submit on analytics and
+  raw hits), then hidden again.
 - **Empty** - `No links yet`, one sentence explaining what will appear and why
   it may be empty, plus a create CTA. The empty state also shows a disabled
   `Repoint target` control with the reason nearby.
