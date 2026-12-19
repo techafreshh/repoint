@@ -64,3 +64,19 @@ describe('operator docs', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('ANALYTICS.md zero buckets', () => {
+  const prose = ANALYTICS.replace(/\s+/g, ' ');
+
+  it('says a zero-height series is skipped and zero is the baseline plus joins', () => {
+    expect(prose).toContain('a quiet hour is a zero-valued bucket');
+    expect(prose).toContain('draws no band and no horizontal segment at zero');
+    expect(prose).toContain('dashed baseline');
+    expect(prose).toContain('joins at the bucket edges');
+  });
+
+  it('promises no drawn zero band or line', () => {
+    expect(prose).not.toMatch(/flat zero/i);
+    expect(prose).not.toMatch(/zero band/i);
+  });
+});
