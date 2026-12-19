@@ -18,6 +18,9 @@ services:
       # Forwarded so a stray DEV_AUTH=1 fails the boot instead of being ignored;
       # the app refuses dev auth when NODE_ENV=production.
       DEV_AUTH: ${DEV_AUTH:-0}
+      # Same contract as DEV_AUTH: forwarded so a stray value fails the boot
+      # instead of being ignored; the app refuses it when NODE_ENV=production.
+      LOADTEST_SKIP_HITS: ${LOADTEST_SKIP_HITS:-0}
       CREATE_RATE_LIMIT: ${CREATE_RATE_LIMIT:-10}
       RETENTION_DAYS: ${RETENTION_DAYS:-30}
       FREE_LINK_LIMIT: ${FREE_LINK_LIMIT:-1}

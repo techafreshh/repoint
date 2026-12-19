@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -53,8 +54,8 @@ function composeAvailable(): boolean {
 }
 
 // --env-file /dev/null ignores any developer .env so the defaults are what is checked.
-function composeConfig(env: NodeJS.ProcessEnv = process.env): ComposeConfig {
-  const output = execFileSync('docker', ['compose', '--env-file', '/dev/null', 'config', '--format', 'json'], {
+function composeConfig(env: NodeJS.ProcessEnv = process.env, envFile = '/dev/null'): ComposeConfig {
+  const output = execFileSync('docker', ['compose', '--env-file', envFile, 'config', '--format', 'json'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     env,
@@ -109,6 +110,24 @@ describe('docker compose stack', () => {
     expect(enabled.NODE_ENV).toBe('production');
     expect(enabled.DEV_AUTH).toBe('1');
     expect(() => loadConfig(enabled)).toThrow('DEV_AUTH is not allowed in production');
+  });
+
+  it.skipIf(!hasCompose)('takes DEV_AUTH from a .env file, not just the shell', { timeout: 30_000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'repoint-env-'));
+    try {
+      const envFile = join(dir, '.env');
+      writeFileSync(envFile, 'DEV_AUTH=1\n');
+      // The shell wins over --env-file, so the operator variable must be absent there.
+      const shell = { ...process.env };
+      delete shell.DEV_AUTH;
+
+      const environment = composeConfig(shell, envFile).services.app?.environment ?? {};
+      expect(environment.DEV_AUTH).toBe('1');
+      expect(environment.NODE_ENV).toBe('production');
+      expect(() => loadConfig(environment)).toThrow('DEV_AUTH is not allowed in production');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -237,6 +256,15 @@ describe('environment documentation', () => {
     ].filter((name): name is string => name !== undefined);
     expect(interpolated.length).toBeGreaterThan(0);
     expect(interpolated.filter((name) => !documented.includes(name))).toEqual([]);
+  });
+
+  it('gives every documented variable a docker-compose.yml entry', () => {
+    for (const name of documented) expect(composeFile, name).toMatch(new RegExp(`^\\s+${name}: `, 'm'));
+  });
+
+  it.skipIf(!hasCompose)('resolves every documented variable in the app container', { timeout: 30_000 }, () => {
+    const environment = composeConfig().services.app?.environment ?? {};
+    for (const name of documented) expect(environment[name], name).toBeDefined();
   });
 
   it('keeps the README and AGENTS environment lists in step with .env.example', () => {

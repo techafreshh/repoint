@@ -57,6 +57,13 @@ docker compose config --quiet
 A stray `DEV_AUTH=1` in `.env` stops `docker compose up` with
 `DEV_AUTH is not allowed in production` instead of being silently ignored.
 
+The same applies to every other documented variable: Compose forwards an
+explicit allowlist from `.env` instead of mounting the whole file with
+`env_file`, so the container environment stays reviewable in
+`docker-compose.yml` and a clean checkout still validates without a `.env`.
+`tests/unit/deployment-config.test.ts` fails when a variable documented in
+`.env.example` has no Compose entry, so the two files change together.
+
 Production refuses to boot without `SESSION_SECRET` and `IP_HASH_SECRET`.
 Both must be set explicitly: an invented per-process secret silently resets
 rate-limit buckets and visitor dedupe keys on every restart. Values are never
