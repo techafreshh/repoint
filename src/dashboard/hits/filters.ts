@@ -1,5 +1,5 @@
 import {
-  dateInputValue,
+  dateTimeInputValue,
   parseAnalyticsFilters,
   type AnalyticsFilters,
   type AnalyticsKind,
@@ -27,7 +27,9 @@ export interface HitVersionOption {
 export interface HitFiltersView {
   action: string;
   resetHref: string;
+  /** Normalized datetime-local value in UTC, not a date. */
   from: string;
+  /** Normalized datetime-local value in UTC, not a date. */
   to: string;
   kindOptions: HitKindOption[];
   versionOptions: HitVersionOption[];
@@ -77,8 +79,8 @@ export function buildHitFiltersView(
   return {
     action,
     resetHref: action,
-    from: dateInputValue(filters.from),
-    to: dateInputValue(filters.to),
+    from: dateTimeInputValue(filters.from),
+    to: dateTimeInputValue(filters.to),
     kindOptions: [
       { value: 'all', label: 'All hits', checked: filters.kind === 'all' },
       { value: 'human', label: 'Humans', checked: filters.kind === 'human' },

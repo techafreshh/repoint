@@ -15,7 +15,8 @@
         class="field"
         id="analytics-from"
         name="from"
-        type="date"
+        type="datetime-local"
+        step="any"
         autocomplete="off"
         value="<%= filters.from %>"
         <% if (filters.errorField === 'from' || filters.errorField === 'range') { %>aria-invalid="true" aria-describedby="analytics-filter-error"<% } %>
@@ -27,7 +28,8 @@
         class="field"
         id="analytics-to"
         name="to"
-        type="date"
+        type="datetime-local"
+        step="any"
         autocomplete="off"
         value="<%= filters.to %>"
         <% if (filters.errorField === 'to' || filters.errorField === 'range') { %>aria-invalid="true" aria-describedby="analytics-filter-error"<% } %>
@@ -76,6 +78,6 @@
   </div>
   <p class="hint">
     Filters narrow the chart; the summary always keeps all three totals for the selected range and
-    version.
+    version. Times are UTC.
   </p>
 </form>

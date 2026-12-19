@@ -146,6 +146,11 @@ function detail(cookie?: string, slug = 'acme-demo', query = '') {
   });
 }
 
+/** The rendered value of one filter input, by id. */
+function inputValue(body: string, id: string): string | undefined {
+  return new RegExp(`id="${id}"[\\s\\S]*?value="([^"]*)"`).exec(body)?.[1];
+}
+
 /** One dashboard row's markup, so an assertion cannot pass on a neighbouring row. */
 function rowFor(body: string, slug: string): string {
   const start = body.indexOf(`data-slug="${slug}"`);
@@ -237,15 +242,17 @@ describe('analytics summary and markers', () => {
     // The default window is clamped to the 366-day cap, so only the recent hit counts.
     expect(response.body).toContain('data-human-clicks="1"');
 
-    // The form submits date-only values that widen the pre-filled range to whole
-    // UTC days, so re-applying its own defaults must still fit under the cap.
-    const inputValue = (id: string) =>
-      new RegExp(`id="${id}"[\\s\\S]*?value="([^"]*)"`).exec(response.body)?.[1];
-    const from = inputValue('analytics-from');
-    const to = inputValue('analytics-to');
+    // The form pre-fills exact UTC instants, so re-applying its own defaults
+    // must still fit under the 366-day cap.
+    const from = inputValue(response.body, 'analytics-from');
+    const to = inputValue(response.body, 'analytics-to');
     expect(from).toBeTruthy();
     expect(to).toBeTruthy();
-    const reapplied = await detail(cookie, 'veteran', `?from=${from}&to=${to}&kind=bot`);
+    const reapplied = await detail(
+      cookie,
+      'veteran',
+      `?from=${encodeURIComponent(from ?? '')}&to=${encodeURIComponent(to ?? '')}&kind=bot`,
+    );
     expect(reapplied.statusCode).toBe(200);
     expect(reapplied.body).not.toContain('Could not load analytics');
     expect(reapplied.body).toContain('data-analytics-chart');
@@ -303,6 +310,40 @@ describe('analytics filters', () => {
     const cookie = await devCookie();
     expect((await detail(cookie, 'acme-demo', '?type=bot')).body).toContain('data-chart-kind="bot"');
     expect((await detail(cookie, 'acme-demo', '?stacked=1')).body).toContain('data-chart-kind="all"');
+  });
+
+  it('pre-fills exact instants, so re-applying either form keeps a mid-hour range', async () => {
+    await seedDataset();
+    const cookie = await devCookie();
+    // After the 15:05 humans, before the 17:05 duplicates: 2 bots at 16:05 only.
+    const from = seedInstant(1, 16, 0);
+    const to = seedInstant(1, 17, 30);
+
+    const first = (await detail(cookie, 'acme-demo', `?from=${from}&to=${to}`)).body;
+    expect(first).toContain('data-human-clicks="0"');
+    expect(first).toContain('data-raw-hits-total="4"');
+
+    const forms: [string, string][] = [
+      ['analytics-from', 'analytics-to'],
+      ['raw-hits-from', 'raw-hits-to'],
+    ];
+    for (const [fromId, toId] of forms) {
+      const reappliedFrom = inputValue(first, fromId);
+      const reappliedTo = inputValue(first, toId);
+      expect(reappliedFrom).toBeTruthy();
+      expect(reappliedTo).toBeTruthy();
+      const body = (
+        await detail(
+          cookie,
+          'acme-demo',
+          `?from=${encodeURIComponent(reappliedFrom ?? '')}&to=${encodeURIComponent(reappliedTo ?? '')}`,
+        )
+      ).body;
+      expect(body).toContain('data-human-clicks="0"');
+      expect(body).toContain('data-raw-hits-total="4"');
+      expect(inputValue(body, fromId)).toBe(reappliedFrom);
+      expect(inputValue(body, toId)).toBe(reappliedTo);
+    }
   });
 
   it('narrows the summary to one UTC day', async () => {

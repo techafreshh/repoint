@@ -15,7 +15,8 @@
         class="field"
         id="raw-hits-from"
         name="from"
-        type="date"
+        type="datetime-local"
+        step="any"
         autocomplete="off"
         value="<%= filters.from %>"
         <% if (filters.errorField === 'from' || filters.errorField === 'range') { %>aria-invalid="true" aria-describedby="raw-hits-filter-error"<% } %>
@@ -27,7 +28,8 @@
         class="field"
         id="raw-hits-to"
         name="to"
-        type="date"
+        type="datetime-local"
+        step="any"
         autocomplete="off"
         value="<%= filters.to %>"
         <% if (filters.errorField === 'to' || filters.errorField === 'range') { %>aria-invalid="true" aria-describedby="raw-hits-filter-error"<% } %>
@@ -74,5 +76,8 @@
     <a href="<%= filters.resetHref %>" class="btn btn-ghost px-3">Reset hits</a>
     <% if (filters.active) { %><span class="badge" data-raw-hits-active>filtered</span><% } %>
   </div>
-  <p class="hint">The same date, kind and version filters as analytics. Bots and duplicates stay in the log.</p>
+  <p class="hint">
+    The same date, kind and version filters as analytics. Bots and duplicates stay in the log.
+    Times are UTC.
+  </p>
 </form>
