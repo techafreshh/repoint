@@ -3,22 +3,43 @@
 # These scripts must work when the app cannot boot, so they use Node's built-in
 # SQLite instead of the app's better-sqlite3 dependency; src/ is not involved.
 
-# node:sqlite is unflagged from Node 22.13. The module is still marked
-# experimental, and its warning would pollute the machine-readable output.
+# node:sqlite ships with Node 22, but sqlite.backup() (used by backup.sh) only
+# arrived in 22.16. One preflight serves both scripts, so it enforces the
+# higher floor instead of letting an operator pass a lower check and fail
+# later inside the backup.
+SQLITE_MIN_NODE="22.16"
+
+# The module is still marked experimental, and its warning would pollute the
+# machine-readable output.
 SQLITE_NODE_FLAGS=(--disable-warning=ExperimentalWarning)
 
+# Succeeds when `node --version` is at least the "major.minor" floor in $1.
+# The comparison stays in bash, next to the message it produces, so a test can
+# shim `node --version` without a second Node.js runtime.
+node_at_least() {
+  local floor=$1 floor_major=${1%%.*} floor_minor=${1#*.} version major minor
+  version=$(node --version 2>/dev/null) || return 1
+  version=${version#v}
+  major=${version%%.*}
+  minor=${version#*.}
+  minor=${minor%%.*}
+  [[ $major =~ ^[0-9]+$ && $minor =~ ^[0-9]+$ ]] || return 1
+  ((major > floor_major || (major == floor_major && minor >= floor_minor)))
+}
+
 require_sqlite_runtime() {
+  local found
   if ! command -v node >/dev/null 2>&1; then
-    echo "error: node is required (Node.js >= 22.13 with node:sqlite)" >&2
+    echo "error: node is required (Node.js >= $SQLITE_MIN_NODE with node:sqlite)" >&2
     return 1
   fi
-  if ! node "${SQLITE_NODE_FLAGS[@]}" -e '
-    const { DatabaseSync } = require("node:sqlite");
-    const [major, minor] = process.versions.node.split(".").map(Number);
-    const supported = typeof DatabaseSync === "function" && (major > 22 || (major === 22 && minor >= 13));
-    process.exit(supported ? 0 : 1);
-  ' >/dev/null 2>&1; then
-    echo "error: node:sqlite requires Node.js >= 22.13 (found $(node --version))" >&2
+  found=$(node --version 2>/dev/null) || found="unknown"
+  if ! node_at_least "$SQLITE_MIN_NODE" ||
+    ! node "${SQLITE_NODE_FLAGS[@]}" -e '
+      const { DatabaseSync } = require("node:sqlite");
+      process.exit(typeof DatabaseSync === "function" ? 0 : 1);
+    ' >/dev/null 2>&1; then
+    echo "error: node:sqlite requires Node.js >= $SQLITE_MIN_NODE (found $found)" >&2
     return 1
   fi
 }
