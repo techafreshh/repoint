@@ -1,21 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/dev-login');
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
-
-async function createLink(page: Page, slug: string, target = `https://example.com/${slug}`): Promise<void> {
-  await page.getByLabel('Slug').fill(slug);
-  await page.getByLabel('Target URL').fill(target);
-  await page.getByRole('button', { name: 'Create link' }).click();
-  await expect(page.locator(`[data-link-row][data-slug="${slug}"]`)).toBeVisible();
-}
-
-function uniqueSlug(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
-}
+import { createLink, signIn, uniqueSlug } from '../helpers/repoint.js';
 
 async function download(control: Locator, page: Page): Promise<{ name: string; body: Buffer }> {
   const [event] = await Promise.all([page.waitForEvent('download'), control.click()]);

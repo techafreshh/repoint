@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createLink, repointViaApi, signIn, uniqueSlug } from '../helpers/repoint.js';
 
 const DESKTOP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -10,38 +11,12 @@ const IPAD_UA =
   'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const SLACKBOT_UA = 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)';
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/dev-login');
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
-
-async function createLink(page: Page, slug: string): Promise<void> {
-  await page.getByLabel('Slug').fill(slug);
-  await page.getByLabel('Target URL').fill(`https://example.com/${slug}`);
-  await page.getByRole('button', { name: 'Create link' }).click();
-  await expect(page.locator(`[data-link-row][data-slug="${slug}"]`)).toBeVisible();
-}
-
-function uniqueSlug(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
-}
-
 async function hit(page: Page, slug: string, userAgent: string): Promise<void> {
   const response = await page.request.get(`/${slug}`, {
     headers: { 'user-agent': userAgent },
     maxRedirects: 0,
   });
   expect(response.status()).toBe(302);
-}
-
-async function repointViaApi(page: Page, slug: string, targetUrl: string): Promise<void> {
-  const token = await page.locator('#repoint-form input[name="_csrf"]').getAttribute('value');
-  expect(token).toBeTruthy();
-  const response = await page.request.patch(`/api/links/${slug}/target`, {
-    headers: { 'x-csrf-token': token ?? '' },
-    data: { targetUrl, confirmWarning: true },
-  });
-  expect(response.status(), await response.text()).toBe(200);
 }
 
 test('shows No clicks yet before the first hit', async ({ page }) => {

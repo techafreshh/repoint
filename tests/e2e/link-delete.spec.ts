@@ -1,20 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/dev-login');
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
-
-async function createLink(page: Page, slug: string): Promise<void> {
-  await page.getByLabel('Slug').fill(slug);
-  await page.getByLabel('Target URL').fill(`https://example.com/${slug}`);
-  await page.getByRole('button', { name: 'Create link' }).click();
-  await expect(page.locator(`[data-link-row][data-slug="${slug}"]`)).toBeVisible();
-}
-
-function uniqueSlug(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
-}
+import { createLink, signIn, uniqueSlug } from '../helpers/repoint.js';
 
 async function openDialog(page: Page, slug: string): Promise<void> {
   await page.goto(`/links/${slug}`);
