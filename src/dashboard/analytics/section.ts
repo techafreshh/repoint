@@ -80,6 +80,8 @@ export interface AnalyticsSectionView {
   summary: AnalyticsSummaryView | null;
   /** The link has hits, but none inside the selected range/version. */
   filteredEmpty: boolean;
+  /** The default range is the capped window and a hit lies outside it. */
+  rangeCapped: boolean;
   unitLabel: string;
   rangeLabel: string | null;
   chart: RenderedChart | null;
@@ -129,6 +131,7 @@ function emptyView(base: string): AnalyticsSectionView {
     filters: null,
     summary: null,
     filteredEmpty: false,
+    rangeCapped: false,
     unitLabel: '',
     rangeLabel: null,
     chart: null,
@@ -180,10 +183,16 @@ export function loadAnalyticsSection(input: AnalyticsSectionInput): AnalyticsSec
       bot: data.totals.bot,
       duplicate: data.totals.duplicate,
     };
+    // Only the untouched default window is described as capped; an explicit
+    // range - even one re-submitted from the pre-filled form - is judged on
+    // its own, so a changed kind or version alone cannot keep the note.
+    const rangeCapped =
+      extent.capped && filters.from === extent.from && filters.to === extent.to;
     const common = {
       resetHref: `${base}#analytics`,
       filters: filtersView(base, filters, versions),
       summary,
+      rangeCapped,
       unitLabel: data.unit === 'hour' ? 'hourly' : 'daily',
       rangeLabel: `${formatTimestamp(filters.from) ?? filters.from} - ${formatTimestamp(filters.to) ?? filters.to}`,
       chart,

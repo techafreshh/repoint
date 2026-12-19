@@ -266,6 +266,8 @@ describe('analytics summary and markers', () => {
     expect(response.body).toContain('data-analytics-chart');
     // The default window is clamped to the 366-day cap, so only the recent hit counts.
     expect(response.body).toContain('data-human-clicks="1"');
+    expect(response.body).toContain('data-analytics-range-capped');
+    expect(response.body).toContain('Showing the last year only');
 
     // The form pre-fills exact UTC instants, so re-applying its own defaults
     // must still fit under the 366-day cap.
@@ -493,6 +495,45 @@ describe('analytics reconciliation', () => {
 
     const analytics = (await detail(cookie)).body;
     expect(analytics).toContain(`data-human-clicks="${expected}"`);
+  });
+
+  it('reconciles the capped default summary separately from the all-time dashboard total', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'long-retention');
+    const row = db
+      .prepare(
+        `SELECT l.id AS linkId, t.id AS targetId
+         FROM links l JOIN link_targets t ON t.link_id = l.id WHERE l.slug = ?`,
+      )
+      .get('long-retention') as { linkId: number; targetId: number };
+    const old = seedInstant(400, 12);
+    const oldDay = old.slice(0, 10);
+    db.prepare('UPDATE link_targets SET created_at = ? WHERE id = ?').run(old, row.targetId);
+    insertHit(row.linkId, row.targetId, old, 'human');
+    insertHit(row.linkId, row.targetId, new Date().toISOString(), 'human');
+
+    // The dashboard row is all-time; the default summary is the capped window.
+    const dashboard = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
+    expect(rowFor(dashboard.body, 'long-retention')).toContain('data-human-clicks="2"');
+    const defaultView = (await detail(cookie, 'long-retention')).body;
+    expect(defaultView).toContain('data-human-clicks="1"');
+    expect(defaultView).toContain('data-analytics-range-capped');
+    expect(defaultView).toContain('Showing the last year only');
+
+    // An explicit range around the old day agrees with the range-scoped SQL.
+    const scoped = (await detail(cookie, 'long-retention', `?from=${oldDay}&to=${oldDay}`)).body;
+    expect(scoped).toContain('data-human-clicks="1"');
+    expect(scoped).not.toContain('data-analytics-range-capped');
+    const sql = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count FROM hits
+           WHERE link_id = ? AND bot_name IS NULL AND is_duplicate = 0
+             AND ts >= ? AND ts <= ?`,
+        )
+        .get(row.linkId, `${oldDay}T00:00:00.000Z`, `${oldDay}T23:59:59.999Z`) as { count: number }
+    ).count;
+    expect(sql).toBe(1);
   });
 });
 
