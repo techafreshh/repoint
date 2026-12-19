@@ -71,9 +71,9 @@ function toMs(values: (string | null)[]): number[] {
  * filter range cap, because targets are never pruned and an old link would
  * otherwise default to a range its own filter validation rejects.
  *
- * The clamp leaves one day of headroom: the filter form submits date-only
- * values, and `to` then expands to the end of its UTC day, so re-applying the
- * pre-filled range spans up to a full day more than the extent itself.
+ * The clamp leaves one day of headroom for hand-typed date-only bounds: `to`
+ * then expands to the end of its UTC day. The form itself pre-fills exact
+ * instants, so re-applying it unchanged stays inside the extent.
  */
 export function analyticsExtent(
   db: Db,

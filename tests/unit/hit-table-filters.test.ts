@@ -94,8 +94,8 @@ describe('buildHitFiltersView', () => {
 
     expect(view.action).toBe('/links/acme#raw-hits');
     expect(view.resetHref).toBe('/links/acme#raw-hits');
-    expect(view.from).toBe('2026-01-01');
-    expect(view.to).toBe('2026-01-03');
+    expect(view.from).toBe('2026-01-01T00:00');
+    expect(view.to).toBe('2026-01-03T00:00');
     expect(view.kindOptions.map((option) => option.label)).toEqual(['All hits', 'Humans', 'Bots']);
     expect(view.kindOptions.find((option) => option.checked)?.value).toBe('all');
     expect(view.versionOptions[0]).toEqual({ value: '', label: 'All versions', selected: true });

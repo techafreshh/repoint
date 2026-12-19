@@ -67,7 +67,7 @@ without JavaScript:
 
 | Parameter | Aliases | Values | Default |
 |---|---|---|---|
-| `from` | `start` | `YYYY-MM-DD` or an ISO timestamp with a timezone | start of the data extent, clamped so the date-only form stays within 366 days |
+| `from` | `start` | `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm[:ss[.sss]]` (UTC), or an ISO timestamp with a timezone | start of the data extent, clamped so the date-only form stays within 366 days |
 | `to` | `end` | same; date-only `to` covers the whole UTC day | now (or the latest data point) |
 | `kind` | `type`, `filter` | `human`, `bot`, `all` | `human` |
 | `version` | `target` | an existing target version number | all versions |
@@ -75,10 +75,14 @@ without JavaScript:
 
 Bounds are inclusive, a reversed range or one longer than 366 days is rejected,
 and an unknown kind or version renders `Could not load analytics` inline while
-the rest of the page keeps working. Target versions are never pruned, so a link
-older than the cap defaults to its last year instead of failing its own
-validation - the default leaves a day of headroom, because the form submits
-date-only bounds and `to` then covers its whole UTC day.
+the rest of the page keeps working. An offset-less timestamp is read as UTC,
+because the dashboard reads and writes UTC everywhere. Target versions are
+never pruned, so a link older than the cap defaults to its last year instead of
+failing its own validation - the default leaves a day of headroom for
+hand-typed date-only bounds, whose `to` covers its whole UTC day.
+
+The filter form pre-fills exact UTC instants in `datetime-local` controls, so
+re-applying it unchanged submits the same range it displayed.
 
 A filter that excludes every hit is not an empty link: the summary shows
 `0 / 0 / 0`, the chart keeps its axes and any swap markers inside the range, and

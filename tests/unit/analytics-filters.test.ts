@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dateInputValue,
+  dateTimeInputValue,
   parseAnalyticsFilters,
   type AnalyticsFilters,
   type ParseFiltersResult,
@@ -58,6 +58,12 @@ describe('parseAnalyticsFilters boundaries', () => {
     expect(filters.to).toBe('2026-01-05T12:00:00.000Z');
   });
 
+  it('reads an offset-less timestamp as UTC and keeps seconds and milliseconds', () => {
+    const filters = ok({ from: '2026-01-05T10:30', to: '2026-01-05T12:45:30.500' });
+    expect(filters.from).toBe('2026-01-05T10:30:00.000Z');
+    expect(filters.to).toBe('2026-01-05T12:45:30.500Z');
+  });
+
   it('accepts start/end as aliases', () => {
     const filters = ok({ start: '2026-01-02', end: '2026-01-03' });
     expect(filters.from).toBe('2026-01-02T00:00:00.000Z');
@@ -67,8 +73,8 @@ describe('parseAnalyticsFilters boundaries', () => {
   it.each([
     ['2026-02-31'],
     ['not-a-date'],
-    ['2026-01-05T10:00'],
-    ['2026-01-05T10:00:00'],
+    ['2026-02-31T10:00'],
+    ['2026-01-05T24:00'],
   ])('rejects from=%s', (from) => {
     expect(fail({ from })).toMatchObject({ field: 'from' });
   });
@@ -138,8 +144,26 @@ describe('parseAnalyticsFilters kind and version', () => {
   });
 });
 
-describe('dateInputValue', () => {
-  it('slices an ISO instant to the native date input value', () => {
-    expect(dateInputValue('2026-01-05T23:59:59.999Z')).toBe('2026-01-05');
+describe('dateTimeInputValue', () => {
+  it.each([
+    ['2026-01-05T23:59:59.999Z', '2026-01-05T23:59:59.999'],
+    ['2026-01-05T10:30:00.000Z', '2026-01-05T10:30'],
+    ['2026-01-05T10:30:15.000Z', '2026-01-05T10:30:15'],
+    ['2026-01-05T10:30:00.500Z', '2026-01-05T10:30:00.5'],
+    ['2026-01-05T12:30:00.000+02:00', '2026-01-05T10:30'],
+  ])('normalizes %s to the HTML datetime-local value %s', (iso, expected) => {
+    expect(dateTimeInputValue(iso)).toBe(expected);
+  });
+
+  it('returns an empty value for an unreadable instant', () => {
+    expect(dateTimeInputValue('not-a-date')).toBe('');
+  });
+
+  it('round-trips an instant through the form value and the parser', () => {
+    const from = '2026-01-05T10:30:15.250Z';
+    const to = '2026-01-06T18:45:30.500Z';
+    const filters = ok({ from: dateTimeInputValue(from), to: dateTimeInputValue(to) });
+    expect(filters.from).toBe(from);
+    expect(filters.to).toBe(to);
   });
 });

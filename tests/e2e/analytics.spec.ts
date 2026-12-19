@@ -54,6 +54,27 @@ test('shows No clicks yet before the first hit', async ({ page }) => {
   await expect(page.locator('[data-analytics-chart]')).toHaveCount(0);
 });
 
+test('keeps the pre-filled instant when the filter form is re-applied', async ({ page }) => {
+  await signIn(page);
+  const slug = uniqueSlug('an-instant');
+  await createLink(page, slug);
+  await hit(page, slug, DESKTOP_UA);
+  await page.goto(`/links/${slug}`);
+
+  const from = page.locator('#analytics-from');
+  const to = page.locator('#analytics-to');
+  const beforeFrom = await from.inputValue();
+  const beforeTo = await to.inputValue();
+  // A mid-hour extent must survive as an instant, not collapse to a date.
+  expect(beforeFrom).toContain('T');
+  expect(beforeTo).toContain('T');
+
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(from).toHaveValue(beforeFrom);
+  await expect(to).toHaveValue(beforeTo);
+  await expect(page.locator('[data-human-clicks]')).toHaveAttribute('data-human-clicks', '1');
+});
+
 test('reconciles hits, marks a swap and stacks the filtered views', async ({ page }) => {
   await signIn(page);
   const slug = uniqueSlug('an-full');

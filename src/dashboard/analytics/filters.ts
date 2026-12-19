@@ -58,13 +58,16 @@ const querySchema = z.object({
 type QueryShape = z.infer<typeof querySchema>;
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-// A timestamp without an explicit offset would be read in the server's local
-// time, so only Z or a numeric offset is accepted.
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+// The dashboard form submits datetime-local values, which carry no zone; the
+// product reads UTC everywhere, so an offset-less value means UTC. The fields
+// are captured so impossible calendar values can be rejected before Date
+// silently rolls them forward.
+const DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 const MESSAGES: Record<AnalyticsFilterField, string> = {
-  from: 'From must be a UTC date (YYYY-MM-DD) or an ISO timestamp with a timezone.',
-  to: 'To must be a UTC date (YYYY-MM-DD) or an ISO timestamp with a timezone.',
+  from: 'From must be a UTC date (YYYY-MM-DD) or an ISO timestamp (UTC unless it carries an offset).',
+  to: 'To must be a UTC date (YYYY-MM-DD) or an ISO timestamp (UTC unless it carries an offset).',
   range: 'The date range must start before it ends and stay within 366 days.',
   kind: 'Show must be human, bot or all.',
   version: "Target version must be one of this link's versions.",
@@ -79,6 +82,34 @@ function firstDefined(...values: (string | undefined)[]): string | undefined {
   return found === undefined ? undefined : found.trim();
 }
 
+/**
+ * True when the written fields survive a UTC round-trip. Date.parse turns
+ * 2026-02-31 into 2026-03-03 and 24:00 into the next midnight, so the calendar
+ * is checked before the value is trusted. The zone is irrelevant here: only the
+ * fields exactly as written are validated.
+ */
+function isRealCalendarTime(match: RegExpExecArray): boolean {
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? '00');
+
+  // setUTCFullYear (not Date.UTC) so years below 100 are not shifted to 19xx.
+  const probe = new Date(0);
+  probe.setUTCFullYear(year, month - 1, day);
+  probe.setUTCHours(hour, minute, second, 0);
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day &&
+    probe.getUTCHours() === hour &&
+    probe.getUTCMinutes() === minute &&
+    probe.getUTCSeconds() === second
+  );
+}
+
 /** Date-only values are UTC days; `to` is inclusive, so it ends at 23:59:59.999. */
 function parseBoundary(raw: string, edge: 'from' | 'to'): Date | null {
   if (DATE_ONLY.test(raw)) {
@@ -87,8 +118,10 @@ function parseBoundary(raw: string, edge: 'from' | 'to'): Date | null {
     if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== raw) return null;
     return edge === 'to' ? new Date(start.getTime() + DAY_MS - 1) : start;
   }
-  if (!INSTANT.test(raw)) return null;
-  const instant = new Date(raw);
+  const match = DATE_TIME.exec(raw);
+  if (!match || !isRealCalendarTime(match)) return null;
+  // A datetime-local value has no zone; UTC is the product-wide reading.
+  const instant = new Date(match[7] === undefined ? `${raw}Z` : raw);
   return Number.isNaN(instant.getTime()) ? null : instant;
 }
 
@@ -169,7 +202,21 @@ export function parseAnalyticsFilters(raw: unknown, options: ParseFilterOptions)
   };
 }
 
-/** `YYYY-MM-DD` for a native date input, from an ISO instant. */
-export function dateInputValue(iso: string): string {
-  return iso.slice(0, 10);
+/**
+ * `YYYY-MM-DDTHH:mm[:ss[.sss]]` for a native datetime-local input, in UTC.
+ * This is the normalized HTML form: zero seconds and a zero fraction are
+ * omitted, and the fraction is as short as possible.
+ */
+export function dateTimeInputValue(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part: number, length = 2): string => String(part).padStart(length, '0');
+  const minute =
+    `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}` +
+    `T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  const seconds = date.getUTCSeconds();
+  const ms = date.getUTCMilliseconds();
+  if (seconds === 0 && ms === 0) return minute;
+  const second = `${minute}:${pad(seconds)}`;
+  return ms === 0 ? second : `${second}.${pad(ms, 3).replace(/0+$/, '')}`;
 }

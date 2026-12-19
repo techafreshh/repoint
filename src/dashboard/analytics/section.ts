@@ -2,7 +2,7 @@ import type { Db } from '../../db/client.js';
 import { formatTimestamp } from '../format.js';
 import { renderAnalyticsChart, type RenderedChart } from './chart.js';
 import {
-  dateInputValue,
+  dateTimeInputValue,
   parseAnalyticsFilters,
   type AnalyticsFilters,
   type AnalyticsKind,
@@ -46,7 +46,9 @@ export interface AnalyticsVersionOption {
 export interface AnalyticsFiltersView {
   action: string;
   resetHref: string;
+  /** Normalized datetime-local value in UTC, not a date. */
   from: string;
+  /** Normalized datetime-local value in UTC, not a date. */
   to: string;
   kindOptions: AnalyticsKindOption[];
   versionOptions: AnalyticsVersionOption[];
@@ -102,8 +104,8 @@ function filtersView(
   return {
     action: `${base}#analytics`,
     resetHref: `${base}#analytics`,
-    from: dateInputValue(filters.from),
-    to: dateInputValue(filters.to),
+    from: dateTimeInputValue(filters.from),
+    to: dateTimeInputValue(filters.to),
     kindOptions: [
       { value: 'human', label: 'Humans', checked: filters.kind === 'human' },
       { value: 'bot', label: 'Bots', checked: filters.kind === 'bot' },
