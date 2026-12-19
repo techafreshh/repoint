@@ -3,17 +3,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import type { CheckFn } from '../../src/health/types.js';
+import { visitorHash } from '../../src/hits/visitor-hash.js';
 import { listLinks } from '../../src/links/service.js';
 import { fetchCsrfToken } from '../helpers/csrf.js';
 
 const DESKTOP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const checkTarget: CheckFn = async () => ({ status: 'ok', detail: 'reachable' });
 
 let dir: string;
 let db: Db;
@@ -97,7 +99,6 @@ beforeEach(async () => {
   db = openDb(join(dir, 'test.db'));
   migrate(db);
   config = testConfig(join(dir, 'test.db'));
-  const checkTarget: CheckFn = async () => ({ status: 'ok', detail: 'reachable' });
   app = await buildApp({ config, db, checkTarget });
 });
 
@@ -160,6 +161,40 @@ describe('hit dedupe over HTTP', () => {
     const rows = hitRows();
     expect(rows).toHaveLength(2);
     expect(rows[1]!.is_duplicate).toBe(0);
+  });
+
+  it('dedupes across UTC midnight while still rotating the stored hash', async () => {
+    const midnight = Date.UTC(2025, 0, 2);
+    let now = midnight - 5_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const outer = app;
+    let scoped: FastifyInstance | undefined;
+    try {
+      scoped = await buildApp({ config, db, checkTarget });
+      app = scoped;
+
+      const cookie = await devCookie();
+      await createLink(cookie, 'inside');
+      await createLink(cookie, 'outside');
+
+      await hit('inside');
+      await hit('outside');
+      now = midnight + 5_000;
+      await hit('inside');
+      now = midnight + 26_000;
+      await hit('outside');
+    } finally {
+      app = outer;
+      clock.mockRestore();
+      await scoped?.close();
+    }
+
+    const rows = hitRows();
+    expect(rows.map((row) => row.is_duplicate)).toEqual([0, 0, 1, 0]);
+    expect(rows[2]!.visitor_hash).not.toBe(rows[0]!.visitor_hash);
+    expect(rows[2]!.visitor_hash).toBe(
+      visitorHash(config.ipHashSecret, '127.0.0.1', 'desktop', midnight + 5_000),
+    );
   });
 
   it('reconciles the human click count against the raw log', async () => {

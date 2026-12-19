@@ -22,7 +22,11 @@ Honest limits, kept next to the chart and in the PRD:
 - Without raw IPs, "unique visitor" is only a same-day approximation (the
   visitor hash rotates with a daily salt).
 - Cross-day unique visitors are not computable: the daily salt rotates at UTC
-  midnight, so the same person hashes differently on each day.
+  midnight, so the same person hashes differently on each day. The 30-second
+  duplicate check is the one exception: when its window crosses midnight it
+  also looks up the previous day's hash. That hash is derived for the lookup
+  only - never stored, logged or exported - so it restores the duplicate flag
+  without linking the two days.
 
 ## Categories
 
@@ -33,7 +37,7 @@ inside the dedupe window is a bot hit, never a duplicate.
 |---|---|---|
 | Human | `bot_name IS NULL AND is_duplicate = 0` | A request that was not bot-labeled and not a 30-second repeat. |
 | Bot | `bot_name IS NOT NULL` | A crawler, preview unfurler or other labeled bot. |
-| Duplicate | `bot_name IS NULL AND is_duplicate = 1` | Same visitor hash and link within 30 seconds of an earlier hit. |
+| Duplicate | `bot_name IS NULL AND is_duplicate = 1` | Same visitor hash and link within 30 seconds of an earlier hit; across UTC midnight the previous day's hash also counts. |
 
 The predicates live once in `src/hits/metrics.ts`; the dashboard link list and
 the analytics queries both interpolate them.
@@ -137,7 +141,7 @@ reached the redirect - bots and duplicates included, labeled and never hidden:
 | Device | `hits.device_class` |
 | Bot | `hits.bot_name` (best-effort) or `Human` |
 | Version | the immutable `link_targets.version` that answered |
-| Duplicate | `hits.is_duplicate` - same visitor hash within 30 seconds |
+| Duplicate | `hits.is_duplicate` - same visitor hash within 30 seconds (the previous day's hash also counts across UTC midnight) |
 | Visitor hash | `hits.visitor_hash`, truncated in the cell with the full value in `title` |
 
 The table shares the analytics filters (`from`, `to`, `kind`, `version`, with the
