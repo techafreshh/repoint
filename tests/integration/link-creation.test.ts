@@ -313,7 +313,7 @@ describe('link creation storage', () => {
     expect(storedLink('forever')?.expiresAt).toBeNull();
   });
 
-  it.each(['tomorrow', '2030-01-02', '2030-01-02T03:04:05', 42])(
+  it.each(['tomorrow', '2030-01-02', '2030-01-02T03:04:05', 42, '2030-04-31T00:00:00Z', '2031-02-29T00:00:00Z'])(
     'rejects the expiry %j',
     async (expiresAt) => {
       const response = await post(await devCookie(), {
@@ -335,6 +335,25 @@ describe('link creation storage', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({ error: 'invalid_expiry' });
     expect(storedLink('past-expiry')).toBeUndefined();
+  });
+
+  it('rejects calendar overflow but keeps a real leap day', async () => {
+    const overflow = await post(await devCookie(), {
+      slug: 'rolled-expiry',
+      targetUrl: 'https://example.com',
+      expiresAt: '2030-02-31T00:00:00Z',
+    });
+    expect(overflow.statusCode).toBe(400);
+    expect(overflow.json()).toEqual({ error: 'invalid_expiry' });
+    expect(storedLink('rolled-expiry')).toBeUndefined();
+
+    const leap = await post(userCookie('u-leap', 'leap'), {
+      slug: 'leap-day',
+      targetUrl: 'https://example.com',
+      expiresAt: '2032-02-29T00:00:00Z',
+    });
+    expect(leap.statusCode).toBe(201);
+    expect(storedLink('leap-day')?.expiresAt).toBe('2032-02-29T00:00:00.000Z');
   });
 
   it('accepts a 2048-character target and rejects 2049', async () => {
