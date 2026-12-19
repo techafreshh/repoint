@@ -30,7 +30,6 @@ export interface ChartSeries {
   fillClass: string;
   strokeClass: string;
   swatchClass: string;
-  visible: boolean;
 }
 
 export interface ChartMarker {
@@ -51,7 +50,8 @@ export interface RenderedChart {
   yTicks: number[];
   /** Widest y tick label in characters; the gutter must reserve at least this many `ch`. */
   yAxisChars: number;
-  series: ChartSeries[];
+  /** Series this view draws, in legend order; never empty. */
+  series: [ChartSeries, ...ChartSeries[]];
   markers: ChartMarker[];
   bucketCount: number;
 }
@@ -64,29 +64,37 @@ const PLOT_BOTTOM = 210;
 const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
 const AXIS_LABEL_Y = 232;
 
-const SERIES: Omit<ChartSeries, 'visible'>[] = [
-  {
+const SERIES: Record<SeriesKey, ChartSeries> = {
+  human: {
     key: 'human',
     label: 'Human clicks',
     fillClass: 'fill-chart-human',
     strokeClass: 'stroke-chart-human',
     swatchClass: 'bg-chart-human',
   },
-  {
+  bot: {
     key: 'bot',
     label: 'Bot hits',
     fillClass: 'fill-chart-bot',
     strokeClass: 'stroke-chart-bot',
     swatchClass: 'bg-chart-bot',
   },
-  {
+  duplicate: {
     key: 'duplicate',
     label: 'Duplicates',
     fillClass: 'fill-chart-duplicate',
     strokeClass: 'stroke-chart-duplicate',
     swatchClass: 'bg-chart-duplicate',
   },
-];
+};
+
+// The non-empty tuple is the legend contract: every kind draws at least one
+// series, so "no series visible" is not a state the chart can produce.
+const DRAWN_SERIES: Record<AnalyticsKind, readonly [SeriesKey, ...SeriesKey[]]> = {
+  human: ['human'],
+  bot: ['bot'],
+  all: ['human', 'bot', 'duplicate'],
+};
 
 const TITLES: Record<AnalyticsKind, string> = {
   human: 'Human clicks over time',
@@ -106,11 +114,9 @@ function pct(value: number): string {
   return `${value.toFixed(2)}%`;
 }
 
-function seriesFor(kind: AnalyticsKind): ChartSeries[] {
-  return SERIES.map((series) => ({
-    ...series,
-    visible: kind === 'all' || kind === series.key,
-  }));
+function seriesFor(kind: AnalyticsKind): [ChartSeries, ...ChartSeries[]] {
+  const [first, ...rest] = DRAWN_SERIES[kind];
+  return [SERIES[first], ...rest.map((key) => SERIES[key])];
 }
 
 /** Smallest even-ish round number at or above the data, so half-ticks stay integers. */
@@ -207,8 +213,7 @@ export function renderAnalyticsChart(input: ChartInput): RenderedChart {
 
     for (const band of bandsFor(bucket, input.kind)) {
       const top = y(band.to);
-      const meta = series.find((item) => item.key === band.key);
-      if (!meta) continue;
+      const meta = SERIES[band.key];
       const height = band.to - band.from;
       const previous = previousTop.get(band.key);
       // A zero-height band rides on the band below it, so its join would redraw

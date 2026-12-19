@@ -92,7 +92,9 @@ shown when the link has no hits at all.
 **The summary is never filtered by kind.** It always shows human, bot and
 duplicate totals for the selected date range and version, so the default page
 still answers "10 human, 3 bot, 2 duplicates". `kind` only selects which
-series the chart draws (`human`, `bot`, or the stacked `all`).
+series the chart draws (`human`, `bot`, or the stacked `all`). The legend lists
+exactly those drawn series, and every kind draws at least one, so it is never
+empty.
 
 ## Reconciliation
 
