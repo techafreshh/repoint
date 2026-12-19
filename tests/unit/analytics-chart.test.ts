@@ -234,6 +234,15 @@ describe('renderAnalyticsChart series', () => {
     expect(chart.svg).toContain('height="151.50"');
   });
 
+  it('reports the widest tick in characters for the gutter', () => {
+    const wide = render({ buckets: [bucket({ human: 12000 })] });
+    expect(wide.yMax).toBe(20000);
+    expect(wide.yTicks).toEqual([20000, 10000, 0]);
+    expect(wide.yAxisChars).toBe(5);
+
+    expect(render({ buckets: [bucket({ human: 3 })] }).yAxisChars).toBe(1);
+  });
+
   it('names only the visible series in the bucket tooltip', () => {
     const buckets = [bucket({ human: 4, bot: 2, duplicate: 1 })];
     expect(render({ buckets }).svg).toContain('4 human</title>');

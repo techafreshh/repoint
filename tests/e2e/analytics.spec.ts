@@ -134,6 +134,29 @@ test('stacks filters and keeps the chart inside 390px', async ({ page }) => {
   const svg = await page.locator('[data-analytics-chart] svg').boundingBox();
   expect(svg!.width).toBeLessThanOrEqual(card!.width);
 
+  const axisWidths = () =>
+    page.evaluate<{ clientWidth: number; scrollWidth: number }>(
+      `(() => {
+        const axis = document.querySelector('[data-y-axis]');
+        if (!axis) throw new Error('y-axis gutter is missing');
+        return { clientWidth: axis.clientWidth, scrollWidth: axis.scrollWidth };
+      })()`,
+    );
+  const narrow = await axisWidths();
+  expect(narrow.scrollWidth).toBeLessThanOrEqual(narrow.clientWidth);
+
+  // The e2e server's database is in-memory and unreachable from this process, so
+  // a five-digit tick is injected instead of seeded: this measures the gutter's
+  // CSS contract, not the data behind it.
+  await page.evaluate(
+    `(() => {
+      const tick = document.querySelector('[data-y-axis] span');
+      if (tick) tick.textContent = '12000';
+    })()`,
+  );
+  const wide = await axisWidths();
+  expect(wide.scrollWidth).toBeLessThanOrEqual(wide.clientWidth);
+
   const overflow = await page.evaluate<number>(
     'document.documentElement.scrollWidth - window.innerWidth',
   );
