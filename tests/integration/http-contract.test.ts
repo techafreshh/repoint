@@ -68,7 +68,11 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-http-'));
   db = openDb(join(dir, 'test.db'));
   migrate(db);
-  app = await buildApp({ config: testConfig(join(dir, 'test.db')), db });
+  app = await buildApp({
+    config: testConfig(join(dir, 'test.db')),
+    db,
+    checkTarget: async () => ({ status: 'ok', detail: 'reachable' }),
+  });
   await app.listen({ port: 0, host: '127.0.0.1' });
   const address = app.server.address();
   if (address === null || typeof address === 'string') throw new Error('expected a TCP address');

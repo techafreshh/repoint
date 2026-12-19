@@ -63,7 +63,11 @@ beforeEach(async () => {
   db = openDb(join(dir, 'test.db'));
   migrate(db);
   config = testConfig(join(dir, 'test.db'));
-  app = await buildApp({ config, db });
+  app = await buildApp({
+    config,
+    db,
+    checkTarget: async () => ({ status: 'ok', detail: 'reachable' }),
+  });
 });
 
 afterEach(async () => {

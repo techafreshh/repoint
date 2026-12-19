@@ -75,7 +75,7 @@ export function registerLinkRoutes(
     if (!expires.ok) return reply.code(400).send({ error: expires.error });
 
     try {
-      const link = createLink(deps.db, {
+      const link = await createLink(deps.db, {
         userId: user.id,
         slug,
         targetUrl: target.url,
@@ -83,6 +83,7 @@ export function registerLinkRoutes(
         baseUrl: deps.config.baseUrl,
         repointLimit: deps.config.freeRepointLimit,
         freeLinkLimit: deps.config.freeLinkLimit,
+        check: deps.checkTarget,
       });
       return reply.code(201).send(link);
     } catch (error) {

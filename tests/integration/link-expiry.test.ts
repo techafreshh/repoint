@@ -78,6 +78,8 @@ async function createLink(
     ...(options.expiresAt ? { expiresAt: options.expiresAt } : {}),
   });
   expect(response.statusCode, response.body).toBe(201);
+  // Creation probes v1 itself; these tests count only repoint probes.
+  healthCalls.length = 0;
 }
 
 function futureIso(ms = 86_400_000): string {

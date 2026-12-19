@@ -83,6 +83,8 @@ async function mutate(
 async function createLink(cookie: string, slug: string, targetUrl: string): Promise<void> {
   const response = await mutate('POST', '/api/links', cookie, { slug, targetUrl });
   expect(response.statusCode).toBe(201);
+  // Creation probes v1 itself; these tests count only repoint probes.
+  healthCalls.length = 0;
 }
 
 async function repoint(cookie: string, slug: string, payload: Record<string, unknown>) {
