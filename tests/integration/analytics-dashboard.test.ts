@@ -179,6 +179,19 @@ function chartTitles(body: string): { heading: string; svgTitle: string } {
   };
 }
 
+/** X-axis ticks in render order, parsed from the chart SVG. */
+function axisTicks(body: string): { index: number; x: string; anchor: string }[] {
+  return [
+    ...body.matchAll(
+      /data-axis-tick="(\d+)" x="([\d.]+%)" y="[\d.]+" text-anchor="(start|middle|end)"/g,
+    ),
+  ].map(([, index, x, anchor]) => ({
+    index: Number(index),
+    x: x ?? '',
+    anchor: anchor ?? '',
+  }));
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-analytics-'));
   db = openDb(join(dir, 'test.db'));
@@ -408,6 +421,21 @@ describe('analytics filters', () => {
     expect(body).toContain('data-duplicates="2"');
     expect(body).not.toContain('data-marker-legend="v1"');
     expect(body).toContain('data-marker-legend="v2"');
+  });
+
+  it('renders two edge-pinned hourly axis labels for a 12-hour range', async () => {
+    await seedDataset();
+    const body = (
+      await detail(
+        await devCookie(),
+        'acme-demo',
+        `?from=${V2_DAY}T12:00:00Z&to=${V2_DAY}T23:59:59Z`,
+      )
+    ).body;
+    expect(axisTicks(body)).toEqual([
+      { index: 0, x: '0.00%', anchor: 'start' },
+      { index: 11, x: '100.00%', anchor: 'end' },
+    ]);
   });
 
   it('narrows the summary to one target version', async () => {

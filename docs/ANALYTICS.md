@@ -62,6 +62,10 @@ the analytics queries both interpolate them.
   overdraw the band it rides on in its own color. The y axis labels the
   baseline `0`, and the `View as table` rows show the zero counts.
 - The per-bucket hover title names the version live at the bucket start.
+- X-axis labels are planned against the 360px floor: the first and last ticks
+  pin to the plot edges, and the tick count drops until neighbouring labels
+  keep at least 8px, so a longer label costs a tick instead of a collision.
+  The `View as table` rows keep every bucket.
 
 ## Filters
 
