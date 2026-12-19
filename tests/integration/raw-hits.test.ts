@@ -10,6 +10,12 @@ import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import type { CheckFn } from '../../src/health/types.js';
+import {
+  countRawHits,
+  hitExtent,
+  loadRawHits,
+  type RawHitQuery,
+} from '../../src/hits/raw.js';
 import { csrfHeaders } from '../helpers/csrf.js';
 import { seedInstant } from '../helpers/seed-time.js';
 
@@ -258,6 +264,7 @@ describe('GET /links/:slug raw-hit table', () => {
     const versions = versionsIn(section);
     expect(versions).toHaveLength(5);
     expect(new Set(versions)).toEqual(new Set(['1']));
+    expect(section).toContain('data-raw-hits-total="5"');
     expect(section).not.toContain('2222222222222222');
   });
 
@@ -306,6 +313,38 @@ describe('GET /links/:slug raw-hit table', () => {
     expect(rawSection(response.body)).toContain('Could not load raw hits');
     expect(response.body).toContain('id="repoint-form"');
     expect(response.body).toContain('id="target-history"');
+  });
+});
+
+describe('countRawHits', () => {
+  it('counts the same filtered rows the table loads, not the whole log', async () => {
+    const ids = await seedDataset();
+    const extent = hitExtent(db, ids.linkId);
+    const query = (overrides: Partial<RawHitQuery> = {}): RawHitQuery => ({
+      linkId: ids.linkId,
+      from: extent.from,
+      to: extent.to,
+      version: null,
+      kind: 'all',
+      ...overrides,
+    });
+
+    // The whole log: 10 human, 3 bot and 2 duplicate rows.
+    expect(countRawHits(db, query())).toBe(15);
+    expect(countRawHits(db, query())).toBe(loadRawHits(db, query()).length);
+
+    // kind and version narrow the count exactly like the table's rows.
+    const narrowed = [
+      query({ kind: 'human' }),
+      query({ kind: 'bot' }),
+      query({ version: 1 }),
+      query({ version: 2 }),
+      query({ kind: 'human', version: 2 }),
+    ];
+    for (const filtered of narrowed) {
+      expect(countRawHits(db, filtered)).toBe(loadRawHits(db, filtered).length);
+      expect(countRawHits(db, filtered)).toBeLessThan(15);
+    }
   });
 });
 

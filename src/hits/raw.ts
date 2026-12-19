@@ -93,7 +93,11 @@ export function loadRawHits(db: Db, query: RawHitQuery, limit?: number): RawHit[
   return rows.map((row) => ({ ...row, isDuplicate: row.isDuplicate === 1 }));
 }
 
-/** The unfiltered total behind the table's "showing N of M" line. */
+/**
+ * The total behind the table's "showing N of M" line: it applies the same
+ * range, kind and version filters as `loadRawHits`, only without the row
+ * limit. It is the size of the filtered log, not of every hit.
+ */
 export function countRawHits(db: Db, query: RawHitQuery): number {
   const where = rawHitWhere(query);
   const row = db
