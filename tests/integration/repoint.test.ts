@@ -314,6 +314,23 @@ describe('repoint acceptance', () => {
     expect(eventRows(linkRow('acme-demo').id)).toHaveLength(3);
   });
 
+  it('repoints a paid plan past the free cap and reports no remaining count', async () => {
+    const cookie = userCookie('u-pro', 'pro-user', 'pro');
+    await createLink(cookie, 'pro-demo', 'https://example.com/a');
+
+    for (const targetUrl of [
+      'https://example.com/b',
+      'https://example.com/c',
+      'https://example.com/d',
+      'https://example.com/e',
+    ]) {
+      const response = await repoint(cookie, 'pro-demo', { targetUrl });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ repointsRemaining: null });
+    }
+    expect(linkRow('pro-demo').repointCount).toBe(4);
+  });
+
   it('continues from the highest version, not the active one', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo', 'https://example.com/a');

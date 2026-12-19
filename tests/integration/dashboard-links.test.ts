@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
+import { createSession } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
@@ -35,6 +36,13 @@ async function devCookie(): Promise<string> {
   const raw = Array.isArray(setCookie) ? setCookie[0] : setCookie;
   if (!raw) throw new Error('dev-login did not set a cookie');
   return raw.split(';')[0] ?? '';
+}
+
+function userCookie(githubId: string, login: string, plan = 'free'): string {
+  const row = db
+    .prepare('INSERT INTO users (github_id, login, plan) VALUES (?, ?, ?) RETURNING id')
+    .get(githubId, login, plan) as { id: number };
+  return `repoint_session=${createSession(db, row.id, config.sessionSecret).token}`;
 }
 
 async function createLink(cookie: string, slug: string, targetUrl = 'https://example.com/demo'): Promise<void> {
@@ -81,6 +89,13 @@ function rowFor(body: string, slug: string): string {
   expect(start, `row ${slug} is missing`).toBeGreaterThanOrEqual(0);
   const next = body.indexOf('data-link-row', start + 1);
   return body.slice(start, next === -1 ? body.indexOf('</tbody>', start) : next);
+}
+
+/** The "Repoints left" cell of one row, so a count in another cell cannot satisfy it. */
+function repointsCell(row: string): string {
+  const label = row.indexOf('Repoints left');
+  expect(label, 'repoints cell is missing').toBeGreaterThanOrEqual(0);
+  return row.slice(label, row.indexOf('</td>', label));
 }
 
 beforeEach(async () => {
@@ -162,6 +177,16 @@ describe('GET /dashboard populated state', () => {
 
     const row = rowFor((await dashboard(cookie)).body, 'acme-demo');
     expect(row).toContain(`data-human-clicks="${expected}"`);
+  });
+
+  it('shows Unlimited repoints for a paid plan instead of a clamped 0', async () => {
+    const cookie = userCookie('u-pro', 'pro-user', 'pro');
+    await createLink(cookie, 'pro-demo');
+    db.prepare("UPDATE links SET repoint_count = 5 WHERE slug = 'pro-demo'").run();
+
+    const cell = repointsCell(rowFor((await dashboard(cookie)).body, 'pro-demo'));
+    expect(cell).toContain('Unlimited');
+    expect(cell).not.toContain('>0<');
   });
 
   it('maps unknown, warn and error health to their badges', async () => {

@@ -1,6 +1,6 @@
 import type { Db } from '../db/client.js';
 import { HUMAN_HIT_SQL } from '../hits/metrics.js';
-import { assertCanCreateLink } from './limits.js';
+import { assertCanCreateLink, planForUser, repointAllowance } from './limits.js';
 import { generateSlug } from './slug.js';
 
 const MAX_GENERATED_SLUG_ATTEMPTS = 5;
@@ -21,7 +21,8 @@ export interface CreatedLink {
   slug: string;
   shortUrl: string;
   activeTarget: ActiveTarget;
-  repointsRemaining: number;
+  /** null when the account's plan has no repoint cap. */
+  repointsRemaining: number | null;
 }
 
 export interface LinkSummary {
@@ -30,7 +31,8 @@ export interface LinkSummary {
   version: number | null;
   healthStatus: string | null;
   repointCount: number;
-  repointsRemaining: number;
+  /** null when the account's plan has no repoint cap. */
+  repointsRemaining: number | null;
   humanClicks: number;
   createdAt: string;
   expiresAt: string | null;
@@ -108,7 +110,8 @@ export function createLink(db: Db, input: CreateLinkInput): CreatedLink {
         slug,
         shortUrl: `${input.baseUrl}/${slug}`,
         activeTarget: { version: 1, url: input.targetUrl },
-        repointsRemaining: input.repointLimit,
+        repointsRemaining: repointAllowance(planForUser(db, input.userId), 0, input.repointLimit)
+          .remaining,
       };
     } catch (error) {
       const retryable =
@@ -121,6 +124,7 @@ export function createLink(db: Db, input: CreateLinkInput): CreatedLink {
 }
 
 export function listLinks(db: Db, userId: number, repointLimit: number): LinkSummary[] {
+  const plan = planForUser(db, userId);
   const rows = db
     .prepare(
       `SELECT l.slug, l.repoint_count AS repointCount, l.created_at AS createdAt,
@@ -143,7 +147,7 @@ export function listLinks(db: Db, userId: number, repointLimit: number): LinkSum
     version: row.version,
     healthStatus: row.healthStatus,
     repointCount: row.repointCount,
-    repointsRemaining: Math.max(0, repointLimit - row.repointCount),
+    repointsRemaining: repointAllowance(plan, row.repointCount, repointLimit).remaining,
     humanClicks: row.humanClicks,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,

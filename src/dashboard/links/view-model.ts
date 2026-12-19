@@ -2,6 +2,7 @@ import type { TargetRepointEventRow } from '../../events/audit.js';
 import { formatTimestamp } from '../format.js';
 import type { LinkDetail } from '../../links/detail.js';
 import { expiryState, isExpired } from '../../links/expiry.js';
+import { repointAllowance } from '../../links/limits.js';
 import type { LinkSummary } from '../../links/service.js';
 import type { TargetHistoryRow } from '../../links/targets.js';
 
@@ -24,7 +25,8 @@ export interface LinkListItem {
   targetTitle: string;
   health: HealthBadge;
   healthBadgeClass: string;
-  repointsLeft: number;
+  /** `Unlimited` for an uncapped plan, else the remaining count. */
+  repointsLabel: string;
   humanClicks: number;
   expiry: ExpiryBadgeView | null;
 }
@@ -57,8 +59,10 @@ export interface LinkDetailViewModel {
   health: HealthBadge;
   healthBadgeClass: string;
   healthDetail: string | null;
-  repointsLeft: number;
-  repointLimit: number;
+  /** null when the plan has no repoint cap. */
+  repointsLeft: number | null;
+  /** null when the plan has no repoint cap. */
+  repointLimit: number | null;
   repointsLabel: string;
   lastRepointWarning: boolean;
   limitReached: boolean;
@@ -124,7 +128,7 @@ function toListItem(link: LinkSummary): LinkListItem {
     targetTitle: link.targetUrl ?? 'No active target',
     health,
     healthBadgeClass: BADGE_CLASS[health],
-    repointsLeft: link.repointsRemaining,
+    repointsLabel: link.repointsRemaining === null ? 'Unlimited' : String(link.repointsRemaining),
     humanClicks: link.humanClicks,
     expiry: expiryBadge(link.expiresAt),
   };
@@ -172,16 +176,20 @@ function toHistoryItem(
 
 /**
  * Presentation-only join of the link header, its immutable target versions and
- * the repoint audit events. The free plan is the only capped plan, matching
- * src/links/limits.ts.
+ * the repoint audit events. The repoint allowance comes from
+ * src/links/limits.ts, so this module never re-derives the plan rule.
  */
 export function toLinkDetailViewModel(
   detail: LinkDetail,
   options: LinkDetailViewModelOptions,
 ): LinkDetailViewModel {
-  const unlimitedRepoints = detail.ownerPlan !== 'free';
-  const repointsLeft = Math.max(0, options.repointLimit - detail.repointCount);
-  const limitReached = !unlimitedRepoints && repointsLeft === 0;
+  const { remaining: repointsLeft } = repointAllowance(
+    detail.ownerPlan,
+    detail.repointCount,
+    options.repointLimit,
+  );
+  // null (uncapped) is never 0, so the cap state needs no plan branch.
+  const limitReached = repointsLeft === 0;
   const expired = isExpired(detail.expiresAt);
   const events = eventMap(detail.events);
   const history = detail.targets.map((target) =>
@@ -199,11 +207,12 @@ export function toLinkDetailViewModel(
     healthBadgeClass: BADGE_CLASS[health],
     healthDetail: detail.activeHealthDetail,
     repointsLeft,
-    repointLimit: options.repointLimit,
-    repointsLabel: unlimitedRepoints
-      ? 'Unlimited repoints'
-      : `${repointsLeft} of ${options.repointLimit} repoints left`,
-    lastRepointWarning: !unlimitedRepoints && repointsLeft === 1,
+    repointLimit: repointsLeft === null ? null : options.repointLimit,
+    repointsLabel:
+      repointsLeft === null
+        ? 'Unlimited repoints'
+        : `${repointsLeft} of ${options.repointLimit} repoints left`,
+    lastRepointWarning: repointsLeft === 1,
     limitReached,
     expiry: expiryBadge(detail.expiresAt),
     expired,

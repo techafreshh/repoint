@@ -269,7 +269,9 @@ describe('link creation storage', () => {
 
   it('does not limit a non-free plan', async () => {
     const cookie = userCookie('u-pro', 'pro-user', 'pro');
-    expect((await post(cookie, { slug: 'pro-one', targetUrl: 'https://example.com/a' })).statusCode).toBe(201);
+    const first = await post(cookie, { slug: 'pro-one', targetUrl: 'https://example.com/a' });
+    expect(first.statusCode).toBe(201);
+    expect(first.json().repointsRemaining).toBeNull();
     expect((await post(cookie, { slug: 'pro-two', targetUrl: 'https://example.com/b' })).statusCode).toBe(201);
   });
 });

@@ -40,10 +40,10 @@ async function devCookie(): Promise<string> {
   return raw.split(';')[0] ?? '';
 }
 
-function userCookie(githubId: string, login: string): string {
+function userCookie(githubId: string, login: string, plan = 'free'): string {
   const row = db
-    .prepare('INSERT INTO users (github_id, login) VALUES (?, ?) RETURNING id')
-    .get(githubId, login) as { id: number };
+    .prepare('INSERT INTO users (github_id, login, plan) VALUES (?, ?, ?) RETURNING id')
+    .get(githubId, login, plan) as { id: number };
   return `repoint_session=${createSession(db, row.id, config.sessionSecret).token}`;
 }
 
@@ -220,6 +220,20 @@ describe('GET /links/:slug repoint states', () => {
     const button = submitButton(response.body);
     expect(button).toContain('disabled');
     expect(button).toContain('Upgrade to repoint more');
+  });
+
+  it('shows unlimited repoints and no numeric cap for a paid plan', async () => {
+    const cookie = userCookie('u-pro', 'pro-user', 'pro');
+    await createLink(cookie, 'acme-demo');
+    db.prepare("UPDATE links SET repoint_count = 5 WHERE slug = 'acme-demo'").run();
+
+    const response = await detail(cookie);
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('Unlimited repoints');
+    expect(response.body).toContain('data-repoints-left=""');
+    expect(response.body).not.toContain('data-repoints-left="0"');
+    const input = response.body.match(/<input[^>]*id="repoint-targetUrl"[^>]*>/)?.[0] ?? '';
+    expect(input).not.toContain('disabled');
   });
 
   it('keeps a confirmed warned target in the history with its actor and detail', async () => {
