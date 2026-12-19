@@ -1,13 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/dev-login');
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
-
-function uniqueSlug(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
-}
+import { expect, test } from '@playwright/test';
+import { signIn, uniqueSlug } from '../helpers/repoint.js';
 
 /** `datetime-local` value for an instant, in the UTC interpretation the form uses. */
 function utcInputValue(instant: Date): string {

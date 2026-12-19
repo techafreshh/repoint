@@ -56,7 +56,11 @@ export function uniqueSlug(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
 }
 
-export async function createLink(page: Page, slug: string, targetUrl: string): Promise<void> {
+export async function createLink(
+  page: Page,
+  slug: string,
+  targetUrl = `https://example.com/${slug}`,
+): Promise<void> {
   await page.getByLabel('Slug').fill(slug);
   await page.getByLabel('Target URL').fill(targetUrl);
   await page.getByRole('button', { name: 'Create link' }).click();
@@ -70,9 +74,11 @@ async function csrfToken(page: Page): Promise<string> {
 }
 
 /**
- * Swaps the active target through the owner API. `confirmWarning` is set
- * because the local fixture is a loopback address the outbound probe blocks;
- * this test proves the swap and the browser cache behavior, not the probe.
+ * Swaps the active target through the owner API. The CSRF token comes from
+ * `GET /api/csrf`, the JSON-client path, rather than the repoint form markup.
+ * `confirmWarning` is set because the local fixture is a loopback address the
+ * outbound probe blocks; this test proves the swap and the browser cache
+ * behavior, not the probe.
  */
 export async function repointViaApi(page: Page, slug: string, targetUrl: string): Promise<void> {
   const response = await page.request.patch(`/api/links/${slug}/target`, {

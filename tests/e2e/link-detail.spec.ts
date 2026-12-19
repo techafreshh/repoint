@@ -1,36 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/dev-login');
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
-
-async function createLink(page: Page, slug: string, target = `https://example.com/${slug}`): Promise<void> {
-  await page.getByLabel('Slug').fill(slug);
-  await page.getByLabel('Target URL').fill(target);
-  await page.getByRole('button', { name: 'Create link' }).click();
-  await expect(page.locator(`[data-link-row][data-slug="${slug}"]`)).toBeVisible();
-}
-
-function uniqueSlug(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
-}
-
-async function csrfToken(page: Page): Promise<string> {
-  const token = await page.locator('#repoint-form input[name="_csrf"]').getAttribute('value');
-  expect(token).toBeTruthy();
-  return token ?? '';
-}
-
-async function repointViaApi(page: Page, slug: string, targetUrl: string): Promise<void> {
-  const response = await page.request.patch(`/api/links/${slug}/target`, {
-    headers: { 'x-csrf-token': await csrfToken(page) },
-    // The fixture targets may not be reachable from the test network; the
-    // point of these cases is the limit/history state, not the probe outcome.
-    data: { targetUrl, confirmWarning: true },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-}
+import { expect, test } from '@playwright/test';
+import { createLink, repointViaApi, signIn, uniqueSlug } from '../helpers/repoint.js';
 
 test('warns on a bad target, requires confirmation and then records version 2', async ({ page }) => {
   await signIn(page);
