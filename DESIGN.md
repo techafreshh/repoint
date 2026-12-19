@@ -308,7 +308,7 @@ titled `Sign-in failed`.
 
 **Do**
 - Put the slug and the current target at the top of every detail page.
-- Show "N of 3 repoints left" next to the repoint control.
+- Show "N of 3 repoints left" next to the repoint control, or "Unlimited repoints" when the plan has no cap.
 - Label every bot hit and every duplicate; never hide raw rows.
 - State what a click does not prove, in one short sentence near the chart.
 - Use mono for anything a user might copy.

@@ -62,7 +62,8 @@ curl -fsS -X POST "$BASE/api/links" \
 ```
 
 Expected `201` with `slug`, `shortUrl`, `activeTarget` (`version: 1`) and
-`repointsRemaining`. A fresh account may create one active link by default;
+`repointsRemaining` (`null` when the account's plan has no repoint cap). A
+fresh account may create one active link by default;
 the second one answers `409 {"error":"free_link_limit"}` until a link is
 deleted or an operator grants a limit reset.
 

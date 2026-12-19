@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
-import { canRepoint } from '../../src/links/limits.js';
+import { canRepoint, repointAllowance } from '../../src/links/limits.js';
 
 let db: Db;
 let freeUserId: number;
@@ -40,5 +40,18 @@ describe('canRepoint', () => {
   it('treats an unknown user as free', () => {
     expect(canRepoint(db, { userId: 999, repointCount: 0, repointLimit: 3 })).toBe(true);
     expect(canRepoint(db, { userId: 999, repointCount: 3, repointLimit: 3 })).toBe(false);
+  });
+});
+
+describe('repointAllowance', () => {
+  it('caps the free plan and clamps its remainder', () => {
+    expect(repointAllowance('free', 1, 3)).toEqual({ allowed: true, remaining: 2 });
+    expect(repointAllowance('free', 3, 3)).toEqual({ allowed: false, remaining: 0 });
+    expect(repointAllowance('free', 4, 3)).toEqual({ allowed: false, remaining: 0 });
+  });
+
+  it('reports no remainder for an uncapped plan', () => {
+    expect(repointAllowance('pro', 99, 3)).toEqual({ allowed: true, remaining: null });
+    expect(repointAllowance('team', 99, 3)).toEqual({ allowed: true, remaining: null });
   });
 });

@@ -79,6 +79,7 @@ describe('toLinkDetailViewModel summary', () => {
     expect(view.health).toBe('ok');
     expect(view.healthBadgeClass).toBe('badge badge-ok');
     expect(view.repointsLeft).toBe(2);
+    expect(view.repointLimit).toBe(3);
     expect(view.repointsLabel).toBe('2 of 3 repoints left');
     expect(view.lastRepointWarning).toBe(false);
     expect(view.limitReached).toBe(false);
@@ -107,8 +108,12 @@ describe('toLinkDetailViewModel summary', () => {
   it('shows unlimited repoints for a paid plan even past the free cap', () => {
     const view = toLinkDetailViewModel(detail({ ownerPlan: 'pro', repointCount: 3 }), OPTIONS);
     expect(view.repointsLabel).toBe('Unlimited repoints');
+    expect(view.repointsLeft).toBeNull();
+    expect(view.repointLimit).toBeNull();
     expect(view.lastRepointWarning).toBe(false);
     expect(view.limitReached).toBe(false);
+    expect(view.repointDisabled).toBe(false);
+    expect(view.repointSubmitLabel).toBe('Repoint target');
   });
 
   it('renders no expiry badge when no expiry is set', () => {

@@ -63,8 +63,41 @@ export interface RepointLimitCheck {
   repointLimit: number;
 }
 
+export interface RepointAllowance {
+  /** False only when a capped plan has spent its allowance. */
+  allowed: boolean;
+  /**
+   * Repoints left to show; null when the plan has no repoint cap. Null rather
+   * than a -1 sentinel (unlike UNLIMITED_LINK_OVERRIDE): the override is an
+   * operator-only integer column, while this value reaches the JSON API and the
+   * dashboard, where a magic number would have to be remembered or rendered.
+   */
+  remaining: number | null;
+}
+
+/** Only the free plan caps repoints; every other plan repoints without a limit. */
+export function isUnlimitedPlan(plan: string): boolean {
+  return plan !== 'free';
+}
+
+/**
+ * The single plan rule behind both "may this account repoint?" and "how many
+ * are left to show?", so the API and every dashboard surface agree.
+ */
+export function repointAllowance(
+  plan: string,
+  repointCount: number,
+  repointLimit: number,
+): RepointAllowance {
+  if (isUnlimitedPlan(plan)) return { allowed: true, remaining: null };
+  return {
+    allowed: repointCount < repointLimit,
+    remaining: Math.max(0, repointLimit - repointCount),
+  };
+}
+
 /** Creation never counts against the repoint allowance; only swaps do. */
 export function canRepoint(db: Db, check: RepointLimitCheck): boolean {
-  if (planForUser(db, check.userId) !== 'free') return true;
-  return check.repointCount < check.repointLimit;
+  return repointAllowance(planForUser(db, check.userId), check.repointCount, check.repointLimit)
+    .allowed;
 }

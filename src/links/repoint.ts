@@ -3,7 +3,7 @@ import { recordTargetRepointed } from '../events/audit.js';
 import { checkTarget } from '../health/checker.js';
 import type { CheckFn, HealthResult, HealthStatus } from '../health/types.js';
 import { isExpired } from './expiry.js';
-import { canRepoint } from './limits.js';
+import { canRepoint, planForUser, repointAllowance } from './limits.js';
 import {
   findLinkTargetState,
   insertTargetVersion,
@@ -16,7 +16,8 @@ export interface RepointedLink {
   slug: string;
   shortUrl: string;
   activeTarget: { version: number; url: string; health: HealthStatus };
-  repointsRemaining: number;
+  /** null when the account's plan has no repoint cap. */
+  repointsRemaining: number | null;
 }
 
 export type RepointOutcome =
@@ -126,7 +127,11 @@ function applyRepoint(db: Db, input: CheckedRepointInput): RepointOutcome {
           url: input.targetUrl,
           health: input.health.status,
         },
-        repointsRemaining: Math.max(0, input.repointLimit - (state.repointCount + 1)),
+        repointsRemaining: repointAllowance(
+          planForUser(db, input.userId),
+          state.repointCount + 1,
+          input.repointLimit,
+        ).remaining,
       },
     };
   });

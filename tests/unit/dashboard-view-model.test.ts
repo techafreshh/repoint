@@ -90,10 +90,15 @@ describe('toLinksViewModel', () => {
       targetTitle: 'https://example.com/demo',
       health: 'ok',
       healthBadgeClass: 'badge badge-ok',
-      repointsLeft: 2,
+      repointsLabel: '2',
       humanClicks: 4,
       expiry: null,
     });
+  });
+
+  it('shows Unlimited for an uncapped plan instead of a clamped count', () => {
+    const [item] = toLinksViewModel([summary({ repointCount: 5, repointsRemaining: null })]).items;
+    expect(item?.repointsLabel).toBe('Unlimited');
   });
 
   it('carries the expiry badge into each row', () => {
