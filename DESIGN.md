@@ -230,25 +230,29 @@ Two HTML worlds share this contract:
 The ASCII map below describes the SPA's information architecture.
 
 ```
-+--------------------------------------------------------------+
-| skip link                                                     |
-| Repoint (brand)      Dashboard  Docs       theme   account    |
-+--------------------------------------------------------------+
-| main#main                                                     |
-|   /login      -> GitHub sign-in card (signed out)              |
-|   /dashboard  -> your links, create form, link list          |
-|   /account/sessions -> live sessions, revoke one or others   |
-|   /links/:slug -> summary, repoint form, target history        |
-|   /docs       -> design reference                              |
-+--------------------------------------------------------------+
++---------------+----------------------------------------------+
+| Repoint       |  header: menu (mobile)          theme        |
+| Link service  +----------------------------------------------+
+|               |  main#main                                   |
+| Dashboard     |    /login      -> GitHub sign-in card         |
+| Sessions      |    /dashboard  -> your links, create form     |
+| Docs          |    /links/:slug -> summary, repoint, evidence |
+| Home          |    /account/sessions -> live sessions        |
+|               |    /docs       -> design reference           |
+| [ account ]   |                                              |
++---------------+----------------------------------------------+
 | privacy statement                              self-hosted     |
 +--------------------------------------------------------------+
 ```
 
-- Top bar: brand `Repoint`, primary nav `Dashboard` and `Docs`, theme toggle,
-  account menu.
-- Below `sm` (640px) the primary nav is hidden and the account menu carries the
-  same links.
+The marketing page `/` sits outside this shell and owns its own header and
+footer (techa-ui blocks).
+
+- Sidebar: brand `Repoint`, primary nav `Dashboard`, `Sessions`, `Docs`,
+  `Home`, and the account menu at the bottom.
+- Below `lg` (1024px) the sidebar collapses behind the header's menu button,
+  which opens the navigation overlay.
+- Header: navigation button (mobile), brand, theme toggle.
 - Link creation lives on Dashboard; per-link evidence lives on `/links/:slug`.
 - `/links/:slug` is owner-only: the summary (short URL, current target, health,
   repoints left, expiry badge), the repoint form and the target history. A
