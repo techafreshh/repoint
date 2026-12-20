@@ -15,11 +15,14 @@ components actually installed; `DESIGN.md` owns the visual contract.
   source with
   `npx --yes --registry=https://npm.techa.pro @techa/cli add <Name> --dir web/src/components/techa`.
 - Vendored components:
+  - `AppShell1` (`app-ui/app-shell`) - the app's shell: sidebar navigation,
+    mobile navigation overlay, account menu and theme toggle. Its demo content
+    was replaced with Repoint's routes and a routed outlet.
   - `Authentication1` (`app-ui/authentication`) - the sign-in card, adapted to
     Repoint's single GitHub provider, callback errors and the app's brand.
-- The app header (`web/src/components/app-shell.tsx`) follows the suite's
-  navbar/account-menu patterns but is Repoint's own component: no catalog
-  variant combines a two-link nav, a theme toggle and a session menu.
+  - `HeroSection36`, `Features6`, `HowItWorks4`, `Cta1`, `Footer1`
+    (`blocks/*`) - the home page, section by section, with Repoint's copy and a
+    link-version mock replacing the demo visuals.
 - Shared files live in `web/src/components/techa/app-ui/shared/` and keep their
   `../shared/...` import paths. Never rename, flatten or move them.
 - Dark mode is class strategy: the existing `[data-theme="dark"]` attribute is

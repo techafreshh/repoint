@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('the account menu opens the sessions page and signs out the current session', async ({ page }) => {
   await page.goto('/dev-login');
   await page.locator('[data-account-menu-toggle]').click();
-  await page.getByRole('link', { name: 'Sessions' }).click();
+  await page.getByRole('menuitem', { name: 'Sessions' }).click();
 
   await expect(page).toHaveURL(/\/account\/sessions$/);
   const current = page.locator('[data-session-row][data-current="true"]');

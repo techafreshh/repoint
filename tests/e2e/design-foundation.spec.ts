@@ -14,63 +14,64 @@ test('the shell fits 360px and 390px without horizontal scroll', async ({ page }
   }
 });
 
-test('below sm the primary nav collapses into the account menu', async ({ page }) => {
+test('below lg the sidebar collapses into the navigation overlay', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/dev-login');
 
-  await expect(page.locator('#primary-nav')).toBeHidden();
-  const toggle = page.locator('[data-account-menu-toggle]');
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // The sidebar is the desktop nav; on mobile it is behind the menu button.
+  const sidebar = page.locator('aside nav[aria-label="Primary"]');
+  await expect(sidebar).toBeHidden();
 
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const overlay = page.getByRole('dialog', { name: 'Navigation' });
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByRole('link', { name: 'Dashboard' })).toBeVisible();
+  await expect(overlay.getByRole('link', { name: 'Docs' })).toBeVisible();
+
+  const toggle = overlay.locator('[data-account-menu-toggle]');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const panel = page.locator('#account-menu-panel');
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Dashboard' })).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Docs' })).toBeVisible();
+  await expect(overlay.locator('#account-menu-panel')).toBeVisible();
 
   await page.keyboard.press('Escape');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(toggle).toBeFocused();
-
-  await toggle.click();
-  await page.locator('header a[aria-label="Repoint home"]').click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(overlay).toBeHidden();
 });
 
-test('the account menu closes when focus leaves it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('the account menu manages focus like a menu and closes when focus leaves', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/dev-login');
 
   const toggle = page.locator('[data-account-menu-toggle]');
   const panel = page.locator('#account-menu-panel');
-  const items = panel.locator('a, button');
+  const items = panel.getByRole('menuitem');
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // The panel's visibility is transitioned; wait until it is focusable.
   await expect(panel).toBeVisible();
 
-  // Moving focus between the toggle and the panel items keeps it open.
+  // Opening a menu moves focus to its first item.
+  await expect(items.first()).toBeFocused();
+
+  // Tabbing through the items keeps it open.
   const count = await items.count();
-  for (let index = 0; index < count; index++) {
+  for (let index = 1; index < count; index++) {
     await page.keyboard.press('Tab');
     await expect(items.nth(index)).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   }
 
-  // One more Tab leaves the disclosure: it closes instead of staying open.
+  // Tabbing past the last item closes it instead of leaving it open.
   await page.keyboard.press('Tab');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(panel).toBeHidden();
 });
 
-test('the primary nav is visible at desktop width', async ({ page }) => {
+test('the sidebar nav is visible at desktop width', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/dev-login');
 
-  const nav = page.locator('#primary-nav');
+  const nav = page.locator('aside nav[aria-label="Primary"]');
   await expect(nav).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Dashboard' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Docs' })).toBeVisible();

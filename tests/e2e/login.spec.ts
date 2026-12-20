@@ -40,7 +40,7 @@ test('signing out from the account menu ends the session', async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.locator('[data-account-menu-toggle]').click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto('/dashboard');
