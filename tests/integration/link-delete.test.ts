@@ -174,10 +174,9 @@ describe('DELETE /api/links/:slug', () => {
     expect((await removeLink(cookie, 'first-link')).statusCode).toBe(204);
     expect(await createLink(cookie, 'second-link')).toBe(201);
 
-    const dashboard = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
-    expect(dashboard.statusCode).toBe(200);
-    expect(dashboard.body).not.toContain('data-slug="first-link"');
-    expect(dashboard.body).toContain('data-slug="second-link"');
+    const list = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items.map((item: { slug: string }) => item.slug)).toEqual(['second-link']);
   });
 });
 
@@ -200,16 +199,17 @@ describe('public /:slug after deletion', () => {
     expect(head.body).toBe('');
   });
 
-  it('keeps the owner detail page at 404 for a deleted link', async () => {
+  it('keeps the owner detail API at 404 for a deleted link', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo');
     await removeLink(cookie, 'acme-demo');
 
     const response = await app.inject({
       method: 'GET',
-      url: '/links/acme-demo',
+      url: '/api/links/acme-demo',
       headers: { cookie },
     });
     expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: 'not_found' });
   });
 });

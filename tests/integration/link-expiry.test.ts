@@ -107,21 +107,6 @@ function linkCounts(slug: string): { targets: number; repoints: number; events: 
   return { targets: link.targets, repoints: link.repoints, events: link.events };
 }
 
-/** One dashboard row's markup, so an assertion cannot pass on a neighbouring row. */
-function rowForSlug(body: string, slug: string): string {
-  const marker = `data-slug="${slug}"`;
-  const start = body.indexOf(marker);
-  expect(start, `row ${slug} is missing`).toBeGreaterThanOrEqual(0);
-  const rowStart = body.lastIndexOf('<tr', start);
-  const next = body.indexOf('<tr', start + marker.length);
-  const end = next === -1 ? body.indexOf('</tbody>', start) : next;
-  return body.slice(rowStart, end);
-}
-
-function submitButton(body: string): string {
-  return body.match(/<button[^>]*id="repoint-submit"[\s\S]*?<\/button>/)?.[0] ?? '';
-}
-
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'repoint-expiry-'));
   db = openDb(join(dir, 'test.db'));
@@ -272,51 +257,45 @@ describe('dashboard expiry badges', () => {
     await createLink(cookie, 'scheduled-one', { expiresAt: futureIso() });
     expire('expired-one');
 
-    const response = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
+    const response = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
     expect(response.statusCode).toBe(200);
-    const expiredRow = rowForSlug(response.body, 'expired-one');
-    expect(expiredRow).toContain('data-expiry-state="expired"');
-    expect(expiredRow).toContain('Expired');
-    const scheduledRow = rowForSlug(response.body, 'scheduled-one');
-    expect(scheduledRow).toContain('data-expiry-state="scheduled"');
-    expect(scheduledRow).toContain('Expires ');
+    const items = response.json().items as Array<{ slug: string; expired: boolean; expiresAt: string | null }>;
+    expect(items).toContainEqual(expect.objectContaining({ slug: 'expired-one', expired: true }));
+    expect(items).toContainEqual(
+      expect.objectContaining({ slug: 'scheduled-one', expired: false, expiresAt: expect.any(String) }),
+    );
   });
 
-  it('shows the expired badge and disables the repoint form on the detail page', async () => {
+  it('reports the expired state that disables repointing', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo');
     expire('acme-demo');
 
     const response = await app.inject({
       method: 'GET',
-      url: '/links/acme-demo',
+      url: '/api/links/acme-demo',
       headers: { cookie },
     });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('data-expiry-state="expired"');
-    expect(response.body).toContain('Expired');
-    expect(response.body).toContain('id="expired-notice"');
-    expect(response.body).toMatch(/<input[^>]*id="repoint-targetUrl"[^>]*disabled/);
-    const button = submitButton(response.body);
-    expect(button).toContain('disabled');
-    expect(button).toContain('Link expired');
+    const { link } = response.json();
+    expect(link.expired).toBe(true);
+    expect(link.repointDisabled).toBe(true);
+    expect(link.repointDisabledReason).toContain('expired');
   });
 
-  it('keeps the scheduled detail page repointable with the warning badge', async () => {
+  it('keeps a scheduled link repointable with its expiry exposed', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo', { expiresAt: futureIso() });
 
     const response = await app.inject({
       method: 'GET',
-      url: '/links/acme-demo',
+      url: '/api/links/acme-demo',
       headers: { cookie },
     });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('data-expiry-state="scheduled"');
-    expect(response.body).toContain('Expires ');
-    expect(response.body).not.toContain('id="expired-notice"');
-    const button = submitButton(response.body);
-    expect(button).not.toContain('disabled');
-    expect(button).toContain('Repoint target');
+    const { link } = response.json();
+    expect(link.expired).toBe(false);
+    expect(link.expiresAt).toEqual(expect.any(String));
+    expect(link.repointDisabled).toBe(false);
   });
 });

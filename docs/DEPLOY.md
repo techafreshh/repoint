@@ -86,6 +86,44 @@ the same command. `/healthz` answers `200` with
 `{"ok":true,"db":"ok","version":...,"uptime":...}` when the process and the
 database are ready, and `503` when the database probe fails.
 
+## Deploying behind the shared gateway (techa.pro VPS)
+
+On the techa.pro VPS the edge is a shared Caddy gateway
+(`caddy-gateway-caddy-1`) that already owns host ports 80/443, so the bundled
+`caddy` service must never start there. `compose.prod.yaml` overrides the stack
+for that model:
+
+- `app` joins the external `web_gateway` network under the alias `repoint`; no
+  host port is published.
+- the bundled `caddy` service moves behind the `standalone-caddy` profile, so a
+  plain `up` skips it.
+
+```sh
+cd /home/ubuntu/repoint
+docker compose -f docker-compose.yml -f compose.prod.yaml up -d --build
+```
+
+The gateway routes `repoint.techa.pro` to `repoint:3000` from
+`~/caddy-gateway/Caddyfile`. Edit that file, then format, validate and reload
+inside the gateway container - editing alone changes nothing:
+
+```sh
+docker exec caddy-gateway-caddy-1 caddy fmt --overwrite /etc/caddy/Caddyfile
+docker exec caddy-gateway-caddy-1 caddy validate --config /etc/caddy/Caddyfile
+docker exec caddy-gateway-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+```
+
+Verify the network path from the gateway before checking the public URL:
+
+```sh
+docker exec caddy-gateway-caddy-1 getent hosts repoint
+docker exec caddy-gateway-caddy-1 wget -qO- --timeout=3 http://repoint:3000/healthz
+curl -fsS https://repoint.techa.pro/healthz
+```
+
+Use the standalone stack (`docker compose up -d --build`) only on a host where
+Repoint itself owns ports 80/443.
+
 ## HTTPS verification
 
 ```sh

@@ -8,22 +8,25 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev": "npm run build:css && tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json && npm run copy:migrations && npm run copy:shell && npm run build:css",
+    "dev": "npm run build:css && npm run build:spa && tsx watch src/server.ts",
+    "dev:spa": "vite --config web/vite.config.ts",
+    "build": "tsc -p tsconfig.build.json && npm run copy:migrations && npm run copy:shell && npm run build:css && npm run build:spa",
+    "build:spa": "vite build --config web/vite.config.ts",
     "build:css": "mkdir -p public/css && tailwindcss -i ./src/dashboard/styles/app.css -o ./public/css/app.css --minify",
     "copy:migrations": "mkdir -p dist/db/migrations && cp src/db/migrations/*.sql dist/db/migrations/",
-    "copy:shell": "mkdir -p dist/dashboard/components dist/dashboard/links dist/dashboard/analytics dist/dashboard/hits dist/dashboard/sessions && cp src/dashboard/layout.ejs dist/dashboard/ && cp src/dashboard/components/*.ejs dist/dashboard/components/ && cp src/dashboard/links/*.ejs dist/dashboard/links/ && cp src/dashboard/analytics/*.ejs dist/dashboard/analytics/ && cp src/dashboard/hits/*.ejs dist/dashboard/hits/ && cp src/dashboard/sessions/*.ejs dist/dashboard/sessions/",
+    "copy:shell": "mkdir -p dist/dashboard/components dist/views && cp src/dashboard/layout.ejs dist/dashboard/ && cp src/dashboard/components/*.ejs dist/dashboard/components/ && cp views/*.ejs dist/views/",
     "start": "node dist/server.js",
     "prestart": "npm run build",
     "migrate": "if [ -x node_modules/.bin/tsx ]; then exec tsx src/db/migrate-cli.ts; else exec node dist/db/migrate-cli.js; fi",
     "admin": "tsx scripts/admin.ts",
     "loadtest": "tsx scripts/loadtest.ts",
+    "pretest": "npm run build:spa",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:survival": "bash tests/e2e/survival.sh",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -31,22 +34,31 @@
     "better-sqlite3": "^13.2.0",
     "ejs": "^3.1.10",
     "fastify": "^5.12.10",
+    "framer-motion": "^15.0.3",
     "preline": "^5.1.0",
     "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@tailwindcss/cli": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/ejs": "^3.1.5",
     "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }

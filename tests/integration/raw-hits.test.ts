@@ -213,15 +213,16 @@ function exportRequest(path: string, cookie?: string) {
   return app.inject({ method: 'GET', url: path, headers: cookie ? { cookie } : {} });
 }
 
-/** The raw-hits section alone, so an assertion cannot pass on the analytics above it. */
-function rawSection(body: string): string {
-  const start = body.indexOf('<section id="raw-hits"');
-  expect(start, 'raw-hits section is missing').toBeGreaterThanOrEqual(0);
-  return body.slice(start, body.indexOf('</section>', start));
+function hitsApi(cookie: string, slug = 'acme-demo', query = '') {
+  return app.inject({ method: 'GET', url: `/api/links/${slug}/hits${query}`, headers: { cookie } });
 }
 
-function versionsIn(section: string): string[] {
-  return [...section.matchAll(/data-hit-version="(\d+)"/g)].map((match) => match[1] ?? '');
+interface HitRow {
+  ts: string;
+  bot: string | null;
+  duplicate: boolean;
+  version: number;
+  visitorHash: string | null;
 }
 
 beforeEach(async () => {
@@ -239,80 +240,71 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe('GET /links/:slug raw-hit table', () => {
-  it('renders every hit, bots and duplicates labeled, with a truncated hash', async () => {
+describe('GET /api/links/:slug/hits', () => {
+  it('returns every hit with bot and duplicate flags and the full hash', async () => {
     await seedDataset();
-    const response = await detail(await devCookie());
+    const response = await hitsApi(await devCookie());
     expect(response.statusCode).toBe(200);
 
-    const section = rawSection(response.body);
-    expect(section).toContain('data-raw-hits-total="15"');
-    expect(section).toContain('data-raw-hits-shown="15"');
-    expect(section).toContain('data-hit-bot="1"');
-    expect(section).toContain('data-hit-duplicate="1"');
-    expect(section).toContain('Slackbot-LinkExpanding');
-    expect(section).toContain('data-hit-duplicate-label>Duplicate');
-    // Eight hex chars plus an ellipsis in the cell; the full hash stays in the DOM for the export.
-    expect(section).toContain('>11111111…<');
-    expect(section).toContain('data-hit-hash="1111111111111111"');
+    const body = response.json();
+    expect(body.total).toBe(15);
+    expect(body.shown).toBe(15);
+    expect(body.truncated).toBe(false);
+    const rows = body.rows as HitRow[];
+    expect(rows.some((row) => row.bot === 'Slackbot-LinkExpanding')).toBe(true);
+    expect(rows.some((row) => row.duplicate)).toBe(true);
+    // The API keeps the full hash; truncation is the table's presentation.
+    expect(rows.map((row) => row.visitorHash)).toContain('1111111111111111');
   });
 
   it('shows only the selected target version', async () => {
     await seedDataset();
-    const section = rawSection((await detail(await devCookie(), 'acme-demo', '?version=1')).body);
+    const body = (await hitsApi(await devCookie(), 'acme-demo', '?version=1')).json();
 
-    const versions = versionsIn(section);
-    expect(versions).toHaveLength(5);
-    expect(new Set(versions)).toEqual(new Set(['1']));
-    expect(section).toContain('data-raw-hits-total="5"');
-    expect(section).not.toContain('2222222222222222');
+    const rows = body.rows as HitRow[];
+    expect(rows).toHaveLength(5);
+    expect(new Set(rows.map((row) => row.version))).toEqual(new Set([1]));
+    expect(body.total).toBe(5);
+    expect(rows.map((row) => row.visitorHash)).not.toContain('2222222222222222');
   });
 
   it('narrows the table to bot rows with kind=bot', async () => {
     await seedDataset();
-    const section = rawSection((await detail(await devCookie(), 'acme-demo', '?kind=bot')).body);
+    const body = (await hitsApi(await devCookie(), 'acme-demo', '?kind=bot')).json();
 
-    expect(versionsIn(section)).toHaveLength(3);
-    expect(section).not.toContain('data-hit-bot="0"');
-    expect(section).toContain('data-hit-bot="1"');
+    const rows = body.rows as HitRow[];
+    expect(rows).toHaveLength(3);
+    expect(rows.every((row) => row.bot !== null)).toBe(true);
   });
 
-  it('shows No raw hits for a link without hits', async () => {
+  it('reports an empty log for a link without hits', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'quiet');
-    const section = rawSection((await detail(cookie, 'quiet')).body);
+    const body = (await hitsApi(cookie, 'quiet')).json();
 
-    expect(section).toContain('No raw hits');
-    expect(section).toContain('data-raw-hits-empty');
-    expect(section).not.toContain('data-raw-hits-count');
+    expect(body.total).toBe(0);
+    expect(body.hasHits).toBe(false);
+    expect(body.filteredEmpty).toBe(false);
     // Exports stay available: an empty log is still a valid (header-only) export.
-    expect(section).toContain('data-export="csv"');
+    expect(body.exports.csv).toContain('/hits.csv');
   });
 
-  it('disables both exports when the filters are rejected', async () => {
+  it('rejects an unknown version with the shared filter error', async () => {
     await seedDataset();
-    const response = await detail(await devCookie(), 'acme-demo', '?version=9');
-    expect(response.statusCode).toBe(200);
-
-    const section = rawSection(response.body);
-    expect(section).toContain('Could not load raw hits');
-    // The rejected filter replaces the download links with disabled buttons.
-    expect(section).toMatch(/<button[^>]*disabled[^>]*data-export="csv"/);
-    expect(section).toMatch(/<button[^>]*disabled[^>]*data-export="json"/);
-    expect(section).not.toMatch(/<a[^>]*data-export=/);
+    const response = await hitsApi(await devCookie(), 'acme-demo', '?version=9');
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'invalid_filters', field: 'version' });
   });
 
-  it('renders the inline error instead of a 500 when the hit log is unreadable', async () => {
+  it('answers 500 while the rest of the link still reads when the hit log is unreadable', async () => {
     // Safe to break hits here: beforeEach gives every test its own migrated database.
     await seedDataset();
     const cookie = await devCookie();
     db.exec('DROP TABLE hits');
 
-    const response = await detail(cookie);
-    expect(response.statusCode).toBe(200);
-    expect(rawSection(response.body)).toContain('Could not load raw hits');
-    expect(response.body).toContain('id="repoint-form"');
-    expect(response.body).toContain('id="target-history"');
+    expect((await hitsApi(cookie)).statusCode).toBe(500);
+    // The detail document and its summary do not depend on the hit log.
+    expect((await detail(cookie)).statusCode).toBe(200);
   });
 });
 
@@ -412,8 +404,8 @@ describe('hit exports', () => {
     expect(hits.map((hit) => hit.ts)).toContain(oldTs);
 
     // The page's export link must not bake in the chart's default window.
-    const section = rawSection((await detail(cookie, 'export-old')).body);
-    const href = /href="([^"]+)" data-export="csv"/.exec(section)?.[1];
+    const href = ((await hitsApi(cookie, 'export-old')).json() as { exports: { csv: string } }).exports
+      .csv;
     expect(href).toBeTruthy();
     expect(href).not.toContain('from=');
     const csv = await exportRequest(href ?? '', cookie);

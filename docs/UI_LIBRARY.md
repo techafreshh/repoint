@@ -1,14 +1,50 @@
 # UI library ledger
 
-The approved UI stack for Repoint. This file records the pick, the reason and
-the components actually installed; `DESIGN.md` owns the visual contract.
+The approved UI stack for Repoint. This file records the pick, the reason and the
+components actually installed; `DESIGN.md` owns the visual contract.
+
+## techa-ui (chosen 2026-12-20, operator decision)
+
+- Why: the operator judged the first EJS UI inadequate and asked for techa-ui
+  across the product. It is the house suite (`@techa/app-ui` app components,
+  `@techa/blocks` marketing blocks) of React 18+ / Tailwind v4 source files.
+- License: Repoint is the operator's own product (Teza/Techa), covered by the
+  operator's React Bits Pro license. Never vendor into a client repo without
+  confirmed license coverage.
+- Source: the private registry `https://npm.techa.pro`, vendored as editable
+  source with
+  `npx --yes --registry=https://npm.techa.pro @techa/cli add <Name> --dir web/src/components/techa`.
+- Vendored components:
+  - `Authentication1` (`app-ui/authentication`) - the sign-in card, adapted to
+    Repoint's single GitHub provider, callback errors and the app's brand.
+- The app header (`web/src/components/app-shell.tsx`) follows the suite's
+  navbar/account-menu patterns but is Repoint's own component: no catalog
+  variant combines a two-link nav, a theme toggle and a session menu.
+- Shared files live in `web/src/components/techa/app-ui/shared/` and keep their
+  `../shared/...` import paths. Never rename, flatten or move them.
+- Dark mode is class strategy: the existing `[data-theme="dark"]` attribute is
+  declared as the `dark` variant in `web/src/styles/app.css`, matching the
+  suite's `@custom-variant dark` requirement.
+- `--rb-*` extension tokens (`--rb-accent`, `--rb-accent-fg`, `--rb-r-xs/sm/lg`)
+  are defined once in `web/src/styles/app.css`.
+
+## React + Vite (chosen 2026-12-20)
+
+- React 19, React Router 7, Vite 8, `@vitejs/plugin-react`, `@tailwindcss/vite`.
+- The SPA lives in `web/`, builds to `public/spa` under the `/static/spa/` base
+  and is served by Fastify's existing `@fastify/static` mount (root `public`,
+  prefix `/static/`) - no extra Fastify plugin. `assetsInlineLimit: 0` keeps the
+  CSP's `img-src 'self'` intact.
+- The redirect path and its 404/410 pages stay server-rendered EJS; the SPA
+  document is served only for the app and public pages, behind the same
+  server-side session guards as before.
 
 ## Tailwind CSS (chosen 2026-12-16, issue #1; re-baselined in issue #2)
 
 - Why: the UI is server-rendered EJS with no React or Next.js. Tailwind is the factory's required styling foundation for a web frontend and matches the existing template style.
-- Version: **Tailwind CSS 4.3.5**, installed as `tailwindcss@4.3.5` plus `@tailwindcss/cli@4.3.5`.
-- Entry: `src/dashboard/styles/app.css` (`@import "tailwindcss"`), compiled by `npm run build:css` into `public/css/app.css` (generated, not committed).
-- Theme: the DESIGN.md tokens live in one `@theme static` block; dark mode overrides the same `--color-*` names under `[data-theme="dark"]`.
+- Version: **Tailwind CSS 4.3.5**, installed as `tailwindcss@4.3.5` plus `@tailwindcss/cli@4.3.5` and `@tailwindcss/vite@4.3.5`.
+- Entries: `src/dashboard/styles/app.css` for the remaining server-rendered pages (compiled by `npm run build:css` into `public/css/app.css`, generated, not committed) and `web/src/styles/app.css` for the SPA (compiled by the Vite build).
+- Theme: the DESIGN.md tokens live in one `@theme static` block; dark mode overrides the same names under `[data-theme="dark"]`.
 
 ## Preline (chosen 2026-12-16, issue #1; re-baselined in issue #2)
 
@@ -16,22 +52,12 @@ the components actually installed; `DESIGN.md` owns the visual contract.
 - Version: **Preline 5.1.0**, installed with `npm install preline@5.1.0`.
 - Entry: `src/dashboard/styles/app.css` imports `preline/variants.css` only. Preline's own theme palette is not imported; every pattern is restyled with the DESIGN.md tokens.
 - Installed components (free blocks only): navbar/header, dropdown, card, button, alert, badge, form controls (input, label, hint), modal, skeleton.
-- Login page (`/login`, issue #5): reuses the card, button and alert patterns above; no new component or library. The GitHub control is a primary-button link with a click-time `Redirecting...` label from `public/js/login.js`.
-- JavaScript: no Preline JS plugin is bundled. The account-menu dropdown uses Preline's `.hs-dropdown*` markup and `hs-dropdown-open` variant, driven by the first-party `public/js/account-menu.js` disclosure script (toggle, outside click, Escape, focus return, focusout close).
-- Dashboard (`/dashboard`, issue #8): reuses the installed navbar, card, form-controls, button, alert, badge, skeleton and table patterns - no new library and no `@ui-sdk` layer. The create form posts JSON through `public/js/create-link.js`; the link list is one semantic table that stacks into cards below `sm`.
-- Link detail (`/links/:slug`, issue #10): reuses the same Preline free patterns - breadcrumb, card, form controls, button, alert, badge and table - plus the responsive stacked-row pattern from the dashboard list. No new library, no `@ui-sdk` layer and no Preline JS. The repoint form is `public/js/repoint-link.js`; the health confirmation is inline (warning alert + explicit checkbox) because the acceptance contract needs the checkbox in the form. The delete dialog (issue #11) reuses the Preline modal layout on a native `<dialog>` element, driven by first-party `public/js/delete-dialog.js`; no Preline plugin bundle and no `@ui-sdk` layer.
-- Link expiry (issue #12): reuses the installed form controls (`datetime-local`), badge and alert patterns on the dashboard list, link detail and the public expired page. No new library, no Preline Pro block and no `@ui-sdk` behavior layer; `public/js/create-link.js` only converts the UTC form value and maps `invalid_expiry` back to its field.
-- Analytics (issue #16): reuses the installed Preline free patterns - card, form controls, button, badge, alert, skeleton - for the filter bar, summary cards and chart card on `/links/:slug`. The chart itself is hand-rolled SVG (Preline ships no chart widget) styled with the DESIGN.md chart tokens; the segmented kind control is Tailwind `peer`/`peer-checked` on radio labels, not a new component. `public/js/filter-form.js` only adds the loading/disabled state to the plain GET filter forms. No new library and no `@ui-sdk` layer.
-- Analytics range-cap note (issue #95): reuses the installed `alert` pattern on `/links/:slug` for the `Showing the last year only` note when the default analytics range hides hits. No new library, no Preline JS bundle and no `@ui-sdk` layer.
-- Raw hits and export (issue #17): reuses the same free patterns - card, table, form controls, button, badge, alert, skeleton - for the collapsible raw-hit card and its filter bar. The disclosure is a native `<details open>`, the export controls are plain links to the owner-only CSV/JSON routes, and `public/js/filter-form.js` only adds the loading/disabled state to any `[data-filter-form]`. No new library, no Preline JS bundle and no `@ui-sdk` layer.
-- QR downloads (issue #19): reuses the installed Preline button and dropdown styling for the `QR SVG` / `QR PNG` action group on dashboard rows and the link-detail summary. From `sm` up it is a plain anchor pair; below `sm` it is a native `<details>` disclosure with the Preline menu panel, driven by first-party `public/js/qr-actions.js` (busy state, blob download, `QR failed` toast). `qrcode` is a server-side encoder in `src/links/qr.ts`, not a UI library. No new library, no Preline JS bundle and no `@ui-sdk` layer.
-- Repoint allowance display (issue #74): reuses the installed table, summary and form-control text patterns on the dashboard list and link detail; an uncapped plan renders `Unlimited` / `Unlimited repoints` in the same mono slot. No new library, no Preline JS bundle and no `@ui-sdk` layer.
-- Account sessions (`/account/sessions`, issue #63): reuses the installed card, table, badge, button, alert and form-control patterns for the live-session list and its revoke actions. Revocation is plain HTML forms guarded by the existing CSRF hook; no new library, no Preline JS bundle and no `@ui-sdk` layer.
-- Rate-limited browser forms (issue #135): the session revoke forms render the shared error page and the sign-in limits render the login card with a danger alert, instead of bare JSON. Reuses the installed error/alert/button patterns; `/api/*` keeps its JSON 429. No new library, no Preline JS bundle and no `@ui-sdk` layer.
+- Scope: after the 2026-12-20 SPA move, Preline markup remains only in the server-rendered shell (`src/dashboard/layout.ejs` + `components/`) used by the public error pages; the SPA does not import Preline.
+- JavaScript: no Preline plugin is bundled. `public/js/theme.js` sets the theme before first paint (the SPA document loads it too), `public/js/account-menu.js` drives the EJS shell's account-menu disclosure (toggle, outside click, Escape, focus return, focusout close), and `public/js/app.js` drives the shell's theme toggle.
 
 ## Not used
 
-- `components.json` does not apply: it is a shadcn/React registry artifact and this is an EJS app, not React/Next.
-- No `@ui-sdk/*` behavior layer: no custom composite widget in this lap needs one.
-- No Preline Pro block: free blocks only, never vendor paid or license-gated components.
-- No MCP server, no second component library, no React/Next migration.
+- `components.json` does not apply: it is a shadcn/React registry artifact and this is not a shadcn app.
+- No `@ui-sdk/*` behavior layer.
+- No second component library: techa-ui is the only vendored suite.
+- No MCP server for UI work.

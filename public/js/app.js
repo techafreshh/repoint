@@ -11,7 +11,7 @@
     root.dataset.theme = next;
     toggle.setAttribute('aria-pressed', String(next === 'dark'));
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'dark' ? '#020617' : '#F8FAFC');
+    if (meta) meta.setAttribute('content', next === 'dark' ? '#0A0A0A' : '#FAFAFA');
     try {
       localStorage.setItem('repoint-theme', next);
     } catch {}

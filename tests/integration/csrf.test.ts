@@ -197,11 +197,18 @@ describe('CSRF guard on HTML forms', () => {
     expect(response.headers.location).toBe('/');
   });
 
-  it('renders the token into the create form and the account menu', async () => {
+  it('hands the SPA its token through /api/me and accepts it on a mutation', async () => {
     const cookie = await devCookie();
-    const response = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
-    const token = await fetchCsrfToken(app, cookie);
-    expect(response.body).toContain(`name="_csrf" value="${token}"`);
-    expect(response.body).toContain(`<meta name="csrf-token" content="${token}"`);
+    const me = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
+    const token = (me.json() as { csrfToken: string }).csrfToken;
+    expect(token).toBe(await fetchCsrfToken(app, cookie));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/links',
+      headers: { cookie, 'content-type': 'application/json', 'x-csrf-token': token },
+      payload: { slug: 'csrf-demo', targetUrl: 'https://example.com/a' },
+    });
+    expect(response.statusCode).toBe(201);
   });
 });

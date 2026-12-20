@@ -1,0 +1,28 @@
+# Production override for the techa.pro VPS: the shared Caddy gateway
+# (`caddy-gateway-caddy-1`) terminates TLS and owns host ports 80/443, so the
+# app joins the external `web_gateway` network under the stable alias
+# `repoint` and the bundled Caddy service stays out of the default run.
+#
+#   docker compose -f docker-compose.yml -f compose.prod.yaml up -d --build
+#
+# The gateway routes `repoint.techa.pro` to `repoint:3000` from
+# `~/caddy-gateway/Caddyfile`. The `standalone-caddy` profile is only for a
+# host where this stack owns ports 80/443 itself:
+#
+#   docker compose --profile standalone-caddy up -d --build
+
+services:
+  app:
+    networks:
+      default: {}
+      web_gateway:
+        aliases: ["repoint"]
+
+  caddy:
+    # Not the public entrypoint next to the shared gateway: the profile keeps
+    # this service out of `docker compose up` unless it is explicitly enabled.
+    profiles: ["standalone-caddy"]
+
+networks:
+  web_gateway:
+    external: true

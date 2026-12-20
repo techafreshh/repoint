@@ -203,17 +203,21 @@ describe('initial target health', () => {
     expect(target.healthDetail).toBe('login required (example.com)');
     expect(target.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
-    const dashboard = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
-    expect(dashboard.body).toContain('>warn<');
-    expect(dashboard.body).not.toContain('>unknown<');
+    const list = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
+    expect(list.json().items).toContainEqual(
+      expect.objectContaining({ slug: 'acme-demo', health: 'warn' }),
+    );
 
     const detail = await app.inject({
       method: 'GET',
-      url: '/links/acme-demo',
+      url: '/api/links/acme-demo',
       headers: { cookie },
     });
-    expect(detail.body).toContain('>warn<');
-    expect(detail.body).toContain('login required (example.com)');
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json().link.target).toMatchObject({
+      health: 'warn',
+      healthDetail: 'login required (example.com)',
+    });
   });
 
   it('creates the link even when the probe errors', async () => {

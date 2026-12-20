@@ -134,57 +134,39 @@ describe('GET /dashboard', () => {
     expect(response.headers.location).toBe('/login');
   });
 
-  it('renders the create form, empty state and theme toggle for a dev session', async () => {
-    const response = await app.inject({
-      method: 'GET',
-      url: '/dashboard',
-      headers: { cookie: await devCookie() },
-    });
+  it('serves the SPA document and an empty link list for a dev session', async () => {
+    const cookie = await devCookie();
+    const response = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('id="slug-hint"');
-    expect(response.body).toContain('aria-describedby="slug-hint"');
-    expect(response.body).toContain('aria-pressed="false"');
-    expect(response.body).toContain('role="alert"');
-    expect(response.body).toContain('No links yet');
+    expect(response.body).toContain('<div id="root"');
+
+    const me = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
+    expect(me.json().user).toMatchObject({ login: 'dev' });
+
+    const links = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
+    expect(links.json()).toEqual({ items: [], count: 0 });
   });
 
-  it('renders the app shell with primary nav, account menu and a disabled repoint control', async () => {
-    const response = await app.inject({
-      method: 'GET',
-      url: '/dashboard',
-      headers: { cookie: await devCookie() },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('id="primary-nav"');
-    expect(response.body).toContain('href="/dashboard"');
-    expect(response.body).toContain('href="/docs"');
-    expect(response.body).toContain('id="account-menu"');
-    expect(response.body).toContain('data-account-menu-toggle');
-    expect(response.body).toMatch(/<button[^>]*id="repoint-disabled"[^>]*\bdisabled\b/);
-    expect(response.body).toContain('No links yet');
-  });
-
-  it('renders the created link row with its version', async () => {
+  it('exposes the created link with its version through the list API', async () => {
     await createWalk();
     const response = await app.inject({
       method: 'GET',
-      url: '/dashboard',
+      url: '/api/links',
       headers: { cookie: await devCookie() },
     });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('data-slug="walk"');
-    expect(response.body).toContain('href="/links/walk"');
-    expect(response.body).toContain('v1');
+    expect(response.json().items).toEqual([
+      expect.objectContaining({ slug: 'walk', version: 1, targetUrl: 'https://example.com/a' }),
+    ]);
   });
 });
 
 describe('GET /docs', () => {
-  it('renders the design reference with the canonical tokens', async () => {
+  it('serves the SPA document for the design reference', async () => {
     const response = await app.inject({ method: 'GET', url: '/docs' });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('Design reference');
-    expect(response.body).toContain('--color-accent');
-    expect(response.body).toContain('#2563EB');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toContain('<div id="root"');
   });
 
   it('reserves docs as a slug', async () => {

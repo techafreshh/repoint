@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateTimeInputValue } from '../../src/dashboard/format.js';
+import { dateTimeInputValue } from '../../web/src/lib/format.js';
 import {
   parseAnalyticsFilters,
   type AnalyticsFilters,

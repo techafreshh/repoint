@@ -3,6 +3,9 @@ import { BOT_HIT_SQL, HUMAN_HIT_SQL } from './metrics.js';
 
 export type RawHitKind = 'human' | 'bot' | 'all';
 
+/** The table is a latest window; the export is the full log. */
+export const RAW_HIT_ROW_LIMIT = 100;
+
 export interface HitRangeFilter {
   linkId: number;
   from: string;

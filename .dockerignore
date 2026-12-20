@@ -2,6 +2,7 @@ node_modules
 dist
 data
 public/css
+public/spa
 coverage
 playwright-report
 test-results

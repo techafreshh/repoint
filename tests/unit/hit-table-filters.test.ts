@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { buildHitFiltersView, defaultHitFilters } from '../../src/dashboard/hits/filters.js';
 import { parseHitTableFilters, type ParseFilterOptions } from '../../src/hits/filters.js';
 
 const options: ParseFilterOptions = {
@@ -77,38 +76,5 @@ describe('parseHitTableFilters', () => {
     expect(
       parseHitTableFilters({}, { ...wide, maxRangeDays: Number.POSITIVE_INFINITY }).ok,
     ).toBe(true);
-  });
-});
-
-describe('buildHitFiltersView', () => {
-  it('points the form and reset at the raw-hits anchor', () => {
-    const view = buildHitFiltersView(
-      '/links/acme',
-      defaultHitFilters(options.extent.from, options.extent.to),
-      [1, 2],
-    );
-
-    expect(view.action).toBe('/links/acme#raw-hits');
-    expect(view.resetHref).toBe('/links/acme#raw-hits');
-    expect(view.from).toBe('2026-01-01T00:00');
-    expect(view.to).toBe('2026-01-03T00:00');
-    expect(view.kindOptions.map((option) => option.label)).toEqual(['All hits', 'Humans', 'Bots']);
-    expect(view.kindOptions.find((option) => option.checked)?.value).toBe('all');
-    expect(view.versionOptions[0]).toEqual({ value: '', label: 'All versions', selected: true });
-    expect(view.errorField).toBeNull();
-  });
-
-  it('marks the selected version and the rejected field', () => {
-    const view = buildHitFiltersView(
-      '/links/acme',
-      { ...defaultHitFilters(options.extent.from, options.extent.to), kind: 'bot', version: 2, active: true },
-      [1, 2],
-      'version',
-    );
-
-    expect(view.active).toBe(true);
-    expect(view.errorField).toBe('version');
-    expect(view.kindOptions.find((option) => option.checked)?.value).toBe('bot');
-    expect(view.versionOptions.find((option) => option.selected)?.value).toBe('2');
   });
 });

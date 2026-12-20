@@ -1,16 +1,37 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const SERVER_ENTRY = join(REPO_ROOT, 'src/server.ts');
+// Absolute so the spawned process resolves tsx without relying on cwd.
+const TSX_IMPORT = import.meta.resolve('tsx');
+
+/**
+ * Boots the real server in an isolated directory. The temp cwd keeps a
+ * developer/deployment .env from filling the variables a guard test expects to
+ * be missing, and BASE_URL is dropped because Vitest injects Vite's base ("/")
+ * into process.env, which is not a server origin.
+ */
 function startServer(env: Record<string, string | undefined>) {
   const merged: NodeJS.ProcessEnv = { ...process.env, ...env };
+  delete merged.BASE_URL;
   for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key];
-  return spawnSync(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
-    cwd: process.cwd(),
-    env: merged,
-    encoding: 'utf8',
-    timeout: 20_000,
-  });
+  const cwd = mkdtempSync(join(tmpdir(), 'repoint-guards-'));
+  try {
+    return spawnSync(process.execPath, ['--import', TSX_IMPORT, SERVER_ENTRY], {
+      cwd,
+      env: merged,
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 }
 
 describe('startup guards', () => {

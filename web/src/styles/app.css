@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* The theme attribute (set by /static/js/theme.js before first paint) drives
+   dark: utilities - the class strategy techa-ui components require. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Chart series colors (light values; dark overrides below). Utilities such as
+   fill-chart-human reference these variables, so an override retints them. */
+@theme {
+  --color-chart-human: #2563eb;
+  --color-chart-bot: #94a3b8;
+  --color-chart-duplicate: #f59e0b;
+}
+
+/* techa-ui extension tokens. Components read these with their own fallbacks;
+   defining them here keeps the whole SPA on one accent and radius scale. */
+:root {
+  --rb-accent: #6366f1;
+  --rb-accent-fg: #ffffff;
+  --rb-r-xs: 6px;
+  --rb-r-sm: 10px;
+  --rb-r-lg: 16px;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-chart-human: #60a5fa;
+  --color-chart-bot: #64748b;
+  --color-chart-duplicate: #fbbf24;
+}
+
+/* The account-menu row, matching the techa-ui menu item treatment. */
+@layer components {
+  .app-menu-item {
+    @apply flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--rb-r-sm,6px)] px-2 py-1.5 text-left text-[14px]/[16px] font-[450] text-neutral-900 outline-none select-none hover:bg-neutral-900/5 focus-visible:bg-neutral-900/5 dark:text-neutral-100 dark:hover:bg-neutral-100/5 dark:focus-visible:bg-neutral-100/5;
+  }
+}

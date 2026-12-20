@@ -8,15 +8,16 @@ function read(path: string): string {
 const design = read('DESIGN.md');
 const library = read('docs/UI_LIBRARY.md');
 const css = read('src/dashboard/styles/app.css');
+const spaCss = read('web/src/styles/app.css');
 
-// The issue's canonical light palette: name -> exact hex value.
+// The canonical light palette after the 2026-12-20 techa-ui re-baseline.
 const TOKENS: Record<string, string> = {
-  '--color-bg': '#F8FAFC',
+  '--color-bg': '#FAFAFA',
   '--color-surface': '#FFFFFF',
-  '--color-ink': '#0F172A',
-  '--color-muted': '#475569',
-  '--color-border': '#CBD5E1',
-  '--color-accent': '#2563EB',
+  '--color-ink': '#171717',
+  '--color-muted': '#525252',
+  '--color-border': '#E5E5E5',
+  '--color-accent': '#6366F1',
   '--color-accent-ink': '#FFFFFF',
   '--color-success': '#15803D',
   '--color-warning': '#B45309',
@@ -65,7 +66,7 @@ describe('DESIGN.md', () => {
 
   it('records the dashboard state composition instead of claiming all four at once', () => {
     const prose = design.replace(/\s+/g, ' ');
-    expect(prose).toContain('At rest the dashboard with no links shows Empty and Disabled together');
+    expect(prose).toContain('At rest the dashboard with no links shows Empty and the create CTA together');
     expect(prose).toContain('Loading appears only while a create is pending');
     expect(prose).not.toContain('shows all four');
   });
@@ -75,6 +76,14 @@ describe('docs/UI_LIBRARY.md', () => {
   it('records the exact installed library versions', () => {
     expect(library).toContain('Tailwind CSS 4.3.5');
     expect(library).toContain('Preline 5.1.0');
+  });
+
+  it('records techa-ui as the vendored suite with its license holder', () => {
+    expect(library).toContain('techa-ui');
+    expect(library).toContain('operator');
+    expect(library).toContain('Authentication1');
+    expect(library).toContain('web/src/components/techa');
+    expect(library).toContain('@custom-variant dark');
   });
 
   it('lists the installed components', () => {
@@ -87,7 +96,7 @@ describe('docs/UI_LIBRARY.md', () => {
     const scripts = new Set(
       [...library.matchAll(/`([\w./-]+\.js)`/g)].map((match) => match[1]).filter((script): script is string => script !== undefined),
     );
-    expect(scripts).toContain('public/js/filter-form.js');
+    expect(scripts).toContain('public/js/theme.js');
     // A bare script name refers to a file under public/js.
     const path = (script: string): string => (script.includes('/') ? script : `public/js/${script}`);
     const missing = [...scripts].filter((script) => !existsSync(new URL(`../../${path(script)}`, import.meta.url)));
@@ -103,5 +112,18 @@ describe('src/dashboard/styles/app.css', () => {
   it('defines the UI and long-form font stacks', () => {
     expect(css).toContain('Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif');
     expect(css).toContain('ui-serif, Georgia, Cambria, "Times New Roman", serif');
+  });
+});
+
+describe('web/src/styles/app.css', () => {
+  it('declares the suite dark-mode variant on the theme attribute', () => {
+    expect(spaCss).toContain('@custom-variant dark');
+    expect(spaCss).toContain('[data-theme="dark"]');
+  });
+
+  it('defines the techa-ui extension tokens', () => {
+    for (const token of ['--rb-accent', '--rb-accent-fg', '--rb-r-xs', '--rb-r-sm', '--rb-r-lg']) {
+      expect(spaCss).toContain(token);
+    }
   });
 });

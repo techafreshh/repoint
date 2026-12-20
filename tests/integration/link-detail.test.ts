@@ -97,23 +97,29 @@ async function repoint(
   expect(response.statusCode).toBe(200);
 }
 
-function detail(cookie?: string, slug = 'acme-demo') {
+function page(cookie?: string, slug = 'acme-demo') {
   return app.inject({ method: 'GET', url: `/links/${slug}`, headers: cookie ? { cookie } : {} });
 }
 
-/** One history row's markup, so an assertion cannot pass on a neighbouring row. */
-function rowForVersion(body: string, version: number): string {
-  const marker = `data-version="${version}"`;
-  const start = body.indexOf(marker);
-  expect(start, `version ${version} is missing`).toBeGreaterThanOrEqual(0);
-  const rowStart = body.lastIndexOf('<tr', start);
-  const next = body.indexOf('<tr', start + marker.length);
-  const end = next === -1 ? body.indexOf('</tbody>', start) : next;
-  return body.slice(rowStart, end);
+async function detail(cookie: string, slug = 'acme-demo') {
+  const response = await app.inject({ method: 'GET', url: `/api/links/${slug}`, headers: { cookie } });
+  return response;
 }
 
-function submitButton(body: string): string {
-  return body.match(/<button[^>]*id="repoint-submit"[\s\S]*?<\/button>/)?.[0] ?? '';
+interface HistoryItem {
+  version: number;
+  targetUrl: string;
+  health: string;
+  healthDetail: string | null;
+  actorLogin: string | null;
+  transitionFrom: number | null;
+  isCurrent: boolean;
+}
+
+function historyItem(body: { history: HistoryItem[] }, version: number): HistoryItem {
+  const item = body.history.find((candidate) => candidate.version === version);
+  if (!item) throw new Error(`version ${version} is missing from the history`);
+  return item;
 }
 
 beforeEach(async () => {
@@ -134,7 +140,7 @@ afterEach(async () => {
 
 describe('GET /links/:slug access', () => {
   it('redirects a signed-out visitor to /login', async () => {
-    const response = await detail();
+    const response = await page();
     expect(response.statusCode).toBe(302);
     expect(response.headers.location).toBe('/login');
   });
@@ -142,7 +148,7 @@ describe('GET /links/:slug access', () => {
   it('returns 404 for an unknown slug', async () => {
     const response = await detail(await devCookie(), 'missing-link');
     expect(response.statusCode).toBe(404);
-    expect(response.body).toContain('Link not found');
+    expect(response.json()).toEqual({ error: 'not_found' });
   });
 
   it('returns 404 for a soft-deleted link', async () => {
@@ -150,51 +156,53 @@ describe('GET /links/:slug access', () => {
     await createLink(cookie, 'acme-demo');
     db.prepare("UPDATE links SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE slug = 'acme-demo'").run();
 
-    const response = await detail(cookie);
-    expect(response.statusCode).toBe(404);
+    expect((await detail(cookie)).statusCode).toBe(404);
   });
 
   it('returns 403 for a non-owner without leaking the target', async () => {
     await createLink(await devCookie(), 'acme-demo', 'https://example.com/secret-target');
     const response = await detail(userCookie('u2', 'bob'));
     expect(response.statusCode).toBe(403);
-    expect(response.body).toContain('Not your link');
+    expect(response.json()).toEqual({ error: 'forbidden' });
     expect(response.body).not.toContain('https://example.com/secret-target');
   });
 
-  it('renders the owner page with summary, history and the v1 to v2 transition', async () => {
+  it('returns the owner summary, history and the v1 to v2 transition', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo', 'https://example.com/a');
     await repoint(cookie, 'acme-demo', 'https://example.com/b');
 
     const response = await detail(cookie);
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('2 of 3 repoints left');
-    expect(response.body).toContain('href="https://repoint.test/acme-demo"');
-    expect(response.body).toContain('>https://repoint.test/acme-demo</a');
-    expect(response.body).toContain('https://example.com/a');
-    expect(response.body).toContain('https://example.com/b');
-    expect(response.body).toContain('data-version="1"');
-    expect(response.body).toContain('data-version="2"');
-    expect(response.body).toContain('v1 → v2');
-    expect(response.body).toContain('badge-ok');
-    expect(response.body).toContain('current');
-
-    const v2 = rowForVersion(response.body, 2);
-    expect(v2).toContain('https://example.com/b');
-    expect(v2).toContain('dev');
-    expect(v2).toContain('reachable');
+    const body = response.json();
+    expect(body.link).toMatchObject({
+      slug: 'acme-demo',
+      shortUrl: 'https://repoint.test/acme-demo',
+      repointsLeft: 2,
+      repointLimit: 3,
+      target: { version: 2, url: 'https://example.com/b', health: 'ok' },
+    });
+    expect(body.history.map((item: HistoryItem) => item.version)).toEqual([1, 2]);
+    expect(historyItem(body, 2)).toMatchObject({
+      targetUrl: 'https://example.com/b',
+      actorLogin: 'dev',
+      healthDetail: 'reachable',
+      transitionFrom: 1,
+      isCurrent: true,
+    });
+    expect(historyItem(body, 1).isCurrent).toBe(false);
   });
 
-  it('shows an expiry badge only when the link expires', async () => {
+  it('reports expiry only when the link expires', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'expiring', 'https://example.com/a', '2030-01-02T03:04:00.000Z');
     await createLink(cookie, 'forever', 'https://example.com/b');
 
-    const scheduled = (await detail(cookie, 'expiring')).body;
-    expect(scheduled).toContain('Expires 2030-01-02 03:04 UTC');
-    expect(scheduled).toContain('data-expiry-state="scheduled"');
-    expect((await detail(cookie, 'forever')).body).not.toContain('data-expiry-state=');
+    expect((await detail(cookie, 'expiring')).json().link).toMatchObject({
+      expiresAt: '2030-01-02T03:04:00.000Z',
+      expired: false,
+    });
+    expect((await detail(cookie, 'forever')).json().link.expiresAt).toBeNull();
   });
 });
 
@@ -207,12 +215,14 @@ describe('GET /links/:slug repoint states', () => {
 
     const response = await detail(cookie);
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('id="last-repoint-warning"');
-    expect(response.body).toContain('Last repoint');
-    expect(response.body).toContain('1 of 3 repoints left');
+    expect(response.json().link).toMatchObject({
+      lastRepointWarning: true,
+      repointsLeft: 1,
+      limitReached: false,
+    });
   });
 
-  it('disables the form and shows the upgrade placeholder at the limit', async () => {
+  it('disables repointing at the limit', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo');
     for (const targetUrl of ['https://example.com/b', 'https://example.com/c', 'https://example.com/d']) {
@@ -221,12 +231,12 @@ describe('GET /links/:slug repoint states', () => {
 
     const response = await detail(cookie);
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('0 of 3 repoints left');
-    expect(response.body).not.toContain('id="last-repoint-warning"');
-    expect(response.body).toMatch(/<input[^>]*id="repoint-targetUrl"[^>]*disabled/);
-    const button = submitButton(response.body);
-    expect(button).toContain('disabled');
-    expect(button).toContain('Upgrade to repoint more');
+    expect(response.json().link).toMatchObject({
+      repointsLeft: 0,
+      limitReached: true,
+      lastRepointWarning: false,
+      repointDisabled: true,
+    });
   });
 
   it('shows unlimited repoints and no numeric cap for a paid plan', async () => {
@@ -236,11 +246,11 @@ describe('GET /links/:slug repoint states', () => {
 
     const response = await detail(cookie);
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('Unlimited repoints');
-    expect(response.body).toContain('data-repoints-left=""');
-    expect(response.body).not.toContain('data-repoints-left="0"');
-    const input = response.body.match(/<input[^>]*id="repoint-targetUrl"[^>]*>/)?.[0] ?? '';
-    expect(input).not.toContain('disabled');
+    expect(response.json().link).toMatchObject({
+      repointsLeft: null,
+      repointLimit: null,
+      repointDisabled: false,
+    });
   });
 
   it('keeps a confirmed warned target in the history with its actor and detail', async () => {
@@ -249,10 +259,8 @@ describe('GET /links/:slug repoint states', () => {
     healthResult = { status: 'warn', detail: 'target returned 404' };
     await repoint(cookie, 'acme-demo', 'https://example.com/b', true);
 
-    const v2 = rowForVersion((await detail(cookie)).body, 2);
-    expect(v2).toContain('badge-warn');
-    expect(v2).toContain('target returned 404');
-    expect(v2).toContain('dev');
+    const v2 = historyItem((await detail(cookie)).json(), 2);
+    expect(v2).toMatchObject({ health: 'warn', healthDetail: 'target returned 404', actorLogin: 'dev' });
   });
 
   it('renders an unreadable audit payload as a row without a transition', async () => {
@@ -263,8 +271,9 @@ describe('GET /links/:slug repoint states', () => {
 
     const response = await detail(cookie);
     expect(response.statusCode).toBe(200);
-    expect(rowForVersion(response.body, 2)).not.toContain('→');
-    expect(rowForVersion(response.body, 2)).toContain('dev');
+    const v2 = historyItem(response.json(), 2);
+    expect(v2.transitionFrom).toBeNull();
+    expect(v2.actorLogin).toBe('dev');
   });
 });
 

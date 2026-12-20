@@ -5,8 +5,6 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
-import { loadAnalyticsSection } from '../../src/dashboard/analytics/section.js';
-import { ANALYTICS_KINDS, type AnalyticsKind } from '../../src/hits/filters.js';
 import { createSession } from '../../src/auth/session.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { openDb, type Db } from '../../src/db/client.js';
@@ -28,19 +26,22 @@ interface SeededLink {
 
 type HitKind = 'human' | 'bot' | 'duplicate';
 
-/** The mono timestamp label the page prints (`formatTimestamp`). */
-function stamp(iso: string): string {
-  const date = new Date(iso);
-  const pad = (part: number): string => String(part).padStart(2, '0');
-  return (
-    `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ` +
-    `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`
-  );
+interface AnalyticsBody {
+  filters: { from: string; to: string; kind: string; version: number | null; active: boolean };
+  extent: { from: string; to: string; capped: boolean };
+  versions: number[];
+  summary: { human: number; bot: number; duplicate: number };
+  unit: 'hour' | 'day';
+  rangeCapped: boolean;
+  filteredEmpty: boolean;
+  hasHits: boolean;
+  buckets: { start: string; human: number; bot: number; duplicate: number; version: number | null }[];
+  markers: { version: number; targetUrl: string; createdAt: string; selected: boolean }[];
+  caveat: string;
 }
 
 const V1_CREATED = seedInstant(2, 10);
 const V2_CREATED = seedInstant(1, 15);
-const V2_DAY = V2_CREATED.slice(0, 10);
 
 function testConfig(databasePath: string): Config {
   return loadConfig({
@@ -113,7 +114,8 @@ function insertHit(linkId: number, targetId: number, ts: string, kind: HitKind):
 
 /**
  * 10 human, 3 bot and 2 duplicates across two versions at known timestamps:
- * v1 has 4 human + 1 bot on Jan 1, v2 has 6 human + 2 bot + 2 duplicates on Jan 2.
+ * v1 has 4 human + 1 bot on the v1 day, v2 has 6 human + 2 bot + 2 duplicates
+ * on the v2 day.
  */
 async function seedDataset(slug = 'acme-demo'): Promise<SeededLink> {
   const cookie = await devCookie();
@@ -131,57 +133,18 @@ async function seedDataset(slug = 'acme-demo'): Promise<SeededLink> {
   return ids;
 }
 
-function detail(cookie?: string, slug = 'acme-demo', query = '') {
+async function analytics(cookie: string, slug = 'acme-demo', query = '') {
   return app.inject({
     method: 'GET',
-    url: `/links/${slug}${query}`,
-    headers: cookie ? { cookie } : {},
+    url: `/api/links/${slug}/analytics${query}`,
+    headers: { cookie },
   });
 }
 
-/** The rendered value of one filter input, by id. */
-function inputValue(body: string, id: string): string | undefined {
-  return new RegExp(`id="${id}"[\\s\\S]*?value="([^"]*)"`).exec(body)?.[1];
-}
-
-/** One dashboard row's markup, so an assertion cannot pass on a neighbouring row. */
-function rowFor(body: string, slug: string): string {
-  const start = body.indexOf(`data-slug="${slug}"`);
-  expect(start, `row ${slug} is missing`).toBeGreaterThanOrEqual(0);
-  const next = body.indexOf('data-link-row', start + 1);
-  return body.slice(start, next === -1 ? body.indexOf('</tbody>', start) : next);
-}
-
-/** Legend entries in render order, read from the chart card's legend block. */
-function legendSeries(body: string): string[] {
-  const start = body.indexOf('data-chart-legend');
-  expect(start, 'chart legend is missing').toBeGreaterThanOrEqual(0);
-  const block = body.slice(start, body.indexOf('</div>', start));
-  return [...block.matchAll(/data-series="([a-z]+)"/g)].map((match) => match[1] ?? '');
-}
-
-/** The card heading and the SVG accessible title, both read from inside the chart card. */
-function chartTitles(body: string): { heading: string; svgTitle: string } {
-  const start = body.indexOf('data-analytics-chart');
-  expect(start, 'chart card is missing').toBeGreaterThanOrEqual(0);
-  const block = body.slice(start, body.indexOf('data-chart-legend', start));
-  return {
-    heading: /<h3[^>]*>([^<]*)<\/h3>/.exec(block)?.[1] ?? '',
-    svgTitle: /<title id="analytics-chart-title">([^<]*)<\/title>/.exec(block)?.[1] ?? '',
-  };
-}
-
-/** X-axis ticks in render order, parsed from the chart SVG. */
-function axisTicks(body: string): { index: number; x: string; anchor: string }[] {
-  return [
-    ...body.matchAll(
-      /data-axis-tick="(\d+)" x="([\d.]+%)" y="[\d.]+" text-anchor="(start|middle|end)"/g,
-    ),
-  ].map(([, index, x, anchor]) => ({
-    index: Number(index),
-    x: x ?? '',
-    anchor: anchor ?? '',
-  }));
+async function analyticsBody(cookie: string, slug = 'acme-demo', query = ''): Promise<AnalyticsBody> {
+  const response = await analytics(cookie, slug, query);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json() as AnalyticsBody;
 }
 
 beforeEach(async () => {
@@ -199,305 +162,52 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe('GET /links/:slug analytics access', () => {
-  it('redirects a signed-out visitor to /login', async () => {
-    const response = await detail();
-    expect(response.statusCode).toBe(302);
-    expect(response.headers.location).toBe('/login');
-  });
+describe('GET /api/links/:slug/analytics access', () => {
+  it('is 401 signed out, 404 for an unknown slug and 403 for a non-owner', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/links/acme-demo/analytics' })).statusCode).toBe(401);
 
-  it('returns 404 for an unknown slug', async () => {
-    const response = await detail(await devCookie(), 'missing-link');
-    expect(response.statusCode).toBe(404);
-  });
+    const cookie = await devCookie();
+    expect((await analytics(cookie, 'missing-link')).statusCode).toBe(404);
 
-  it('returns 403 for a non-owner', async () => {
-    await seedDataset();
-    const response = await detail(userCookie('u2', 'bob'));
-    expect(response.statusCode).toBe(403);
+    await createLink(cookie, 'acme-demo');
+    expect((await analytics(userCookie('u2', 'bob'))).statusCode).toBe(403);
   });
 });
 
-describe('analytics summary and markers', () => {
-  it('renders 10 human clicks, 3 bot hits and 2 duplicates', async () => {
+describe('summary and markers', () => {
+  it('reports 10 human clicks, 3 bot hits and 2 duplicates', async () => {
     await seedDataset();
-    const response = await detail(await devCookie());
-    expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('data-human-clicks="10"');
-    expect(response.body).toContain('data-bot-hits="3"');
-    expect(response.body).toContain('data-duplicates="2"');
-    expect(response.body).toContain('A click proves an HTTP request reached the redirect');
+    const body = await analyticsBody(await devCookie());
+    expect(body.summary).toEqual({ human: 10, bot: 3, duplicate: 2 });
+    // The summary is exactly the buckets the chart draws.
+    const sums = body.buckets.reduce(
+      (acc, bucket) => ({
+        human: acc.human + bucket.human,
+        bot: acc.bot + bucket.bot,
+        duplicate: acc.duplicate + bucket.duplicate,
+      }),
+      { human: 0, bot: 0, duplicate: 0 },
+    );
+    expect(sums).toEqual(body.summary);
   });
 
   it('marks each target version at its creation timestamp', async () => {
     await seedDataset();
-    const body = (await detail(await devCookie())).body;
-    expect(body).toContain('data-marker="v1"');
-    expect(body).toContain('data-marker="v2"');
-    expect(body).toContain(`v1 · ${stamp(V1_CREATED)}`);
-    expect(body).toContain(`v2 · ${stamp(V2_CREATED)}`);
+    const body = await analyticsBody(await devCookie());
+    expect(body.markers.map((marker) => marker.version)).toEqual([1, 2]);
+    expect(body.markers.map((marker) => marker.createdAt)).toEqual([V1_CREATED, V2_CREATED]);
+    expect(body.versions).toEqual([1, 2]);
   });
 
-  it('shows No clicks yet for a link without hits', async () => {
+  it('reports an empty analytics state for a link without hits', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'quiet');
-    const body = (await detail(cookie, 'quiet')).body;
-    expect(body).toContain('No clicks yet');
-    expect(body).not.toContain('data-analytics-chart');
+    const body = await analyticsBody(cookie, 'quiet');
+    expect(body.hasHits).toBe(false);
+    expect(body.summary).toEqual({ human: 0, bot: 0, duplicate: 0 });
   });
 
   it('defaults to the last year instead of erroring for a link older than the range cap', async () => {
-    const cookie = await devCookie();
-    await createLink(cookie, 'veteran');
-    const row = db
-      .prepare(
-        `SELECT l.id AS linkId, t.id AS targetId
-         FROM links l JOIN link_targets t ON t.link_id = l.id WHERE l.slug = ?`,
-      )
-      .get('veteran') as { linkId: number; targetId: number };
-    const old = new Date(Date.now() - 400 * 86_400_000).toISOString();
-    db.prepare('UPDATE link_targets SET created_at = ? WHERE id = ?').run(old, row.targetId);
-    insertHit(row.linkId, row.targetId, old, 'human');
-    insertHit(row.linkId, row.targetId, new Date().toISOString(), 'human');
-
-    const response = await detail(cookie, 'veteran');
-    expect(response.statusCode).toBe(200);
-    expect(response.body).not.toContain('Could not load analytics');
-    expect(response.body).toContain('data-analytics-chart');
-    // The default window is clamped to the 366-day cap, so only the recent hit counts.
-    expect(response.body).toContain('data-human-clicks="1"');
-    expect(response.body).toContain('data-analytics-range-capped');
-    expect(response.body).toContain('Showing the last year only');
-
-    // The form pre-fills exact UTC instants, so re-applying its own defaults
-    // must still fit under the 366-day cap.
-    const from = inputValue(response.body, 'analytics-from');
-    const to = inputValue(response.body, 'analytics-to');
-    expect(from).toBeTruthy();
-    expect(to).toBeTruthy();
-    const reapplied = await detail(
-      cookie,
-      'veteran',
-      `?from=${encodeURIComponent(from ?? '')}&to=${encodeURIComponent(to ?? '')}&kind=bot`,
-    );
-    expect(reapplied.statusCode).toBe(200);
-    expect(reapplied.body).not.toContain('Could not load analytics');
-    expect(reapplied.body).toContain('data-analytics-chart');
-  });
-
-  it('keeps the summary and chart when a filter excludes every hit', async () => {
-    await seedDataset();
-    const cookie = await devCookie();
-
-    const outOfRange = (await detail(cookie, 'acme-demo', '?from=2020-01-01&to=2020-01-02')).body;
-    expect(outOfRange).not.toContain('No clicks yet');
-    expect(outOfRange).toContain('No clicks in this range');
-    expect(outOfRange).toContain('data-analytics-chart');
-    expect(outOfRange).toContain('data-human-clicks="0"');
-
-    // A version filter that hides every hit still draws the swaps inside the range.
-    const byVersion = (await detail(cookie, 'acme-demo', `?version=1&from=${V2_DAY}&to=${V2_DAY}`)).body;
-    expect(byVersion).toContain('data-marker="v2"');
-    expect(byVersion).toContain('data-human-clicks="0"');
-  });
-});
-
-describe('analytics filters', () => {
-  it('lists exactly the drawn series in the legend for every kind', async () => {
-    await seedDataset();
-    const cookie = await devCookie();
-    const expected: Record<AnalyticsKind, string[]> = {
-      human: ['human'],
-      bot: ['bot'],
-      all: ['human', 'bot', 'duplicate'],
-    };
-    for (const kind of ANALYTICS_KINDS) {
-      const body = (await detail(cookie, 'acme-demo', `?kind=${kind}`)).body;
-      expect(body, kind).not.toContain('No series visible');
-      expect(legendSeries(body), kind).toEqual(expected[kind]);
-    }
-  });
-
-  it.each(ANALYTICS_KINDS)(
-    'keeps the card heading and the SVG title in agreement for kind=%s',
-    async (kind) => {
-      await seedDataset();
-      const expected: Record<AnalyticsKind, string> = {
-        human: 'Human clicks over time',
-        bot: 'Bot hits over time',
-        all: 'All hits over time',
-      };
-      const titles = chartTitles(
-        (await detail(await devCookie(), 'acme-demo', `?kind=${kind}`)).body,
-      );
-      expect(titles.heading, kind).not.toBe('');
-      expect(titles.svgTitle, kind).not.toBe('');
-      expect(titles.heading, kind).toBe(titles.svgTitle);
-      expect(titles.heading, kind).toBe(expected[kind]);
-    },
-  );
-
-  it('draws only the human step series by default', async () => {
-    await seedDataset();
-    const body = (await detail(await devCookie())).body;
-    expect(body).toContain('data-chart-kind="human"');
-    expect(body).toContain('data-series="human"');
-    expect(body).not.toContain('data-series="bot"');
-    expect(body).not.toContain('data-series="duplicate"');
-    expect(body).not.toContain('stroke-chart-bot');
-  });
-
-  it('stacks bot hits and duplicates separately with kind=all', async () => {
-    await seedDataset();
-    const body = (await detail(await devCookie(), 'acme-demo', '?kind=all')).body;
-    expect(body).toContain('data-chart-kind="all"');
-    for (const key of ['human', 'bot', 'duplicate']) {
-      expect(body).toContain(`data-series="${key}"`);
-      expect(body).toContain(`data-band="${key}"`);
-    }
-  });
-
-  it('draws only bot hits with kind=bot but keeps the full summary', async () => {
-    await seedDataset();
-    const body = (await detail(await devCookie(), 'acme-demo', '?kind=bot')).body;
-    expect(body).toContain('data-chart-kind="bot"');
-    expect(body).toContain('data-series="bot"');
-    expect(body).not.toContain('data-series="human"');
-    expect(body).toContain('data-human-clicks="10"');
-  });
-
-  it('accepts the type alias and the stacked flag', async () => {
-    await seedDataset();
-    const cookie = await devCookie();
-    expect((await detail(cookie, 'acme-demo', '?type=bot')).body).toContain('data-chart-kind="bot"');
-    expect((await detail(cookie, 'acme-demo', '?stacked=1')).body).toContain('data-chart-kind="all"');
-  });
-
-  it('pre-fills exact instants, so re-applying either form keeps a mid-hour range', async () => {
-    await seedDataset();
-    const cookie = await devCookie();
-    // After the 15:05 humans, before the 17:05 duplicates: 2 bots at 16:05 only.
-    const from = seedInstant(1, 16, 0);
-    const to = seedInstant(1, 17, 30);
-
-    const first = (await detail(cookie, 'acme-demo', `?from=${from}&to=${to}`)).body;
-    expect(first).toContain('data-human-clicks="0"');
-    expect(first).toContain('data-raw-hits-total="4"');
-
-    const forms: [string, string][] = [
-      ['analytics-from', 'analytics-to'],
-      ['raw-hits-from', 'raw-hits-to'],
-    ];
-    for (const [fromId, toId] of forms) {
-      const reappliedFrom = inputValue(first, fromId);
-      const reappliedTo = inputValue(first, toId);
-      expect(reappliedFrom).toBeTruthy();
-      expect(reappliedTo).toBeTruthy();
-      const body = (
-        await detail(
-          cookie,
-          'acme-demo',
-          `?from=${encodeURIComponent(reappliedFrom ?? '')}&to=${encodeURIComponent(reappliedTo ?? '')}`,
-        )
-      ).body;
-      expect(body).toContain('data-human-clicks="0"');
-      expect(body).toContain('data-raw-hits-total="4"');
-      expect(inputValue(body, fromId)).toBe(reappliedFrom);
-      expect(inputValue(body, toId)).toBe(reappliedTo);
-    }
-  });
-
-  it('narrows the summary to one UTC day', async () => {
-    await seedDataset();
-    const body = (await detail(await devCookie(), 'acme-demo', `?from=${V2_DAY}&to=${V2_DAY}`)).body;
-    expect(body).toContain('data-human-clicks="6"');
-    expect(body).toContain('data-bot-hits="2"');
-    expect(body).toContain('data-duplicates="2"');
-    expect(body).not.toContain('data-marker-legend="v1"');
-    expect(body).toContain('data-marker-legend="v2"');
-  });
-
-  it('renders two edge-pinned hourly axis labels for a 12-hour range', async () => {
-    await seedDataset();
-    const body = (
-      await detail(
-        await devCookie(),
-        'acme-demo',
-        `?from=${V2_DAY}T12:00:00Z&to=${V2_DAY}T23:59:59Z`,
-      )
-    ).body;
-    expect(axisTicks(body)).toEqual([
-      { index: 0, x: '0.00%', anchor: 'start' },
-      { index: 11, x: '100.00%', anchor: 'end' },
-    ]);
-  });
-
-  it('narrows the summary to one target version', async () => {
-    await seedDataset();
-    const body = (await detail(await devCookie(), 'acme-demo', '?version=1')).body;
-    expect(body).toContain('data-human-clicks="4"');
-    expect(body).toContain('data-bot-hits="1"');
-    expect(body).toContain('data-duplicates="0"');
-  });
-
-  it('renders an inline error for an unknown version without breaking the page', async () => {
-    await seedDataset();
-    const response = await detail(await devCookie(), 'acme-demo', '?version=9');
-    expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('Could not load analytics');
-    expect(response.body).toContain('id="repoint-form"');
-    expect(response.body).toContain('id="target-history"');
-    expect(response.body).not.toContain('data-analytics-chart');
-  });
-
-  it('sizes the y-axis gutter for a five-digit maximum', async () => {
-    const cookie = await devCookie();
-    await createLink(cookie, 'tall-axis');
-    const row = db
-      .prepare(
-        `SELECT l.id AS linkId, t.id AS targetId
-         FROM links l JOIN link_targets t ON t.link_id = l.id WHERE l.slug = ?`,
-      )
-      .get('tall-axis') as { linkId: number; targetId: number };
-    const ts = new Date().toISOString();
-    const insert = db.prepare(
-      'INSERT INTO hits (link_id, target_id, ts, bot_name, is_duplicate) VALUES (?, ?, ?, NULL, 0)',
-    );
-    const seedHits = db.transaction((count: number) => {
-      for (let i = 0; i < count; i += 1) insert.run(row.linkId, row.targetId, ts);
-    });
-    seedHits(12_000);
-
-    const body = (await detail(cookie, 'tall-axis')).body;
-    expect(body).toContain('data-y-axis-chars="5"');
-    expect(body).toContain('w-max');
-    expect(body).toContain('>20000</span>');
-    expect(body).toContain('>10000</span>');
-  });
-});
-
-describe('analytics reconciliation', () => {
-  it('matches the dashboard list total and the raw hit table', async () => {
-    const { linkId } = await seedDataset();
-    const cookie = await devCookie();
-
-    const expected = (
-      db
-        .prepare(
-          'SELECT COUNT(*) AS count FROM hits WHERE link_id = ? AND bot_name IS NULL AND is_duplicate = 0',
-        )
-        .get(linkId) as { count: number }
-    ).count;
-    expect(expected).toBe(10);
-
-    const dashboard = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
-    expect(rowFor(dashboard.body, 'acme-demo')).toContain(`data-human-clicks="${expected}"`);
-
-    const analytics = (await detail(cookie)).body;
-    expect(analytics).toContain(`data-human-clicks="${expected}"`);
-  });
-
-  it('reconciles the capped default summary separately from the all-time dashboard total', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'long-retention');
     const row = db
@@ -512,61 +222,117 @@ describe('analytics reconciliation', () => {
     insertHit(row.linkId, row.targetId, old, 'human');
     insertHit(row.linkId, row.targetId, new Date().toISOString(), 'human');
 
-    // The dashboard row is all-time; the default summary is the capped window.
-    const dashboard = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
-    expect(rowFor(dashboard.body, 'long-retention')).toContain('data-human-clicks="2"');
-    const defaultView = (await detail(cookie, 'long-retention')).body;
-    expect(defaultView).toContain('data-human-clicks="1"');
-    expect(defaultView).toContain('data-analytics-range-capped');
-    expect(defaultView).toContain('Showing the last year only');
+    const capped = await analyticsBody(cookie, 'long-retention');
+    expect(capped.extent.capped).toBe(true);
+    expect(capped.rangeCapped).toBe(true);
+    expect(capped.summary.human).toBe(1);
 
-    // An explicit range around the old day agrees with the range-scoped SQL.
-    const scoped = (await detail(cookie, 'long-retention', `?from=${oldDay}&to=${oldDay}`)).body;
-    expect(scoped).toContain('data-human-clicks="1"');
-    expect(scoped).not.toContain('data-analytics-range-capped');
-    const sql = (
+    const scoped = await analyticsBody(cookie, 'long-retention', `?from=${oldDay}&to=${oldDay}`);
+    expect(scoped.rangeCapped).toBe(false);
+    expect(scoped.summary.human).toBe(1);
+
+    const list = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
+    expect(list.json().items).toContainEqual(expect.objectContaining({ slug: 'long-retention', humanClicks: 2 }));
+  });
+
+  it('keeps the summary and markers when a filter excludes every hit', async () => {
+    await seedDataset();
+    const quietDay = seedInstant(0, 0).slice(0, 10);
+    const body = await analyticsBody(await devCookie(), 'acme-demo', `?from=${quietDay}&to=${quietDay}`);
+    expect(body.hasHits).toBe(true);
+    expect(body.filteredEmpty).toBe(true);
+    expect(body.summary).toEqual({ human: 0, bot: 0, duplicate: 0 });
+    expect(body.markers).toEqual([]);
+  });
+});
+
+describe('filters', () => {
+  it('keeps the full summary when the chart is narrowed to bots', async () => {
+    await seedDataset();
+    const body = await analyticsBody(await devCookie(), 'acme-demo', '?kind=bot');
+    expect(body.filters.kind).toBe('bot');
+    expect(body.summary).toEqual({ human: 10, bot: 3, duplicate: 2 });
+  });
+
+  it('accepts the type alias and the stacked flag', async () => {
+    await seedDataset();
+    const cookie = await devCookie();
+    expect((await analyticsBody(cookie, 'acme-demo', '?type=bot')).filters.kind).toBe('bot');
+    expect((await analyticsBody(cookie, 'acme-demo', '?stacked=1')).filters.kind).toBe('all');
+  });
+
+  it('pre-fills exact instants, so re-applying the range keeps a mid-hour window', async () => {
+    await seedDataset();
+    const from = seedInstant(1, 15, 30);
+    const to = seedInstant(1, 16, 30);
+    const body = await analyticsBody(
+      await devCookie(),
+      'acme-demo',
+      `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    );
+    expect(body.filters.from).toBe(from);
+    expect(body.filters.to).toBe(to);
+  });
+
+  it('narrows the summary to one UTC day', async () => {
+    await seedDataset();
+    const day = V1_CREATED.slice(0, 10);
+    const body = await analyticsBody(await devCookie(), 'acme-demo', `?from=${day}&to=${day}`);
+    expect(body.summary).toEqual({ human: 4, bot: 1, duplicate: 0 });
+  });
+
+  it('narrows the summary to one target version', async () => {
+    await seedDataset();
+    const body = await analyticsBody(await devCookie(), 'acme-demo', '?version=1');
+    expect(body.filters.version).toBe(1);
+    expect(body.summary).toEqual({ human: 4, bot: 1, duplicate: 0 });
+  });
+
+  it('rejects an unknown version with an inline error contract, not a 500', async () => {
+    await seedDataset();
+    const response = await analytics(await devCookie(), 'acme-demo', '?version=99');
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'invalid_filters', field: 'version' });
+    expect(response.json().versions).toEqual([1, 2]);
+  });
+
+  it('rejects a reversed range', async () => {
+    await seedDataset();
+    const response = await analytics(await devCookie(), 'acme-demo', '?from=2026-12-10&to=2026-12-01');
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'invalid_filters', field: 'range' });
+  });
+});
+
+describe('analytics reconciliation', () => {
+  it('matches the dashboard list total and the raw hit table', async () => {
+    const { linkId } = await seedDataset();
+    const cookie = await devCookie();
+
+    const expected = (
       db
-        .prepare(
-          `SELECT COUNT(*) AS count FROM hits
-           WHERE link_id = ? AND bot_name IS NULL AND is_duplicate = 0
-             AND ts >= ? AND ts <= ?`,
-        )
-        .get(row.linkId, `${oldDay}T00:00:00.000Z`, `${oldDay}T23:59:59.999Z`) as { count: number }
+        .prepare('SELECT COUNT(*) AS count FROM hits WHERE link_id = ? AND bot_name IS NULL AND is_duplicate = 0')
+        .get(linkId) as { count: number }
     ).count;
-    expect(sql).toBe(1);
+    expect(expected).toBe(10);
+
+    const list = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
+    expect(list.json().items).toContainEqual(expect.objectContaining({ slug: 'acme-demo', humanClicks: expected }));
+
+    const body = await analyticsBody(cookie);
+    expect(body.summary.human).toBe(expected);
   });
 });
 
 describe('analytics failure isolation', () => {
-  it('renders the error state instead of a 500 when the hit log is unreadable', async () => {
+  it('answers 500 for analytics while the link detail still reads', async () => {
     // Safe to break hits here: beforeEach gives every test its own migrated database.
     await seedDataset();
     const cookie = await devCookie();
     db.exec('DROP TABLE hits');
 
-    const response = await detail(cookie);
-    expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('Could not load analytics');
-    expect(response.body).toContain('id="repoint-form"');
-    expect(response.body).toContain('id="target-history"');
-  });
-
-  it('logs the analytics failure instead of swallowing it', async () => {
-    const { linkId } = await seedDataset();
-    db.exec('DROP TABLE hits');
-    const calls: { context: { err: unknown }; message: string }[] = [];
-
-    const view = loadAnalyticsSection({
-      db,
-      linkId,
-      slug: 'acme-demo',
-      query: {},
-      logger: { error: (context, message) => calls.push({ context, message }) },
-    });
-
-    expect(view.state).toBe('error');
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.message).toBe('failed to load analytics');
-    expect(calls[0]?.context.err).toBeInstanceOf(Error);
+    expect((await analytics(cookie)).statusCode).toBe(500);
+    const detail = await app.inject({ method: 'GET', url: '/api/links/acme-demo', headers: { cookie } });
+    expect(detail.statusCode).toBe(200);
   });
 });

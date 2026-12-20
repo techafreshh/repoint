@@ -109,28 +109,28 @@ afterEach(async () => {
 });
 
 describe('GET /login', () => {
-  it('renders the auth card with an enabled GitHub control', async () => {
+  it('serves the SPA document for the login screen', async () => {
     const response = await app.inject({ method: 'GET', url: '/login' });
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toContain('text/html');
-    expect(response.body).toContain('Repoint');
-    expect(response.body).toContain('Sign in with GitHub');
-    expect(response.body).toContain('href="/auth/github"');
-    expect(response.body).toContain('Privacy:');
-    expect(response.body).toContain('Redirecting...');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toContain('<div id="root"');
+    // The bundle and the pre-paint theme bootstrap are the only scripts.
+    expect(response.body).toMatch(/type="module"[^>]*src="\/static\/spa\/assets\/[^"]+\.js"/);
+    expect(response.body).toContain('src="/static/js/theme.js"');
+    // No server-rendered card and no inline script: the CSP forbids it.
+    expect(response.body).not.toContain('Sign in with GitHub');
+    expect(response.body).not.toMatch(/<script(?![^>]*src=)[^>]*>/);
   });
 
-  it('disables the control and names both env vars when OAuth is not configured', async () => {
+  it('reports an unconfigured OAuth app through the SPA bootstrap instead of the document', async () => {
     const disabled = await buildApp({
       config: { ...config, githubClientId: '', githubClientSecret: '' },
       db,
     });
-    const response = await disabled.inject({ method: 'GET', url: '/login' });
+    const response = await disabled.inject({ method: 'GET', url: '/api/me' });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Sign in with GitHub/);
-    expect(response.body).toContain('GITHUB_CLIENT_ID');
-    expect(response.body).toContain('GITHUB_CLIENT_SECRET');
-    expect(response.body).not.toContain('href="/auth/github"');
+    expect(response.json()).toMatchObject({ oauthConfigured: false });
     await disabled.close();
   });
 
@@ -176,11 +176,19 @@ describe('GET /auth/github', () => {
   });
 });
 
+/** The boot state the SPA login card reads from its meta tag. */
+function spaLoginError(response: InjectResponse): string | null {
+  const match = /<meta name="repoint-state" content="([^"]*)" \/>/.exec(response.body);
+  if (!match?.[1]) return null;
+  const state = JSON.parse(match[1].replace(/&quot;/g, '"')) as { loginError?: string };
+  return state.loginError ?? null;
+}
+
 describe('GET /auth/github/callback', () => {
   it('rejects a missing state cookie with 400', async () => {
     const response = await callback({ code: 'x', state: 'y' });
     expect(response.statusCode).toBe(400);
-    expect(response.body).toContain('Sign-in failed');
+    expect(spaLoginError(response)).toBe('state');
     expect(count('sessions')).toBe(0);
   });
 
@@ -188,7 +196,7 @@ describe('GET /auth/github/callback', () => {
     const { stateCookie } = await startOauth();
     const response = await callback({ code: 'x', state: 'not-the-state', cookie: stateCookie });
     expect(response.statusCode).toBe(400);
-    expect(response.body).toContain('Sign-in failed');
+    expect(spaLoginError(response)).toBe('state');
   });
 
   it('rejects a matching state without a code with 400', async () => {
@@ -297,7 +305,7 @@ describe('GET /auth/github/callback', () => {
     const { stateCookie, state } = await startOauth();
     const response = await callback({ code: 'x', state, cookie: stateCookie });
     expect(response.statusCode).toBe(502);
-    expect(response.body).toContain('Sign-in failed');
+    expect(spaLoginError(response)).toBe('exchange');
     expect(count('users')).toBe(0);
     expect(count('sessions')).toBe(0);
   });

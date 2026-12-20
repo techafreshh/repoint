@@ -150,40 +150,32 @@ describe('QR payload', () => {
   });
 });
 
-describe('QR actions in the dashboard', () => {
-  it('renders both downloads in the link row, desktop group and mobile disclosure', async () => {
+describe('QR actions for a listed link', () => {
+  // The dashboard controls are React; this keeps the server contract they
+  // call: every listed link has both downloads, correct and owner-only.
+  it('serves both downloads for a link the list exposes', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo');
 
-    const response = await app.inject({ method: 'GET', url: '/dashboard', headers: { cookie } });
-    expect(response.statusCode).toBe(200);
+    const list = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
+    expect(list.json().items.map((item: { slug: string }) => item.slug)).toContain('acme-demo');
 
-    const start = response.body.indexOf('data-link-row');
-    const row = response.body.slice(start, response.body.indexOf('</tr>', start));
-    expect(row).toContain('data-qr-actions');
-    expect(row).toContain('data-qr-menu');
-    expect(row).toContain('href="/api/links/acme-demo/qr.svg"');
-    expect(row).toContain('href="/api/links/acme-demo/qr.png"');
-    expect(row).toContain('download="acme-demo-qr.svg"');
-    expect(row).toContain('download="acme-demo-qr.png"');
-    expect(row.match(/data-qr-download="svg"/g)).toHaveLength(2);
-    expect(row.match(/data-qr-download="png"/g)).toHaveLength(2);
+    for (const format of ['svg', 'png'] as const) {
+      const response = await qr('acme-demo', format, cookie);
+      expect(response.statusCode).toBe(200);
+      expect(String(response.headers['content-disposition'])).toContain(`acme-demo-qr.${format}`);
+    }
   });
 
-  it('renders the same downloads in the detail summary', async () => {
+  it('exposes the slug the detail summary builds its QR controls from', async () => {
     const cookie = await devCookie();
     await createLink(cookie, 'acme-demo');
 
-    const response = await app.inject({ method: 'GET', url: '/links/acme-demo', headers: { cookie } });
+    const response = await app.inject({ method: 'GET', url: '/api/links/acme-demo', headers: { cookie } });
     expect(response.statusCode).toBe(200);
-
-    const start = response.body.indexOf('id="summary-heading"');
-    const summary = response.body.slice(start, response.body.indexOf('</section>', start));
-    expect(summary).toContain('data-qr-actions');
-    expect(summary).toContain('href="/api/links/acme-demo/qr.svg"');
-    expect(summary).toContain('href="/api/links/acme-demo/qr.png"');
-    expect(summary).toContain('download="acme-demo-qr.svg"');
-    expect(summary).toContain('download="acme-demo-qr.png"');
-    expect(summary).toContain('data-qr-menu');
+    expect(response.json().link.slug).toBe('acme-demo');
+    for (const format of ['svg', 'png'] as const) {
+      expect((await qr('acme-demo', format, cookie)).statusCode).toBe(200);
+    }
   });
 });

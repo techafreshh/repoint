@@ -145,10 +145,12 @@ describe('owner surfaces resolve the stored mixed-case slug at lowercase', () =>
   it('serves the detail page, exports, QR, repoint and the repointed redirect', async () => {
     seedMixedCaseLink();
 
-    const detail = await get('/links/mixedcase', cookie);
+    const detail = await get('/api/links/mixedcase', cookie);
     expect(detail.statusCode).toBe(200);
-    expect(detail.body).toContain('MixedCase');
-    expect(detail.body).toContain('https://repoint.test/MixedCase');
+    expect(detail.json().link).toMatchObject({
+      slug: 'MixedCase',
+      shortUrl: 'https://repoint.test/MixedCase',
+    });
 
     const hitsJson = await get('/api/links/mixedcase/hits.json', cookie);
     expect(hitsJson.statusCode).toBe(200);
@@ -177,7 +179,7 @@ describe('owner surfaces resolve the stored mixed-case slug at lowercase', () =>
     seedMixedCaseLink();
     const stranger = userCookie('u2', 'bob');
 
-    expect((await get('/links/mixedcase', stranger)).statusCode).toBe(403);
+    expect((await get('/api/links/mixedcase', stranger)).statusCode).toBe(403);
     expect((await get('/api/links/mixedcase/qr.svg', stranger)).statusCode).toBe(403);
   });
 });
@@ -195,7 +197,7 @@ describe('mutation surfaces resolve the stored mixed-case slug at lowercase', ()
 
     expect((await get('/mixedcase')).statusCode).toBe(410);
     expect((await get('/MixedCase')).statusCode).toBe(410);
-    expect((await get('/links/mixedcase', cookie)).statusCode).toBe(404);
+    expect((await get('/api/links/mixedcase', cookie)).statusCode).toBe(404);
   });
 
   it('still rejects creating a slug that differs only by case', async () => {

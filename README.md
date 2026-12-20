@@ -19,7 +19,8 @@ swapped without resubmitting the link.
 
 Node.js 22 LTS (>= 22.23.4 - the October 2026 security floor), TypeScript
 (strict), Fastify 5, SQLite via `better-sqlite3`
-(WAL), server-rendered EJS + Tailwind CSS v4 (Preline markup), Caddy in front.
+(WAL), a React 19 SPA in `web/` built from techa-ui components with Tailwind CSS
+v4, server-rendered EJS only for the redirect path's error pages, Caddy in front.
 
 ## Quickstart
 
@@ -60,8 +61,10 @@ with `DEV_AUTH is not allowed in production`.
 
 ```sh
 npm ci                  # install dependencies
-npm run dev             # tsx watch src/server.ts (reads PORT, default 3000)
-npm run build           # tsc -> dist/ + Tailwind CSS + migrations
+npm run dev             # builds CSS + SPA, then tsx watch src/server.ts (reads PORT, default 3000)
+npm run dev:spa         # Vite HMR for the SPA on 5173, proxying the server paths to 3000
+npm run build           # tsc -> dist/ + Tailwind CSS + SPA bundle + migrations
+npm run build:spa       # vite build -> public/spa (served at /static/spa/)
 npm start               # node dist/server.js (runs the build first)
 npm run migrate         # apply SQL migrations (also runs at boot; tsx from a checkout, dist CLI in the runtime image)
 npm run loadtest -- --rps 100 --duration 60   # redirect latency evidence (valid link required)
@@ -69,8 +72,9 @@ npm test                # vitest run
 npm run test:watch      # vitest
 npm run test:e2e        # playwright test
 npm run lint            # eslint .
-npm run typecheck       # tsc --noEmit
-docker compose up --build -d   # app + caddy on the VPS
+npm run typecheck       # tsc --noEmit for the server and the SPA
+docker compose up --build -d   # app + bundled caddy (standalone host)
+docker compose -f docker-compose.yml -f compose.prod.yaml up -d --build   # techa.pro VPS: shared Caddy gateway
 docker compose down
 ```
 

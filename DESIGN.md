@@ -3,16 +3,19 @@
 Visual source of truth for the Repoint web UI. Derived from the PRD and the
 operator's design direction. This is an original identity - no brand is imitated.
 
-> **Status:** current. Issue #2 defines the canonical palette, type stacks and
-> layout rules below; every later UI issue reuses them. `docs/UI_LIBRARY.md`
-> records the installed libraries and components.
+> **Status:** current. Issue #2 defined the original palette; the 2026-12-20
+> operator decision re-baselined the product on the techa-ui suite (React SPA),
+> and this file now records that look. `docs/UI_LIBRARY.md` records the installed
+> libraries and components.
 
 ## 1. Visual direction
 
-**Calm developer utility, data-first.** The product is a link, a redirect and a
-log. The UI should feel like a well-kept instrument: paper-white surfaces, ink
-text, one blue action color, evidence colors only where they carry state, dense
-readable tables, and no marketing gradients.
+**Calm developer utility, data-first, in the techa-ui language.** The product is
+a link, a redirect and a log. The UI should feel like a well-kept instrument:
+white and neutral surfaces, ink text, one indigo action color, evidence colors
+only where they carry state, dense readable tables, and no marketing gradients.
+The React SPA in `web/` is the product UI; the server-rendered error pages keep
+the same token vocabulary.
 
 - Density over airiness on data screens; airiness on forms and empty states.
 - One accent color. Color is reserved for state (health, bot/human, warnings).
@@ -28,14 +31,17 @@ overrides the same names, not a second vocabulary.
 
 ### Canonical palette (light)
 
+The 2026-12-20 techa-ui re-baseline: neutral surfaces from the suite's
+`neutral` scale, its indigo accent, and the unchanged chart series colors.
+
 ```css
 @theme {
-  --color-bg: #F8FAFC;
+  --color-bg: #FAFAFA;
   --color-surface: #FFFFFF;
-  --color-ink: #0F172A;
-  --color-muted: #475569;
-  --color-border: #CBD5E1;
-  --color-accent: #2563EB;
+  --color-ink: #171717;
+  --color-muted: #525252;
+  --color-border: #E5E5E5;
+  --color-accent: #6366F1;
   --color-accent-ink: #FFFFFF;
   --color-success: #15803D;
   --color-warning: #B45309;
@@ -46,14 +52,17 @@ overrides the same names, not a second vocabulary.
 }
 ```
 
+`--color-accent` is the suite's `--rb-accent` extension token (the SPA also
+defines `--rb-accent-fg` and `--rb-r-xs/sm/lg`).
+
 | Token | Value | Use |
 |---|---|---|
-| `--color-bg` | `#F8FAFC` | Page background |
+| `--color-bg` | `#FAFAFA` | Page background |
 | `--color-surface` | `#FFFFFF` | Cards, header, menus, panels |
-| `--color-ink` | `#0F172A` | Primary text |
-| `--color-muted` | `#475569` | Secondary text, captions, hints |
-| `--color-border` | `#CBD5E1` | Borders, dividers, skeletons |
-| `--color-accent` | `#2563EB` | Primary action, links, active nav |
+| `--color-ink` | `#171717` | Primary text |
+| `--color-muted` | `#525252` | Secondary text, captions, hints |
+| `--color-border` | `#E5E5E5` | Borders, dividers, skeletons |
+| `--color-accent` | `#6366F1` | Primary action, links, active nav |
 | `--color-accent-ink` | `#FFFFFF` | Text on accent |
 | `--color-success` | `#15803D` | Healthy target |
 | `--color-warning` | `#B45309` | Health warning, last repoint, scheduled expiry |
@@ -69,10 +78,10 @@ invent a hex value:
 
 | Token | Light | Use |
 |---|---|---|
-| `--color-surface-2` | `#F1F5F9` | Table stripes, hover fills, code blocks |
-| `--color-border-strong` | `#94A3B8` | Focused inputs, table header rule |
-| `--color-accent-hover` | `#1D4ED8` | Accent hover / pressed |
-| `--color-scrim` | `rgb(15 23 42 / 0.5)` | Modal backdrop (dark mode `rgb(2 6 23 / 0.7)`) |
+| `--color-surface-2` | `#F5F5F5` | Table stripes, hover fills, code blocks |
+| `--color-border-strong` | `#A3A3A3` | Focused inputs, table header rule |
+| `--color-accent-hover` | `#4F46E5` | Accent hover / pressed |
+| `--color-scrim` | `rgb(23 23 23 / 0.5)` | Modal backdrop (dark mode `rgb(10 10 10 / 0.7)`) |
 
 ### Dark override
 
@@ -81,16 +90,16 @@ overrides the same token names; it does not add a parallel set.
 
 | Token | Dark |
 |---|---|
-| `--color-bg` | `#020617` |
-| `--color-surface` | `#0F172A` |
-| `--color-surface-2` | `#1E293B` |
-| `--color-ink` | `#F1F5F9` |
-| `--color-muted` | `#94A3B8` |
-| `--color-border` | `#334155` |
-| `--color-border-strong` | `#475569` |
-| `--color-accent` | `#60A5FA` |
-| `--color-accent-hover` | `#93C5FD` |
-| `--color-accent-ink` | `#0F172A` |
+| `--color-bg` | `#0A0A0A` |
+| `--color-surface` | `#171717` |
+| `--color-surface-2` | `#262626` |
+| `--color-ink` | `#F5F5F5` |
+| `--color-muted` | `#A3A3A3` |
+| `--color-border` | `#262626` |
+| `--color-border-strong` | `#404040` |
+| `--color-accent` | `#818CF8` |
+| `--color-accent-hover` | `#A5B4FC` |
+| `--color-accent-ink` | `#171717` |
 | `--color-success` | `#4ADE80` |
 | `--color-warning` | `#FBBF24` |
 | `--color-danger` | `#F87171` |
@@ -206,9 +215,19 @@ tokens above (see `docs/UI_LIBRARY.md`).
 
 ## 7. App shell & information architecture
 
-The shell is owned by `src/dashboard/layout.ejs` and `src/dashboard/components/`
-(head, header, account menu, footer). Page bodies are body-only - public pages in
-`views/`, dashboard pages in `src/dashboard/links/` - and are injected into the shell.
+Two HTML worlds share this contract:
+
+- **The SPA** (`web/`) owns the app and public pages: `/`, `/login`, `/docs`,
+  `/dashboard`, `/links/:slug`, `/account/sessions`. Its shell is
+  `web/src/components/app-shell.tsx` (brand, primary nav, theme toggle,
+  account menu, footer); pages live in `web/src/pages/` and
+  `web/src/features/`.
+- **The server-rendered shell** (`src/dashboard/layout.ejs` + `components/`)
+  remains only for pages on the redirect path - unknown slug (404), removed or
+  expired link (410) - and the generic error page, so those stay fast and
+  dependency-free.
+
+The ASCII map below describes the SPA's information architecture.
 
 ```
 +--------------------------------------------------------------+
@@ -258,10 +277,11 @@ skeleton is revealed:
 - **Loading** - skeleton card with pulsing shapes (`aria-hidden`) and a short
   sentence saying what is loading. It is hidden at rest and revealed only while
   a request is pending (a create on Dashboard, a filter submit on analytics and
-  raw hits), then hidden again.
+  raw hits), then hidden again. At rest the dashboard with no links shows Empty
+  and the create CTA together; Loading appears only while a create is pending.
 - **Empty** - `No links yet`, one sentence explaining what will appear and why
-  it may be empty, plus a create CTA. The empty state also shows a disabled
-  `Repoint target` control with the reason nearby.
+  it may be empty, plus a create CTA. There is nothing to repoint yet, so the
+  empty state offers no repoint control.
 - **Error** - an alert that says what happened and what to do next. A live
   form error is `role="alert"`; a static specimen is labeled and `role="note"`.
   Create-form errors stay next to their input (code plus human copy) and are
@@ -321,7 +341,7 @@ titled `Sign-in failed`.
 - Don't show a "unique visitors" number without its same-day caveat.
 - Don't render user-supplied URLs or user-agents without escaping.
 - Don't copy another product's look, palette or typography.
-- Don't introduce a second component library or a React/Next layer for this EJS app.
+- Don't introduce a second component library - techa-ui is the one vendored suite - and don't move the redirect path or its error pages into the React bundle.
 
 ## 12. Voice
 

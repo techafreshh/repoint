@@ -14,6 +14,7 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 COPY views ./views
 COPY public ./public
+COPY web ./web
 RUN npm run build
 
 FROM node:22.24.0-bookworm-slim AS runtime

@@ -3,15 +3,18 @@ import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import { registerAnalyticsReadRoutes } from './api/analytics-read.js';
 import { registerCsrfApiRoutes } from './api/csrf.js';
 import { registerExportRoutes } from './api/exports.js';
+import { registerHitsReadRoutes } from './api/hits-read.js';
+import { registerLinkReadRoutes } from './api/links-read.js';
+import { registerMeRoutes } from './api/me.js';
 import { registerQrRoutes } from './api/qr.js';
+import { registerSessionApiRoutes } from './api/sessions.js';
 import { registerCsrfGuard } from './auth/csrf.js';
 import { registerDevAuthRoutes } from './auth/dev.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
-import { registerDashboardRoutes } from './dashboard/routes.js';
-import { registerSessionRoutes } from './dashboard/sessions/routes.js';
 import { createShellPageRenderer } from './dashboard/shell.js';
 import type { Db } from './db/client.js';
 import { registerHealthRoutes } from './health/routes.js';
@@ -20,6 +23,7 @@ import type { HitWriter } from './hits/writer.js';
 import { registerLinkRoutes } from './links/routes.js';
 import { registerRedirectRoutes } from './redirect/handler.js';
 import { registerSecurityHeaders } from './security/headers.js';
+import { registerSpaRoutes } from './spa/routes.js';
 import { createRateLimits } from './security/rate-limit.js';
 
 export interface AppDeps {
@@ -84,13 +88,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   registerHealthRoutes(app, deps);
   registerDevAuthRoutes(app, deps);
+  registerSpaRoutes(app, deps);
   registerAuthRoutes(app, { ...deps, limits });
   registerCsrfApiRoutes(app, deps);
+  registerMeRoutes(app, deps);
+  registerLinkReadRoutes(app, deps);
+  registerAnalyticsReadRoutes(app, deps);
+  registerHitsReadRoutes(app, deps);
+  registerSessionApiRoutes(app, { ...deps, limits });
   registerExportRoutes(app, deps);
   registerQrRoutes(app, deps);
   registerLinkRoutes(app, { ...deps, limits });
-  registerDashboardRoutes(app, deps);
-  registerSessionRoutes(app, { ...deps, limits });
   app.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith('/api/')) {
       return reply.code(404).send({ error: 'not_found', message: 'No such API route.' });

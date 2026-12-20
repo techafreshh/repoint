@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { formatRetryWindow, sendRateLimited, type RateLimits } from '../security/rate-limit.js';
-import { renderView } from '../views/render.js';
+import { readSpaDocument } from '../spa/document.js';
 import {
   buildAuthorizeUrl,
   exchangeCodeForToken,
@@ -15,7 +15,6 @@ import {
   clearSessionCookie,
   destroySession,
   isSecureRequest,
-  resolveSession,
   rotateSession,
   SESSION_COOKIE,
   setSessionCookie,
@@ -32,11 +31,6 @@ interface AuthDeps {
   limits: RateLimits;
 }
 
-interface LoginError {
-  title: string;
-  detail: string;
-}
-
 const callbackQuery = z.object({
   code: z.string().min(1).optional(),
   state: z.string().min(1).optional(),
@@ -51,27 +45,14 @@ function callbackUrl(config: Config): string {
   return `${config.baseUrl}/auth/github/callback`;
 }
 
-function loginPage(deps: AuthDeps, error: LoginError | null = null, pageTitle?: string): string {
-  return renderView('login', {
-    title: pageTitle ?? (error ? 'Sign-in failed - Repoint' : 'Sign in - Repoint'),
-    signedIn: false,
-    user: null,
-    devAuth: deps.config.devAuth,
-    current: 'login',
-    oauthConfigured: oauthConfigured(deps.config),
-    error,
-  });
-}
-
-/** Sign-in navigation is browser-facing, so its 429 is the sign-in card, not bare JSON. */
-function rateLimitedLoginPage(deps: AuthDeps, retryAfterSeconds: number): string {
-  return loginPage(
-    deps,
-    {
-      title: 'Too many sign-in attempts',
-      detail: `The sign-in rate limit is reached. Try again in ${formatRetryWindow(retryAfterSeconds)}.`,
-    },
-    'Too many sign-in attempts - Repoint',
+/**
+ * Sign-in navigation is browser-facing, so its 429 is the SPA login card,
+ * not bare JSON. The document carries the reason as boot state.
+ */
+function rateLimitedLoginPage(retryAfterSeconds: number): string {
+  return readSpaDocument({ loginError: 'rate' }).replace(
+    '<title>Repoint</title>',
+    `<title>Too many sign-in attempts (${formatRetryWindow(retryAfterSeconds)}) - Repoint</title>`,
   );
 }
 
@@ -89,20 +70,11 @@ function stateMatches(expected: string | undefined, received: string | undefined
 }
 
 export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
-  app.get('/login', async (request, reply) => {
-    const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
-    if (session) {
-      setSessionCookie(reply, session, secureCookie(request, deps.config));
-      return reply.code(302).header('location', '/dashboard').send();
-    }
-    return reply.type('text/html').header('cache-control', 'no-store').send(loginPage(deps));
-  });
-
   app.get('/auth/github', async (request, reply) => {
     const limit = deps.limits.authAttempt(request.ip);
     if (!limit.allowed) {
       return sendRateLimited(reply, limit, {
-        html: rateLimitedLoginPage(deps, limit.retryAfterSeconds),
+        html: rateLimitedLoginPage(limit.retryAfterSeconds),
       });
     }
 
@@ -132,30 +104,32 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     const limit = deps.limits.authAttempt(request.ip);
     if (!limit.allowed) {
       return sendRateLimited(reply, limit, {
-        html: rateLimitedLoginPage(deps, limit.retryAfterSeconds),
+        html: rateLimitedLoginPage(limit.retryAfterSeconds),
       });
     }
 
     // Single-use: the state cookie is cleared on every callback outcome.
     reply.clearCookie(OAUTH_STATE_COOKIE, { path: OAUTH_STATE_PATH });
 
-    const fail = (status: number, detail: string): FastifyReply =>
+    // The status stays the real HTTP outcome; the SPA login card explains it
+    // from the boot state instead of a second server-rendered login page.
+    const fail = (status: number, reason: 'state' | 'code' | 'oauth' | 'exchange'): FastifyReply =>
       reply
         .code(status)
         .type('text/html')
         .header('cache-control', 'no-store')
-        .send(loginPage(deps, { title: 'Sign-in failed', detail }));
+        .send(readSpaDocument({ loginError: reason }));
 
     const parsed = callbackQuery.safeParse(request.query);
     const query = parsed.success ? parsed.data : {};
     if (!stateMatches(request.cookies[OAUTH_STATE_COOKIE], query.state)) {
-      return fail(400, 'The sign-in request expired or did not match. Start again.');
+      return fail(400, 'state');
     }
     if (!query.code) {
-      return fail(400, 'GitHub did not return an authorization code. Start again.');
+      return fail(400, 'code');
     }
     if (!oauthConfigured(deps.config)) {
-      return fail(503, 'GitHub sign-in is not configured on this server.');
+      return fail(503, 'oauth');
     }
 
     try {
@@ -176,7 +150,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
       setSessionCookie(reply, session, secureCookie(request, deps.config));
       return reply.code(302).header('cache-control', 'no-store').header('location', '/dashboard').send();
     } catch (error) {
-      if (error instanceof GithubAuthError) return fail(502, error.message);
+      if (error instanceof GithubAuthError) return fail(502, 'exchange');
       throw error;
     }
   });
