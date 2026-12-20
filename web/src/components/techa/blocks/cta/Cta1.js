@@ -110,7 +110,7 @@ function m() {
   return (0, a.jsxs)("section", {
     "aria-labelledby": e,
     className:
-      "relative flex min-h-[var(--rb-section-min-h,100vh)] w-full items-center justify-center overflow-hidden bg-white px-4 py-24 sm:px-6 sm:py-28 lg:px-8 lg:py-32 dark:bg-neutral-950",
+      "relative flex w-full items-center justify-center overflow-hidden border-t border-border bg-bg px-4 py-16 sm:px-6 sm:py-20 lg:px-8",
     onMouseMove: (e) => {
       if (t) return;
       let r = e.currentTarget.getBoundingClientRect(),
@@ -127,7 +127,7 @@ function m() {
             (0, a.jsxs)(n.P.h2, {
               id: e,
               className:
-                "text-4xl font-medium leading-[1.04] tracking-tight text-neutral-950 sm:text-5xl lg:text-6xl dark:text-white",
+                "text-4xl font-semibold leading-[1.04] tracking-tight text-ink sm:text-5xl lg:text-6xl",
               ...w(0),
               children: [
                 "Ready when",
@@ -137,7 +137,7 @@ function m() {
             }),
             (0, a.jsx)(n.P.p, {
               className:
-                "mx-auto mt-6 max-w-xl text-base leading-relaxed text-neutral-600 sm:text-lg dark:text-neutral-400",
+                "mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg",
               ...w(0.06),
               children:
                 "Sign in with GitHub, create one link and repoint it whenever the video, deck or recording changes. Judges always open the current version.",
@@ -154,7 +154,7 @@ function m() {
                   (0, a.jsxs)("a", {
                     href: "/login",
                     className:
-                      "group inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-neutral-950 px-5 text-sm font-medium text-white transition-[background-color,transform] duration-200 hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 focus-visible:ring-offset-white active:scale-[0.98] dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 dark:focus-visible:ring-white dark:focus-visible:ring-offset-neutral-900",
+                      "group inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control bg-accent px-5 text-sm font-medium text-accent-ink transition-colors duration-150 ease-out hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]",
                     children: [
                       "Sign in with GitHub",
                       (0, a.jsx)(c.A, {
@@ -167,14 +167,14 @@ function m() {
                   (0, a.jsx)("a", {
                     href: "/docs",
                     className:
-                      "inline-flex h-11 items-center justify-center rounded-full border border-neutral-200 px-5 text-sm font-medium text-neutral-950 transition-colors duration-200 hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-800 dark:text-white dark:hover:border-neutral-700 dark:hover:bg-neutral-900",
+                      "inline-flex h-11 items-center justify-center rounded-control border border-border bg-surface px-5 text-sm font-medium text-ink transition-colors duration-150 ease-out hover:border-border-strong hover:bg-surface-2",
                     children: "Read the docs",
                   }),
                 ],
               }),
             }),
             (0, a.jsxs)(n.P.p, {
-              className: "mt-6 text-sm text-neutral-600 dark:text-neutral-400",
+              className: "mt-6 text-sm text-muted",
               ...w(0.18),
               children: [
                 "Open signup - no invite needed.",
@@ -182,7 +182,7 @@ function m() {
                 (0, a.jsx)("a", {
                   href: "/dashboard",
                   className:
-                    "rounded-sm font-medium text-neutral-950 underline-offset-4 transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 dark:text-white dark:focus-visible:ring-white",
+                    "rounded-sm font-medium text-accent underline-offset-4 transition-colors duration-150 ease-out hover:underline",
                   children: "Open the dashboard",
                 }),
               ],

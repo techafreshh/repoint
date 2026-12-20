@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiRequestError } from '../api/client';
 import type { SessionsResponse } from '../api/types';
-import { Alert, Badge, Button, Card, EmptyState, Skeleton, cx } from '../components/ui/controls';
+import { Alert, Badge, Button, Card, EmptyState, PageHeader, Skeleton, cx } from '../components/ui/controls';
 import { formatTimestamp } from '../lib/format';
-import { useSession } from '../lib/session';
 import { useApi } from '../lib/use-api';
 import { useMediaQuery } from '../lib/use-media-query';
 
@@ -34,7 +33,6 @@ function isNotice(value: string | null): value is Notice {
 
 /** Live sessions for the account, each revocable, plus revoke-everything-else. */
 export function SessionsPage() {
-  const { me } = useSession();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const sessions = useApi<SessionsResponse>('/api/account/sessions');
@@ -94,25 +92,11 @@ export function SessionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-8 sm:px-6 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono text-[12px]/[16px] tracking-widest text-neutral-900/66 uppercase dark:text-neutral-100/66">
-            Account
-          </p>
-          <h1 className="mt-1 text-[24px]/[32px] font-[450] tracking-[-0.015em]">Sessions</h1>
-        </div>
-        {me?.user && (
-          <p className="min-w-0 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-            Signed in as{' '}
-            <span className="font-mono break-all text-neutral-900 dark:text-neutral-100">{me.user.login}</span>
-          </p>
-        )}
-      </div>
-
-      <p className="mt-4 max-w-[72ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-        Every signed-in browser is a session. Revoking one signs that browser out immediately; this
-        browser stays signed in unless you revoke it.
-      </p>
+      <PageHeader
+        eyebrow="Account"
+        title="Sessions"
+        description="Every signed-in browser is a session. Revoking one signs that browser out immediately; this browser stays signed in unless you revoke it."
+      />
 
       {notice && (
         <div className="mt-6">
@@ -129,14 +113,12 @@ export function SessionsPage() {
       )}
 
       <section aria-labelledby="sessions-heading" className="mt-8 min-w-0">
-        <h2 id="sessions-heading" className="text-[20px]/[24px] font-[450] tracking-[-0.015em]">
-          Active sessions
-          {data && (
-            <span className="ml-1 font-mono text-[13px] font-normal text-neutral-900/66 dark:text-neutral-100/66">
-              {data.count}
-            </span>
-          )}
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="sessions-heading" className="text-xl/[28px] font-semibold tracking-[-0.015em] text-ink">
+            Active sessions
+            {data && <span className="ml-2 font-mono text-sm font-normal text-muted">{data.count}</span>}
+          </h2>
+        </div>
 
         {sessions.error ? (
           <div className="mt-3">
@@ -145,8 +127,8 @@ export function SessionsPage() {
             </Alert>
           </div>
         ) : !data ? (
-          <Card className="mt-3 space-y-3 p-4">
-            <Skeleton className="h-3 w-1/3" />
+          <Card className="mt-3 space-y-3 p-5">
+            <Skeleton className="h-3.5 w-1/3" />
             <Skeleton className="h-3 w-2/3" />
             <Skeleton className="h-3 w-1/4" />
           </Card>
@@ -156,61 +138,67 @@ export function SessionsPage() {
               title="No active sessions"
               description="Nothing is signed in for this account. Sign in again to get a new session."
               action={
-                <a href="/login" className="text-[14px]/[20px] underline underline-offset-4">
+                <a href="/login" className="text-sm font-medium text-accent underline underline-offset-4">
                   Sign in
                 </a>
               }
             />
           </div>
         ) : (
-          <Card className="mt-3">
+          <Card className="mt-3 overflow-hidden">
             {wide ? (
-            <table className="w-full text-left text-[14px]/[20px]">
-              <caption className="sr-only">Active sessions for your account</caption>
-              <thead>
-                <tr className="h-9 border-b border-neutral-900/8 text-[12px]/[16px] text-neutral-900/66 dark:border-neutral-100/8 dark:text-neutral-100/66">
-                  <th scope="col" className="px-4 font-normal">Session</th>
-                  <th scope="col" className="px-4 font-normal">Signed in</th>
-                  <th scope="col" className="px-4 font-normal">Last active</th>
-                  <th scope="col" className="px-4 font-normal">Expires</th>
-                  <th scope="col" className="px-4 text-right font-normal">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => (
-                  <tr
-                    key={item.id}
-                    data-session-row
-                    data-current={item.current}
-                    className="border-b border-neutral-900/8 last:border-b-0 dark:border-neutral-100/8"
-                  >
-                    <td className="px-4 py-3">
-                      {item.current ? <Badge tone="ok">This session</Badge> : <Badge>Other session</Badge>}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[13px]/[18px] break-all">{formatTimestamp(item.createdAt)}</td>
-                    <td className="px-4 py-3 font-mono text-[13px]/[18px] break-all">{formatTimestamp(item.lastActiveAt)}</td>
-                    <td className="px-4 py-3 font-mono text-[13px]/[18px] break-all">{formatTimestamp(item.expiresAt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Button
-                        variant={item.current ? 'ghost' : 'secondary'}
-                        disabled={pending}
-                        onClick={() => void revoke(item.id)}
-                      >
-                        {item.current ? 'Sign out' : 'Revoke'}
-                      </Button>
-                    </td>
+              <table className="w-full text-left text-sm/[20px]">
+                <caption className="sr-only">Active sessions for your account</caption>
+                <thead>
+                  <tr className="border-b border-border bg-surface-2/60 text-[12px]/[16px] tracking-[0.04em] text-muted uppercase">
+                    <th scope="col" className="px-4 py-2.5 font-medium">Session</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Signed in</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Last active</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Expires</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.items.map((item) => (
+                    <tr
+                      key={item.id}
+                      data-session-row
+                      data-current={item.current}
+                      className="border-b border-border last:border-b-0"
+                    >
+                      <td className="px-4 py-3.5">
+                        {item.current ? <Badge tone="ok">This session</Badge> : <Badge>Other session</Badge>}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-[13px]/[18px] break-all text-muted">
+                        {formatTimestamp(item.createdAt)}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-[13px]/[18px] break-all text-muted">
+                        {formatTimestamp(item.lastActiveAt)}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-[13px]/[18px] break-all text-muted">
+                        {formatTimestamp(item.expiresAt)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <Button
+                          variant={item.current ? 'ghost' : 'secondary'}
+                          disabled={pending}
+                          onClick={() => void revoke(item.id)}
+                        >
+                          {item.current ? 'Sign out' : 'Revoke'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             ) : (
-            <ul>
+              <ul className="divide-y divide-border">
               {data.items.map((item) => (
                 <li
                   key={item.id}
                   data-session-row
                   data-current={item.current}
-                  className="border-b border-neutral-900/8 p-4 last:border-b-0 dark:border-neutral-100/8"
+                  className="min-w-0 p-4"
                 >
                   <div className="flex items-center justify-between gap-2">
                     {item.current ? <Badge tone="ok">This session</Badge> : <Badge>Other session</Badge>}
@@ -223,16 +211,16 @@ export function SessionsPage() {
                     </Button>
                   </div>
                   <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]/[18px]">
-                    <dt className="text-neutral-900/66 dark:text-neutral-100/66">Signed in</dt>
-                    <dd className="font-mono">{formatTimestamp(item.createdAt)}</dd>
-                    <dt className="text-neutral-900/66 dark:text-neutral-100/66">Last active</dt>
-                    <dd className="font-mono">{formatTimestamp(item.lastActiveAt)}</dd>
-                    <dt className="text-neutral-900/66 dark:text-neutral-100/66">Expires</dt>
-                    <dd className="font-mono">{formatTimestamp(item.expiresAt)}</dd>
+                    <dt className="text-muted">Signed in</dt>
+                    <dd className="font-mono break-all">{formatTimestamp(item.createdAt)}</dd>
+                    <dt className="text-muted">Last active</dt>
+                    <dd className="font-mono break-all">{formatTimestamp(item.lastActiveAt)}</dd>
+                    <dt className="text-muted">Expires</dt>
+                    <dd className="font-mono break-all">{formatTimestamp(item.expiresAt)}</dd>
                   </dl>
                 </li>
               ))}
-            </ul>
+              </ul>
             )}
           </Card>
         )}
@@ -246,7 +234,7 @@ export function SessionsPage() {
           >
             Sign out other sessions
           </Button>
-          <p id="revoke-others-hint" className="mt-1 text-[13px]/[18px] text-neutral-900/66 dark:text-neutral-100/66">
+          <p id="revoke-others-hint" className="mt-1.5 text-[13px]/[18px] text-muted">
             {!data || data.otherCount === 0
               ? 'No other sessions are signed in.'
               : 'Signs out every browser except this one.'}

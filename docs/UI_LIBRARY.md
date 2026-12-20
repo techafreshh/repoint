@@ -17,19 +17,41 @@ components actually installed; `DESIGN.md` owns the visual contract.
 - Vendored components:
   - `AppShell1` (`app-ui/app-shell`) - the app's shell: sidebar navigation,
     mobile navigation overlay, account menu and theme toggle. Its demo content
-    was replaced with Repoint's routes and a routed outlet.
+    was replaced with Repoint's routes and a routed outlet. Repoint edits:
+    React Router `NavLink`s instead of full-page anchors, a `h-dvh` layout so
+    the shell fills the viewport, a section-context header (`Repoint /
+    Dashboard`), the privacy footer, overlay-close on navigation and
+    route-change scroll reset. Demo table/shipment data was removed.
   - `Authentication1` (`app-ui/authentication`) - the sign-in card, adapted to
     Repoint's single GitHub provider, callback errors and the app's brand.
+    Rendered standalone on `/login` (outside the shell) with the flat accent
+    button; the demo email/password fields are gone.
   - `HeroSection36`, `Features6`, `HowItWorks4`, `Cta1`, `Footer1`
     (`blocks/*`) - the home page, section by section, with Repoint's copy and a
-    link-version mock replacing the demo visuals.
-- Shared files live in `web/src/components/techa/app-ui/shared/` and keep their
-  `../shared/...` import paths. Never rename, flatten or move them.
+    link-version mock replacing the demo visuals. Repoint edits: removed the
+    `--rb-section-min-h`/`100vh` sizing, replaced demo dead links and the
+    oversized footer boxes, rebuilt `Footer1` on the semantic tokens and mapped
+    all blocks onto the shared token palette (accent CTAs, semantic borders
+    and text, no Unsplash assets).
+- Shared files live in `web/src/components/techa/app-ui/shared/` and
+  `web/src/components/techa/blocks/shared/` and keep their `../shared/...`
+  import paths. Never rename, flatten or move them.
 - Dark mode is class strategy: the existing `[data-theme="dark"]` attribute is
   declared as the `dark` variant in `web/src/styles/app.css`, matching the
   suite's `@custom-variant dark` requirement.
 - `--rb-*` extension tokens (`--rb-accent`, `--rb-accent-fg`, `--rb-r-xs/sm/lg`)
-  are defined once in `web/src/styles/app.css`.
+  are defined once in `web/src/styles/app.css`: `--rb-r-sm: 8px` (controls),
+  `--rb-r-lg: 12px` (cards), and the dark theme overrides `--rb-accent` /
+  `--rb-accent-fg` to the DESIGN.md dark accent pair.
+- Repoint's own app primitives (`web/src/components/ui/controls.tsx`) and
+  pages are not extra techa components: they read the same semantic tokens
+  (`bg-surface`, `border-border`, `text-ink`, `text-muted`, `bg-accent`,
+  `rounded-control`, `rounded-card`) exposed by `web/src/styles/app.css`.
+- Self-hosted fonts: `public/fonts/inter-latin-var.woff2` (Inter variable,
+  weights 400-700) and `public/fonts/jetbrains-mono-latin-var.woff2`
+  (JetBrains Mono variable, 400-600), both under the SIL Open Font License
+  1.1, loaded with `@font-face` from `/static/fonts/` in both the SPA and the
+  server-rendered stylesheets.
 
 ## React + Vite (chosen 2026-12-20)
 
@@ -44,9 +66,9 @@ components actually installed; `DESIGN.md` owns the visual contract.
 
 ## Tailwind CSS (chosen 2026-12-16, issue #1; re-baselined in issue #2)
 
-- Why: the UI is server-rendered EJS with no React or Next.js. Tailwind is the factory's required styling foundation for a web frontend and matches the existing template style.
+- Why: Tailwind is the factory's required styling foundation for a web frontend and matches the techa-ui component source. The SPA and the remaining server-rendered pages share one design-system definition.
 - Version: **Tailwind CSS 4.3.5**, installed as `tailwindcss@4.3.5` plus `@tailwindcss/cli@4.3.5` and `@tailwindcss/vite@4.3.5`.
-- Entries: `src/dashboard/styles/app.css` for the remaining server-rendered pages (compiled by `npm run build:css` into `public/css/app.css`, generated, not committed) and `web/src/styles/app.css` for the SPA (compiled by the Vite build).
+- Entries: `src/dashboard/styles/app.css` for the remaining server-rendered pages (compiled by `npm run build:css` into `public/css/app.css`, generated, not committed) and `web/src/styles/app.css` for the SPA (compiled by the Vite build). Both mirror the same `@theme static` tokens, base element styles and component classes (`card`, `field`, `label`, `hint`, `badge`, `alert`, `skeleton`, `nav-link`, `menu-item`, `btn`), plus the `@font-face` declarations.
 - Theme: the DESIGN.md tokens live in one `@theme static` block; dark mode overrides the same names under `[data-theme="dark"]`.
 
 ## Preline (chosen 2026-12-16, issue #1; re-baselined in issue #2)

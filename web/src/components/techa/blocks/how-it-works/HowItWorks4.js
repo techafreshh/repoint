@@ -43,7 +43,7 @@ function c() {
   let e = (0, r.I)();
   return (0, i.jsx)("section", {
     className:
-      "relative flex min-h-[var(--rb-section-min-h,100vh)] w-full items-start overflow-hidden bg-white px-4 py-24 sm:px-6 sm:py-28 lg:px-8 lg:py-32 dark:bg-neutral-950",
+      "relative flex w-full items-start overflow-hidden bg-bg px-4 py-16 sm:px-6 sm:py-20 lg:px-8",
     children: (0, i.jsxs)("div", {
       className: "mx-auto w-full max-w-[1400px]",
       children: [
@@ -56,14 +56,14 @@ function c() {
           children: [
             (0, i.jsx)("h2", {
               className:
-                "max-w-4xl text-balance text-3xl font-medium leading-[1.08] tracking-tight text-neutral-950 sm:text-4xl lg:text-5xl dark:text-white",
+                "max-w-4xl text-balance text-3xl font-semibold leading-[1.08] tracking-tight text-ink sm:text-4xl lg:text-[44px]",
               children:
                 "A submission link that survives every change.",
             }),
             (0, i.jsxs)("a", {
               href: "/login",
               className:
-                "group mt-6 inline-flex cursor-pointer items-center gap-1.5 rounded-full text-sm font-medium text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:text-white dark:focus-visible:ring-white dark:focus-visible:ring-offset-neutral-950",
+                "group mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-control text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               children: [
                 "Start with GitHub",
                 (0, i.jsx)(n.A, {
@@ -92,7 +92,7 @@ function c() {
                     className: "flex justify-center",
                     children: (0, i.jsx)("span", {
                       className:
-                        "rounded-full bg-neutral-100 px-4 py-1.5 text-sm tabular-nums text-neutral-950 dark:bg-neutral-900 dark:text-white",
+                        "rounded-full border border-border bg-surface px-3.5 py-1.5 text-[13px] font-medium tabular-nums text-muted",
                       children: t.label,
                     }),
                   },
@@ -105,7 +105,7 @@ function c() {
               children: [
                 (0, i.jsx)("div", {
                   className:
-                    "absolute left-[16.66%] right-[16.66%] h-px bg-neutral-300 dark:bg-neutral-700",
+                    "absolute left-[16.66%] right-[16.66%] h-px bg-border",
                 }),
                 d.map((t, a) =>
                   (0, i.jsx)(
@@ -120,7 +120,7 @@ function c() {
                         delay: 0.2 + 0.1 * a,
                       },
                       className:
-                        "absolute h-2.5 w-2.5 rounded-full border-2 border-neutral-400 bg-white dark:border-neutral-500 dark:bg-neutral-950",
+                        "absolute h-2.5 w-2.5 rounded-full border-2 border-accent bg-surface",
                       style: { left: `calc(${16.66 + 33.33 * a}% - 5px)` },
                     },
                     t.label,
@@ -142,16 +142,16 @@ function c() {
                 viewport: { once: !0, margin: "-80px" },
                 transition: { duration: 0.6, ease: o, delay: 0.06 * a },
                 className:
-                  "flex flex-col rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-neutral-900",
+                  "flex flex-col rounded-card border border-border bg-surface p-5 sm:p-6",
                 children: [
                   (0, i.jsx)("h3", {
                     className:
-                      "text-base font-medium tracking-tight text-neutral-950 sm:text-lg dark:text-white",
+                      "text-base font-semibold tracking-[-0.015em] text-ink sm:text-lg",
                     children: t.title,
                   }),
                   (0, i.jsx)("p", {
                     className:
-                      "mt-1 text-sm tabular-nums text-neutral-500 md:hidden dark:text-neutral-400",
+                      "mt-1 text-[13px] tabular-nums text-muted md:hidden",
                     children: t.label,
                   }),
                   (0, i.jsx)("ul", {
@@ -161,11 +161,11 @@ function c() {
                         "li",
                         {
                           className:
-                            "flex items-start gap-2.5 text-sm text-neutral-700 dark:text-neutral-300",
+                            "flex items-start gap-2.5 text-sm leading-relaxed text-muted",
                           children: [
                             (0, i.jsx)(s.A, {
                               className:
-                                "mt-0.5 h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400",
+                                "mt-0.5 h-4 w-4 shrink-0 text-accent",
                               strokeWidth: 1.75,
                             }),
                             e,

@@ -71,18 +71,22 @@ export function RepointForm({
   }
 
   return (
-    <section id="repoint" aria-labelledby="repoint-heading" className="min-w-0 max-w-[720px]">
+    <section id="repoint" aria-labelledby="repoint-heading" className="min-w-0">
       <Card className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="repoint-heading" className="text-[20px]/[24px] font-[450] tracking-[-0.015em]">
+            <h2 id="repoint-heading" className="text-xl/[28px] font-semibold tracking-[-0.015em] text-ink">
               Repoint target
             </h2>
-            <p className="mt-1 max-w-[60ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-              The short URL stays the same. Every future visit goes to the new target.
+            <p className="mt-1 max-w-[64ch] text-sm/[22px] text-muted">
+              The short URL stays the same. Every future visit goes to the new target, and the old version
+              stays in the history.
             </p>
           </div>
-          <p id="repoint-count" className="font-mono text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+          <p
+            id="repoint-count"
+            className="rounded-full border border-border bg-surface-2 px-3 py-1 font-mono text-[13px]/[18px] text-muted"
+          >
             {link.repointsLeft === null
               ? 'Unlimited repoints'
               : `${link.repointsLeft} of ${link.repointLimit} repoints left`}
@@ -107,30 +111,54 @@ export function RepointForm({
           </div>
         )}
 
-        <form id="repoint-form" data-slug={link.slug} onSubmit={(event) => void submit(event)} noValidate className="mt-4 space-y-4">
-          <Field
-            id="repoint-targetUrl"
-            name="targetUrl"
-            label="New target URL"
-            type="url"
-            required
-            maxLength={2048}
-            inputMode="url"
-            autoComplete="url"
-            spellCheck={false}
-            placeholder="https://example.com/new-demo"
-            value={targetUrl}
-            onChange={(event) => setTargetUrl(event.target.value)}
-            disabled={link.repointDisabled}
-            errorId="repoint-target-error"
-            hint={
-              link.expired
-                ? link.repointDisabledReason
-                : link.limitReached
-                  ? 'The free repoint limit is reached. Upgrading is not available yet.'
-                  : 'http(s) URL, up to 2048 characters. It is checked before the swap.'
-            }
-          />
+        <form
+          id="repoint-form"
+          data-slug={link.slug}
+          onSubmit={(event) => void submit(event)}
+          noValidate
+          className="mt-4 space-y-4"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="min-w-0 flex-1">
+              <Field
+                id="repoint-targetUrl"
+                name="targetUrl"
+                label="New target URL"
+                type="url"
+                required
+                maxLength={2048}
+                inputMode="url"
+                autoComplete="url"
+                spellCheck={false}
+                placeholder="https://youtu.be/new-demo"
+                value={targetUrl}
+                onChange={(event) => setTargetUrl(event.target.value)}
+                disabled={link.repointDisabled}
+                errorId="repoint-target-error"
+                className="font-mono"
+                hint={
+                  link.expired
+                    ? link.repointDisabledReason
+                    : link.limitReached
+                      ? 'The free repoint limit is reached. Upgrading is not available yet.'
+                      : 'http(s) URL, up to 2048 characters. It is checked before the swap.'
+                }
+              />
+            </div>
+            <div className="shrink-0 sm:pt-[26px]">
+              <Button
+                id="repoint-submit"
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={link.repointDisabled || pending || (warning !== null && !confirmWarning)}
+                aria-busy={pending}
+                className="w-full sm:w-auto"
+              >
+                {submitLabel}
+              </Button>
+            </div>
+          </div>
 
           {warning && (
             <div id="health-warning" role="alert">
@@ -140,14 +168,14 @@ export function RepointForm({
                   <span id="health-warning-status" className="font-mono">{warning.status}</span>{' '}
                   <span id="health-warning-detail">{warning.detail}</span>
                 </p>
-                <label className="mt-3 flex items-start gap-2 text-[14px]/[20px]" htmlFor="confirm-warning">
+                <label className="mt-3 flex items-start gap-2 text-sm/[22px] text-ink" htmlFor="confirm-warning">
                   <input
                     id="confirm-warning"
                     name="confirmWarning"
                     type="checkbox"
                     checked={confirmWarning}
                     onChange={(event) => setConfirmWarning(event.target.checked)}
-                    className="mt-0.5 size-4 rounded border-neutral-900/32 accent-[var(--rb-accent)] dark:border-neutral-100/32"
+                    className="mt-1 size-4 shrink-0 rounded accent-[var(--rb-accent)]"
                   />
                   <span>I understand the target may be unreachable and want to repoint anyway.</span>
                 </label>
@@ -161,21 +189,13 @@ export function RepointForm({
             </div>
           )}
 
-          <p id="repoint-loading" role="status" className={pending ? 'text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66' : 'hidden'}>
+          <p
+            id="repoint-loading"
+            role="status"
+            className={pending ? 'text-[13px]/[18px] text-muted' : 'hidden'}
+          >
             {warning ? 'Repointing…' : 'Checking the new target…'}
           </p>
-
-          <Button
-            id="repoint-submit"
-            type="submit"
-            variant="primary"
-            size="lg"
-            disabled={link.repointDisabled || pending || (warning !== null && !confirmWarning)}
-            aria-busy={pending}
-            className="w-full sm:w-auto"
-          >
-            {submitLabel}
-          </Button>
         </form>
       </Card>
     </section>

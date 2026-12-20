@@ -20,11 +20,11 @@ let d = [0.22, 1, 0.36, 1],
 function M() {
   return (0, r.jsxs)("div", {
     className:
-      "mx-auto w-full max-w-[760px] overflow-hidden rounded-[18px] border border-neutral-900/10 bg-white text-left shadow-[0_24px_60px_-30px_rgb(0_0_0/0.25)] dark:border-neutral-100/14 dark:bg-neutral-900",
+      "mx-auto w-full max-w-[760px] overflow-hidden rounded-card border border-border bg-surface text-left shadow-[0_24px_60px_-34px_rgb(23_23_23/0.28)]",
     children: [
       (0, r.jsxs)("div", {
         className:
-          "flex flex-wrap items-center justify-between gap-2 border-b border-neutral-900/8 px-5 py-4 dark:border-neutral-100/8",
+          "flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4",
         children: [
           (0, r.jsxs)("div", {
             className: "flex min-w-0 items-center gap-2.5",
@@ -32,7 +32,7 @@ function M() {
               (0, r.jsx)("span", {
                 "aria-hidden": "true",
                 className:
-                  "flex size-8 shrink-0 items-center justify-center rounded-[var(--rb-r-sm,6px)] bg-[var(--rb-accent,oklch(20.5%_0_0))] text-[14px]/[16px] font-[450] text-[var(--rb-accent-fg,oklch(100%_0_0))] dark:bg-[var(--rb-accent,oklch(100%_0_0))] dark:text-[var(--rb-accent-fg,oklch(20.5%_0_0))]",
+                  "flex size-8 shrink-0 items-center justify-center rounded-control bg-accent text-sm font-semibold text-accent-ink",
                 children: "R",
               }),
               (0, r.jsx)("span", {
@@ -43,7 +43,7 @@ function M() {
           }),
           (0, r.jsxs)("span", {
             className:
-              "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-[oklch(60%_0.14_150)]/40 px-2 text-[12px]/[16px] font-[450] text-[oklch(45%_0.12_150)] dark:text-[oklch(78%_0.12_150)]",
+              "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 text-[12px]/[16px] font-medium text-success",
             children: [
               (0, r.jsx)(s.A, { className: "h-3 w-3", strokeWidth: 2.5 }),
               "v3 live",
@@ -55,7 +55,7 @@ function M() {
         className: "px-5 py-4",
         children: [
           (0, r.jsx)("p", {
-            className: "text-[12px]/[16px] text-neutral-900/66 dark:text-neutral-100/66",
+            className: "text-[12px]/[16px] text-muted",
             children: "Current target",
           }),
           (0, r.jsx)("p", {
@@ -65,17 +65,17 @@ function M() {
         ],
       }),
       (0, r.jsx)("ul", {
-        className: "border-t border-neutral-900/8 dark:border-neutral-100/8",
+        className: "border-t border-border",
         children: V.map((e) =>
           (0, r.jsxs)(
             "li",
             {
               className:
-                "flex min-w-0 items-center gap-3 border-b border-neutral-900/8 px-5 py-3 last:border-b-0 dark:border-neutral-100/8",
+                "flex min-w-0 items-center gap-3 border-b border-border px-5 py-3 last:border-b-0",
               children: [
                 (0, r.jsxs)("span", {
                   className:
-                    "inline-flex h-5 w-8 shrink-0 items-center justify-center rounded-full border border-neutral-900/16 font-mono text-[12px]/[16px] tabular-nums dark:border-neutral-100/16",
+                    "inline-flex h-5 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 font-mono text-[12px]/[16px] tabular-nums text-muted",
                   children: ["v", e.version],
                 }),
                 (0, r.jsxs)("span", {
@@ -86,7 +86,7 @@ function M() {
                       children: e.target,
                     }),
                     (0, r.jsx)("span", {
-                      className: "block text-[12px]/[16px] text-neutral-900/66 dark:text-neutral-100/66",
+                      className: "block text-[12px]/[16px] text-muted",
                       children: e.when,
                     }),
                   ],
@@ -96,15 +96,15 @@ function M() {
                   children: [
                     (0, r.jsx)("span", {
                       "aria-hidden": "true",
-                      className: "flex h-2 w-16 items-center rounded-full bg-neutral-900/8 dark:bg-neutral-100/8",
+                      className: "flex h-2 w-16 items-center rounded-full bg-border",
                       children: (0, r.jsx)("span", {
                         className:
-                          "h-full rounded-full bg-[var(--rb-accent,oklch(20.5%_0_0))] dark:bg-[var(--rb-accent,oklch(100%_0_0))]",
+                          "h-full rounded-full bg-accent",
                         style: { width: `${Math.round((e.clicks / MAX) * 100)}%` },
                       }),
                     }),
                     (0, r.jsx)("span", {
-                      className: "w-6 text-right font-mono text-[12px]/[16px] tabular-nums",
+                      className: "w-6 text-right font-mono text-[12px]/[16px] tabular-nums text-ink",
                       children: e.clicks,
                     }),
                   ],
@@ -127,10 +127,10 @@ function p() {
     });
   return (0, r.jsxs)("section", {
     "aria-labelledby": "repoint-hero-heading",
-    className: "relative flex w-full flex-col overflow-hidden bg-white dark:bg-neutral-950",
+    className: "relative flex w-full flex-col overflow-hidden bg-bg",
     children: [
       (0, r.jsx)("div", {
-        className: "relative z-10 mx-auto w-full max-w-[1400px] px-4 pt-16 sm:px-6 sm:pt-20 lg:px-8",
+        className: "relative z-10 mx-auto w-full max-w-[1120px] px-4 pt-14 sm:px-6 sm:pt-16 lg:px-8",
         children: (0, r.jsxs)("div", {
           className: "mx-auto flex max-w-3xl flex-col items-center text-center",
           children: [
@@ -138,13 +138,13 @@ function p() {
               ...t(0),
               id: "repoint-hero-heading",
               className:
-                "text-balance text-4xl font-medium leading-[1.04] tracking-tight text-neutral-950 sm:text-5xl lg:text-6xl dark:text-white",
+                "text-balance text-4xl font-semibold leading-[1.04] tracking-tight text-ink sm:text-5xl lg:text-6xl",
               children: "One stable link. Whatever target is current.",
             }),
             (0, r.jsx)(n.P.p, {
               ...t(1),
               className:
-                "mt-6 max-w-xl text-pretty text-base leading-relaxed text-neutral-600 sm:text-lg dark:text-neutral-400",
+                "mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted sm:text-lg",
               children:
                 "Share a submission URL once, then repoint it when the demo, deck or recording changes. Every target is an immutable version, so you can tell what was live when someone clicked.",
             }),
@@ -155,13 +155,13 @@ function p() {
                 (0, r.jsx)("a", {
                   href: "/login",
                   className:
-                    "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-medium text-white transition duration-200 hover:bg-neutral-800 active:scale-[0.98] active:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:w-auto dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 dark:active:bg-neutral-300 dark:focus-visible:ring-white dark:focus-visible:ring-offset-neutral-950",
+                    "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-accent px-5 text-sm font-medium text-accent-ink transition-colors duration-150 ease-out hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98] sm:w-auto",
                   children: "Sign in with GitHub",
                 }),
                 (0, r.jsxs)("a", {
                   href: "/docs",
                   className:
-                    "group inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-5 text-sm font-medium text-neutral-950 transition duration-200 hover:border-neutral-300 hover:bg-neutral-50 active:scale-[0.98] active:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 sm:w-auto dark:border-neutral-800 dark:bg-neutral-950 dark:text-white dark:hover:border-neutral-700 dark:hover:bg-neutral-900 dark:active:bg-neutral-800 dark:focus-visible:ring-white dark:focus-visible:ring-offset-neutral-950",
+                    "group inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-surface px-5 text-sm font-medium text-ink transition-colors duration-150 ease-out hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98] sm:w-auto",
                   children: [
                     "Read the docs",
                     (0, r.jsx)(o.A, {
@@ -179,7 +179,7 @@ function p() {
         initial: { opacity: 0, y: 24 * !e },
         animate: { opacity: 1, y: 0 },
         transition: { duration: 0.9 * !e, ease: d, delay: 0.2 * !e },
-        className: "relative z-10 mx-auto mt-12 w-full max-w-[1400px] px-4 pb-20 sm:px-6 lg:px-8",
+        className: "relative z-10 mx-auto mt-12 w-full max-w-[1120px] px-4 pb-14 sm:px-6 sm:pb-16 lg:px-8",
         children: (0, r.jsx)(M, {}),
       }),
     ],

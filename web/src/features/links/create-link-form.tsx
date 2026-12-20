@@ -77,36 +77,41 @@ export function CreateLinkForm({ onCreated }: { onCreated(): void }) {
   }
 
   return (
-    <section id="create-link" aria-labelledby="create-heading" className="min-w-0 max-w-[720px]">
+    <section id="create-link" aria-labelledby="create-heading" className="min-w-0 scroll-mt-6">
       <Card className="p-5 sm:p-6">
-        <h2 id="create-heading" className="text-[20px]/[24px] font-[450] tracking-[-0.015em]">
-          Create a link
-        </h2>
-        <p className="mt-1 max-w-[60ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-          Pick a slug you can say out loud; the target can change later.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="create-heading" className="text-xl/[28px] font-semibold tracking-[-0.015em] text-ink">
+              Create a link
+            </h2>
+            <p className="mt-1 max-w-[64ch] text-sm/[22px] text-muted">
+              Pick a slug you can say out loud; the target can change later without changing the short URL.
+            </p>
+          </div>
+        </div>
 
         <form id="create-link-form" onSubmit={(event) => void submit(event)} noValidate className="mt-5 space-y-4">
           <input type="hidden" name="_csrf" value={me?.csrfToken ?? ''} />
-          <Field
-            id="slug"
-            name="slug"
-            label="Slug"
-            optional
-            value={slug}
-            onChange={(event) => {
-              setSlug(event.target.value);
-              setFieldErrors((current) => ({ ...current, slug: undefined }));
-            }}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="acme-demo"
-            hint="3-40 characters: a-z, 0-9 and hyphens. Leave blank for a random 8-character slug."
-            error={fieldErrors.slug ? errorNode(fieldErrors.slug) : undefined}
-            errorId="slug-error"
-          />
+          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,1fr)_auto] lg:items-start">
+            <Field
+              id="slug"
+              name="slug"
+              label="Slug"
+              optional
+              value={slug}
+              onChange={(event) => {
+                setSlug(event.target.value);
+                setFieldErrors((current) => ({ ...current, slug: undefined }));
+              }}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="acme-demo"
+              hint="3-40 characters: a-z, 0-9 and hyphens. Blank picks a random 8-character slug."
+              error={fieldErrors.slug ? errorNode(fieldErrors.slug) : undefined}
+              errorId="slug-error"
+              className="font-mono"
+            />
 
-          <div className="grid gap-4 sm:grid-cols-2">
             <Field
               id="targetUrl"
               name="targetUrl"
@@ -117,15 +122,16 @@ export function CreateLinkForm({ onCreated }: { onCreated(): void }) {
               inputMode="url"
               autoComplete="url"
               spellCheck={false}
-              placeholder="https://example.com/demo"
+              placeholder="https://youtu.be/current-demo"
               value={targetUrl}
               onChange={(event) => {
                 setTargetUrl(event.target.value);
                 setFieldErrors((current) => ({ ...current, targetUrl: undefined }));
               }}
-              hint="http(s) URL, up to 2048 characters."
+              hint="http(s) URL, up to 2048 characters. It is health-checked on save."
               error={fieldErrors.targetUrl ? errorNode(fieldErrors.targetUrl) : undefined}
               errorId="target-error"
+              className="font-mono"
             />
 
             <Field
@@ -141,10 +147,24 @@ export function CreateLinkForm({ onCreated }: { onCreated(): void }) {
                 setExpiresAt(event.target.value);
                 setFieldErrors((current) => ({ ...current, expiresAt: undefined }));
               }}
-              hint="Leave blank for a link that never expires. Times are UTC and must be in the future."
+              hint="Leave blank for no expiry. Times are UTC and must be in the future."
               error={fieldErrors.expiresAt ? errorNode(fieldErrors.expiresAt) : undefined}
               errorId="expires-error"
             />
+
+            <div className="min-w-0 lg:pt-[26px]">
+              <Button
+                id="create-submit"
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={pending}
+                aria-busy={pending}
+                className="w-full lg:w-auto lg:px-5"
+              >
+                {pending ? 'Creating…' : 'Create link'}
+              </Button>
+            </div>
           </div>
 
           {formError && (
@@ -152,18 +172,6 @@ export function CreateLinkForm({ onCreated }: { onCreated(): void }) {
               {formError}
             </Alert>
           )}
-
-          <Button
-            id="create-submit"
-            type="submit"
-            variant="primary"
-            size="lg"
-            disabled={pending}
-            aria-busy={pending}
-            className="w-full sm:w-auto"
-          >
-            {pending ? 'Creating…' : 'Create link'}
-          </Button>
         </form>
       </Card>
     </section>

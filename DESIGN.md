@@ -124,6 +124,9 @@ Color is never the only signal: every state also carries an icon or a label.
 - **Data:** `JetBrains Mono`, fallback `ui-monospace, "Cascadia Code", Consolas, monospace`.
   Used for slugs, URLs, target versions (`v2`), visitor hashes, timestamps,
   status codes and the raw-hit table.
+- Both families are self-hosted as variable woff2 files in `public/fonts/`
+  (served from `/static/fonts/`, keeping the CSP `font-src 'self'`), and both
+  stylesheets declare them with `@font-face`.
 
 Base size is `16px`. The scale is `14 / 16 / 20 / 24 / 32`:
 
@@ -218,10 +221,15 @@ tokens above (see `docs/UI_LIBRARY.md`).
 Two HTML worlds share this contract:
 
 - **The SPA** (`web/`) owns the app and public pages: `/`, `/login`, `/docs`,
-  `/dashboard`, `/links/:slug`, `/account/sessions`. Its shell is
-  `web/src/components/app-shell.tsx` (brand, primary nav, theme toggle,
-  account menu, footer); pages live in `web/src/pages/` and
-  `web/src/features/`.
+  `/dashboard`, `/links/:slug`, `/account/sessions`. Its shell is the vendored
+  techa-ui `AppShell1` (`web/src/components/techa/app-ui/app-shell/AppShell1.js`):
+  brand, primary nav using React Router links, section-context header, theme
+  toggle, account menu and the privacy footer. It fills the viewport
+  (`h-dvh`), with the sidebar fixed on desktop and the page content in its own
+  scroll region. Pages live in `web/src/pages/` and `web/src/features/`.
+- **`/login` is standalone**, outside the app shell: a centered auth card on
+  the page background with its own brand header, theme toggle and footer, so
+  signed-out visitors never see the workspace sidebar.
 - **The server-rendered shell** (`src/dashboard/layout.ejs` + `components/`)
   remains only for pages on the redirect path - unknown slug (404), removed or
   expired link (410) - and the generic error page, so those stay fast and
@@ -231,28 +239,30 @@ The ASCII map below describes the SPA's information architecture.
 
 ```
 +---------------+----------------------------------------------+
-| Repoint       |  header: menu (mobile)          theme        |
-| Link service  +----------------------------------------------+
+| Repoint       |  header: Repoint / section         theme     |
+| Stable links  +----------------------------------------------+
 |               |  main#main                                   |
-| Dashboard     |    /login      -> GitHub sign-in card         |
-| Sessions      |    /dashboard  -> your links, create form     |
-| Docs          |    /links/:slug -> summary, repoint, evidence |
-| Home          |    /account/sessions -> live sessions        |
-|               |    /docs       -> design reference           |
+| Workspace     |    /dashboard  -> your links, create form     |
+|  Dashboard    |    /links/:slug -> summary, repoint, evidence |
+|  Sessions     |    /account/sessions -> live sessions        |
+|  Docs         |    /docs       -> design reference           |
+|  Home         |                                              |
 | [ account ]   |                                              |
 +---------------+----------------------------------------------+
 | privacy statement                              self-hosted     |
 +--------------------------------------------------------------+
 ```
 
-The marketing page `/` sits outside this shell and owns its own header and
-footer (techa-ui blocks).
+`/login` (and `/auth/github` failure states) sit outside the shell as a
+standalone centered sign-in card; the marketing page `/` also owns its own
+header and footer (techa-ui blocks).
 
-- Sidebar: brand `Repoint`, primary nav `Dashboard`, `Sessions`, `Docs`,
-  `Home`, and the account menu at the bottom.
+- Sidebar: brand `Repoint`, a `Workspace` nav group with `Dashboard`,
+  `Sessions`, `Docs`, `Home`, and the account menu at the bottom.
 - Below `lg` (1024px) the sidebar collapses behind the header's menu button,
-  which opens the navigation overlay.
-- Header: navigation button (mobile), brand, theme toggle.
+  which opens the navigation overlay; following a link closes the overlay.
+- Header: navigation button (mobile), brand (mobile), current section
+  (`Repoint / <section>` on desktop), theme toggle.
 - Link creation lives on Dashboard; per-link evidence lives on `/links/:slug`.
 - `/links/:slug` is owner-only: the summary (short URL, current target, health,
   repoints left, expiry badge), the repoint form and the target history. A

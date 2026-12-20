@@ -3,6 +3,7 @@
 import { iconMap } from "../shared/icons.js";
 import * as t from "react/jsx-runtime";
 import * as n from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { HugeiconsIcon } from "../shared/HugeiconsIcon.js";
 import { useSession } from "../../../../lib/session";
 import { mutationHeaders } from "../../../../api/client";
@@ -60,8 +61,9 @@ let y = "text-neutral-900 dark:text-neutral-100",
     "relative flex min-w-0 flex-col overflow-hidden rounded-[var(--rb-r-lg,10px)] border border-neutral-900/10 dark:border-neutral-100/14 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100",
   P =
     "transition-opacity duration-[160ms] ease-[cubic-bezier(0.2,0,0,1)] starting:opacity-0 motion-reduce:transition-none",
+  HEADER_TITLE = "hidden min-w-0 flex-1 items-center gap-2 lg:flex",
   W =
-    "border-r border-neutral-900/8 bg-white dark:border-neutral-100/8 dark:bg-neutral-900",
+    "border-r border-border bg-surface text-ink",
   F =
     "flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-[var(--rb-r-sm,6px)] px-2 text-left text-[14px]/[16px] font-[450] text-neutral-900/80 transition-[background-color,color] duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)] [&_svg]:shrink-0 hover:bg-neutral-900/5 hover:text-neutral-900 aria-[current=page]:bg-neutral-900/9 aria-[current=page]:text-neutral-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rb-accent,oklch(20.5%_0_0))] dark:focus-visible:outline-[var(--rb-accent,oklch(100%_0_0))] dark:text-neutral-100/80 dark:hover:bg-neutral-100/5 dark:hover:text-neutral-100 dark:aria-[current=page]:bg-neutral-100/9 dark:aria-[current=page]:text-neutral-100",
   O =
@@ -327,12 +329,12 @@ function X({ onClose: e }) {
     (0, t.jsxs)(t.Fragment, {
       children: [
         (0, t.jsxs)("div", {
-          className: "flex h-14 shrink-0 items-center gap-2.5 pl-3 pr-2",
+          className: "flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-3",
           children: [
             (0, t.jsx)("span", {
               "aria-hidden": "true",
               className: j(
-                "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--rb-r-sm,6px)] bg-[var(--rb-accent,oklch(20.5%_0_0))] text-[var(--rb-accent-fg,oklch(100%_0_0))] select-none dark:bg-[var(--rb-accent,oklch(100%_0_0))] dark:text-[var(--rb-accent-fg,oklch(20.5%_0_0))]",
+                "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--rb-r-sm,8px)] bg-accent text-accent-ink select-none",
                 "size-8",
                 z,
               ),
@@ -347,7 +349,7 @@ function X({ onClose: e }) {
                 }),
                 (0, t.jsx)("p", {
                   className: j(D, S, "truncate"),
-                  children: "Link service",
+                  children: "Stable links",
                 }),
               ],
             }),
@@ -388,14 +390,15 @@ function X({ onClose: e }) {
               children: [
                 (0, t.jsxs)("div", {
                   children: [
-                    (0, t.jsx)("p", { className: O, children: "Repoint" }),
+                    (0, t.jsx)("p", { className: O, children: "Workspace" }),
                     (0, t.jsxs)("ul", {
                       className: "space-y-0.5",
                       children: [
                         (0, t.jsx)("li", {
-                          children: (0, t.jsxs)("a", {
-                            href: "/dashboard",
-                            "aria-current": window.location.pathname === "/dashboard" ? "page" : void 0,
+                          children: (0, t.jsxs)(NavLink, {
+                            to: "/dashboard",
+                            end: !0,
+                            onClick: e,
                             className: F,
                             children: [
                               (0, t.jsx)(s.n, { icon: p.A, size: 16, strokeWidth: 1.8, "aria-hidden": "true" }),
@@ -404,9 +407,9 @@ function X({ onClose: e }) {
                           }),
                         }),
                         (0, t.jsx)("li", {
-                          children: (0, t.jsxs)("a", {
-                            href: "/account/sessions",
-                            "aria-current": window.location.pathname === "/account/sessions" ? "page" : void 0,
+                          children: (0, t.jsxs)(NavLink, {
+                            to: "/account/sessions",
+                            onClick: e,
                             className: F,
                             children: [
                               (0, t.jsx)(s.n, { icon: f.A, size: 16, strokeWidth: 1.8, "aria-hidden": "true" }),
@@ -415,9 +418,9 @@ function X({ onClose: e }) {
                           }),
                         }),
                         (0, t.jsx)("li", {
-                          children: (0, t.jsxs)("a", {
-                            href: "/docs",
-                            "aria-current": window.location.pathname === "/docs" ? "page" : void 0,
+                          children: (0, t.jsxs)(NavLink, {
+                            to: "/docs",
+                            onClick: e,
                             className: F,
                             children: [
                               (0, t.jsx)(s.n, { icon: k.A, size: 16, strokeWidth: 1.8, "aria-hidden": "true" }),
@@ -426,8 +429,10 @@ function X({ onClose: e }) {
                           }),
                         }),
                         (0, t.jsx)("li", {
-                          children: (0, t.jsxs)("a", {
-                            href: "/",
+                          children: (0, t.jsxs)(NavLink, {
+                            to: "/",
+                            end: !0,
+                            onClick: e,
                             className: F,
                             children: [
                               (0, t.jsx)(s.n, { icon: b.A, size: 16, strokeWidth: 1.8, "aria-hidden": "true" }),
@@ -436,6 +441,16 @@ function X({ onClose: e }) {
                           }),
                         }),
                       ],
+                    }),
+                    (0, t.jsx)("div", {
+                      className: "mx-2 mt-4 rounded-[var(--rb-r-sm,8px)] border border-border bg-bg px-3 py-2.5",
+                      children: (0, t.jsxs)("p", {
+                        className: "text-[13px]/[18px] text-muted",
+                        children: [
+                          (0, t.jsx)("span", { className: "block font-medium text-ink", children: "Evidence, not guesses" }),
+                          "Every hit is logged against the version that was live, with bots labeled and raw rows kept.",
+                        ],
+                      }),
                     }),
                   ],
                 }),
@@ -525,22 +540,42 @@ function X({ onClose: e }) {
                 ),
                 children: [
                   (0, t.jsx)(
-                    "a",
+                    NavLink,
                     {
-                      href: "/account/sessions",
+                      to: "/dashboard",
                       role: "menuitem",
-                      onClick: () => I(!0),
+                      onClick: () => {
+                        I(!0);
+                        e && e();
+                      },
+                      className: MENU,
+                      children: "Dashboard",
+                    },
+                    "Dashboard",
+                  ),
+                  (0, t.jsx)(
+                    NavLink,
+                    {
+                      to: "/account/sessions",
+                      role: "menuitem",
+                      onClick: () => {
+                        I(!0);
+                        e && e();
+                      },
                       className: MENU,
                       children: "Sessions",
                     },
                     "Sessions",
                   ),
                   (0, t.jsx)(
-                    "a",
+                    NavLink,
                     {
-                      href: "/docs",
+                      to: "/docs",
                       role: "menuitem",
-                      onClick: () => I(!0),
+                      onClick: () => {
+                        I(!0);
+                        e && e();
+                      },
                       className: MENU,
                       children: "Docs",
                     },
@@ -557,7 +592,7 @@ function X({ onClose: e }) {
                               method: "POST",
                               headers: mutationHeaders(),
                             });
-                            window.location.href = "/";
+                            window.location.assign("/");
                           },
                           className: MENU,
                           children: "Sign out",
@@ -608,6 +643,24 @@ function TH() {
     }),
   });
 }
+/** Current section label in the desktop header, kept in step with the router. */
+function HeaderTitle() {
+  let { pathname } = useLocation();
+  let label = "Dashboard";
+  if (pathname === "/") label = "Home";
+  else if (pathname.startsWith("/links/")) label = "Link detail";
+  else if (pathname.startsWith("/account/sessions")) label = "Sessions";
+  else if (pathname === "/docs") label = "Docs";
+  else if (pathname === "/login") label = "Sign in";
+  return (0, t.jsxs)("div", {
+    className: HEADER_TITLE,
+    children: [
+      (0, t.jsx)("span", { className: "text-sm font-medium text-ink", children: "Repoint" }),
+      (0, t.jsx)("span", { "aria-hidden": "true", className: "text-muted", children: "/" }),
+      (0, t.jsx)("span", { className: "truncate text-sm text-muted", children: label }),
+    ],
+  });
+}
 function Y({ children: kid }) {
   let [e, r] = (0, n.useState)(!1),
     [a, l] = (0, n.useState)(!1),
@@ -615,6 +668,10 @@ function Y({ children: kid }) {
     d = (0, n.useRef)(!1),
     u = (0, n.useRef)(null),
     x = (0, n.useRef)(null);
+  let currentPath = useLocation().pathname;
+  (0, n.useEffect)(() => {
+    i.current?.scrollTo?.({ top: 0 });
+  }, [currentPath]);
   ((0, n.useEffect)(() => {
       if (!e) return;
       let a = x.current,
@@ -655,25 +712,18 @@ function Y({ children: kid }) {
     (r(!1), l(!1), u.current?.focus({ preventScroll: !0 }));
   };
   return (0, t.jsxs)("div", {
-    className: j(
-      "bg-white dark:bg-neutral-950",
-      y,
-      "relative flex h-full min-h-[720px] w-full overflow-hidden",
-    ),
+    className: j("bg-bg text-ink", "relative flex h-dvh w-full overflow-hidden"),
     children: [
       (0, t.jsx)("aside", {
         className: j(W, "hidden w-64 shrink-0 flex-col lg:flex"),
         children: (0, t.jsx)(X, {}),
       }),
       (0, t.jsxs)("div", {
-        className: j(
-          "bg-neutral-50 dark:bg-neutral-950",
-          "flex min-w-0 flex-1 flex-col",
-        ),
+        className: j("bg-bg", "flex min-w-0 flex-1 flex-col"),
         children: [
           (0, t.jsxs)("header", {
             className: j(
-              "border-b border-neutral-900/8 bg-white dark:border-neutral-100/8 dark:bg-neutral-900",
+              "border-b border-border bg-surface",
               "flex h-14 shrink-0 items-center gap-3 px-4 sm:px-6",
             ),
             children: [
@@ -693,18 +743,49 @@ function Y({ children: kid }) {
                   "aria-hidden": "true",
                 }),
               }),
-              (0, t.jsx)("span", {
-                className: j(z, "min-w-0 flex-1 truncate lg:hidden"),
-                children: "Repoint",
+              (0, t.jsxs)("span", {
+                className: "flex min-w-0 flex-1 items-center gap-2 lg:hidden",
+                children: [
+                  (0, t.jsx)("span", {
+                    "aria-hidden": "true",
+                    className:
+                      "flex size-7 shrink-0 items-center justify-center rounded-[var(--rb-r-sm,8px)] bg-accent text-[13px] font-medium text-accent-ink",
+                    children: "R",
+                  }),
+                  (0, t.jsx)("span", {
+                    className: j(z, "truncate"),
+                    children: "Repoint",
+                  }),
+                ],
               }),
-              (0, t.jsx)(TH, {}),
+              (0, t.jsx)(HeaderTitle, {}),
+              (0, t.jsx)("div", {
+                className: "flex shrink-0 items-center gap-1",
+                children: (0, t.jsx)(TH, {}),
+              }),
             ],
           }),
           (0, t.jsx)("main", {
             ref: i,
             onScroll: o,
+            id: "main",
             className: "min-h-0 flex-1 overflow-y-auto",
             children: kid,
+          }),
+          (0, t.jsxs)("footer", {
+            className:
+              "flex shrink-0 items-center justify-between gap-x-4 border-t border-border bg-surface px-4 py-2 text-[12px]/[16px] text-muted sm:px-6",
+            children: [
+              (0, t.jsx)("p", {
+                className: "min-w-0 truncate",
+                children:
+                  "Privacy: no raw IP addresses stored; visitor hashes rotate daily.",
+              }),
+              (0, t.jsx)("p", {
+                className: "hidden shrink-0 font-mono text-[12px]/[16px] sm:block",
+                children: "self-hosted / SQLite",
+              }),
+            ],
           }),
         ],
       }),

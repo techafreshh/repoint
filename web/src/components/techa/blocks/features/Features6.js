@@ -37,7 +37,7 @@ function p() {
   let e = (0, s.I)();
   return (0, i.jsx)("section", {
     className:
-      "relative flex min-h-[var(--rb-section-min-h,100vh)] w-full items-start overflow-hidden bg-white px-4 py-24 sm:px-6 sm:py-28 lg:px-8 lg:py-32 dark:bg-neutral-950",
+      "relative flex w-full items-start overflow-hidden bg-bg px-4 py-16 sm:px-6 sm:py-20 lg:px-8",
     children: (0, i.jsxs)("div", {
       className: "mx-auto w-full max-w-[1400px]",
       children: [
@@ -47,7 +47,7 @@ function p() {
           viewport: { once: !0, margin: "-80px" },
           transition: { duration: 0.6, ease: m },
           className:
-            "max-w-2xl text-balance text-3xl font-medium leading-[1.08] tracking-tight text-neutral-950 sm:text-4xl lg:text-5xl dark:text-white",
+            "max-w-2xl text-balance text-3xl font-semibold leading-[1.08] tracking-tight text-ink sm:text-4xl lg:text-[44px]",
           children: "Built for the way a submission actually changes",
         }),
         (0, i.jsx)("div", {
@@ -62,60 +62,28 @@ function p() {
   });
 }
 function g({ vehicle: e, index: t, Icon: a }) {
-  let [l, o] = (0, r.useState)(!1),
-    c = (0, s.I)(),
-    d = e.desc.split(" ");
-  return (0, i.jsxs)(n.P.a, {
-    href: "#",
-    initial: { opacity: 0, y: 16 * !c },
+  let c = (0, s.I)();
+  return (0, i.jsxs)(n.P.div, {
+    initial: { opacity: 0, y: 12 * !c },
     whileInView: { opacity: 1, y: 0 },
-    viewport: { once: !0, margin: "-80px" },
-    transition: { duration: 0.6, ease: m, delay: 0.06 * Math.min(t, 6) },
-    onMouseEnter: () => o(!0),
-    onMouseLeave: () => o(!1),
-    onFocus: () => o(!0),
-    onBlur: () => o(!1),
+    viewport: { once: !0, margin: "-60px" },
+    transition: { duration: 0.45, ease: m, delay: 0.05 * Math.min(t, 6) },
     className:
-      "group relative flex cursor-pointer flex-col rounded-[20px] bg-neutral-100 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:bg-neutral-900 dark:focus-visible:ring-white dark:focus-visible:ring-offset-neutral-950",
+      "group flex min-w-0 flex-col rounded-card border border-border bg-surface p-5 sm:p-6",
     children: [
-      (0, i.jsxs)("div", {
+      (0, i.jsx)("span", {
         className:
-          "relative aspect-square overflow-hidden rounded-[12px] bg-white dark:bg-neutral-950",
-        children: [
-          (0, i.jsxs)("div", {
-            className: "relative flex h-full flex-col p-4",
-            children: [
-              (0, i.jsx)(a, {
-                className: "h-5 w-5 text-neutral-950 dark:text-white",
-                strokeWidth: 1.75,
-              }),
-              (0, i.jsx)("p", {
-                className:
-                  "mt-3 max-w-[240px] text-pretty text-sm leading-relaxed text-neutral-600 dark:text-neutral-400",
-                children: e.desc,
-              }),
-            ],
-          }),
-        ],
+          "flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-2 text-accent",
+        children: (0, i.jsx)(a, { className: "h-5 w-5", strokeWidth: 1.75 }),
       }),
-      (0, i.jsxs)("div", {
-        className: "flex items-center justify-between gap-3 px-3 pb-2 pt-4",
-        children: [
-          (0, i.jsx)("span", {
-            className:
-              "text-base font-medium tracking-tight text-neutral-950 sm:text-lg dark:text-white",
-            children: e.title,
-          }),
-          (0, i.jsx)("span", {
-            className:
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-neutral-700 transition-colors duration-300 group-hover:bg-neutral-950 group-hover:text-white group-focus-visible:bg-neutral-950 group-focus-visible:text-white dark:bg-neutral-800 dark:text-neutral-300 dark:group-hover:bg-white dark:group-hover:text-neutral-950 dark:group-focus-visible:bg-white dark:group-focus-visible:text-neutral-950",
-            children: (0, i.jsx)(u.A, {
-              className:
-                "h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5",
-              strokeWidth: 1.75,
-            }),
-          }),
-        ],
+      (0, i.jsx)("h3", {
+        className:
+          "mt-4 text-base font-semibold tracking-[-0.015em] text-ink sm:text-lg",
+        children: e.title,
+      }),
+      (0, i.jsx)("p", {
+        className: "mt-2 text-sm leading-relaxed text-muted",
+        children: e.desc,
       }),
     ],
   });

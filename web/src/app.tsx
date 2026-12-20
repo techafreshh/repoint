@@ -8,7 +8,7 @@ import { LoginPage } from './pages/login';
 import { PlaceholderPage } from './pages/placeholder';
 import { SessionsPage } from './pages/sessions';
 
-/** App pages use the vendored techa-ui AppShell; the marketing page owns its own. */
+/** App pages use the vendored techa-ui AppShell; home and login own their layouts. */
 function ShellLayout() {
   return (
     <AppShell>
@@ -21,11 +21,11 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+      {/* Sign-in failures keep their real status at these URLs; the document explains them. */}
+      <Route path="/auth/github" element={<LoginPage />} />
+      <Route path="/auth/github/callback" element={<LoginPage />} />
       <Route element={<ShellLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        {/* Sign-in failures keep their real status at these URLs; the document explains them. */}
-        <Route path="/auth/github" element={<LoginPage />} />
-        <Route path="/auth/github/callback" element={<LoginPage />} />
         <Route path="/docs" element={<DocsPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/links/:slug" element={<LinkDetailPage />} />

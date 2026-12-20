@@ -48,7 +48,7 @@ function useQrDownloads(slug: string) {
 }
 
 const CONTROL =
-  'inline-flex h-7 items-center rounded-[var(--rb-r-sm,6px)] border border-neutral-900/12 bg-white px-2 text-[13px]/[16px] font-[450] whitespace-nowrap text-neutral-900 hover:border-neutral-900/32 dark:border-neutral-100/14 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:border-neutral-100/32';
+  'inline-flex h-8 sm:h-7 items-center justify-center gap-1 rounded-control border border-border bg-surface px-2.5 text-[13px]/[16px] font-medium whitespace-nowrap text-muted transition-colors duration-150 ease-out hover:border-border-strong hover:text-ink motion-reduce:transition-none';
 
 export function QrActions({ slug, compact = false }: { slug: string; compact?: boolean }) {
   const { busy, failed, download } = useQrDownloads(slug);
@@ -68,7 +68,7 @@ export function QrActions({ slug, compact = false }: { slug: string; compact?: b
   );
 
   return (
-    <span data-qr-actions className="inline-flex min-w-0 items-center gap-1">
+    <span data-qr-actions className="relative inline-flex min-w-0 items-center gap-1">
       {compact ? (
         // Native disclosure: the stacked card scrolls, so an absolutely
         // positioned menu would be clipped.
@@ -76,7 +76,7 @@ export function QrActions({ slug, compact = false }: { slug: string; compact?: b
           <summary className={`${CONTROL} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
             QR
             <svg
-              className="ml-1 size-4 transition-transform duration-150 ease-out group-open:rotate-180 motion-reduce:transition-none"
+              className="ml-0.5 size-3.5 transition-transform duration-150 ease-out group-open:rotate-180 motion-reduce:transition-none"
               viewBox="0 0 16 16"
               fill="none"
               stroke="currentColor"
@@ -88,7 +88,7 @@ export function QrActions({ slug, compact = false }: { slug: string; compact?: b
           </summary>
           <div
             data-qr-menu-panel
-            className="mt-2 inline-flex w-44 max-w-full flex-col gap-1 rounded-[var(--rb-r-lg,10px)] border border-neutral-900/10 bg-white p-1 dark:border-neutral-100/14 dark:bg-neutral-900"
+            className="mt-2 inline-flex w-44 max-w-full flex-col gap-1 rounded-card border border-border bg-surface p-1 shadow-menu"
           >
             {control('svg')}
             {control('png')}
@@ -104,7 +104,7 @@ export function QrActions({ slug, compact = false }: { slug: string; compact?: b
         <span
           data-qr-toast
           role="status"
-          className="fixed right-4 bottom-4 z-50 rounded-[var(--rb-r-sm,6px)] border border-[oklch(60%_0.236_26)]/40 bg-white px-3 py-2 text-[13px]/[18px] text-[oklch(51%_0.18_26)] shadow-[0_12px_24px_-12px_rgb(0_0_0/0.2)] dark:bg-neutral-900 dark:text-[oklch(76%_0.14_26)]"
+          className="fixed right-4 bottom-4 z-50 rounded-control border border-danger/40 bg-surface px-3 py-2 text-sm text-danger shadow-menu"
         >
           QR failed
         </span>

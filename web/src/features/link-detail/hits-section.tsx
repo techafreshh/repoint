@@ -15,7 +15,7 @@ interface HitsSectionProps {
 
 function Row({ hit }: { hit: RawHitRow }) {
   const cell = 'mt-2 block min-w-0 sm:mt-0 sm:table-cell sm:px-2 sm:py-3';
-  const label = 'text-[13px]/[18px] text-neutral-900/66 sm:hidden dark:text-neutral-100/66';
+  const label = 'text-[13px]/[18px] text-muted sm:hidden';
   return (
     <tr
       data-hit-row
@@ -24,8 +24,8 @@ function Row({ hit }: { hit: RawHitRow }) {
       data-hit-bot={hit.bot ? '1' : '0'}
       data-hit-duplicate={hit.duplicate ? '1' : '0'}
       className={cx(
-        'block min-w-0 border-b border-neutral-900/8 p-4 last:border-b-0 sm:table-row sm:p-0 dark:border-neutral-100/8',
-        hit.bot && 'bg-neutral-900/4 dark:bg-neutral-100/4',
+        'block min-w-0 border-b border-border p-4 last:border-b-0 sm:table-row sm:p-0',
+        hit.bot && 'bg-surface-2/60',
       )}
     >
       <td className={cx('block min-w-0 sm:px-2 sm:py-3', 'sm:table-cell')}>
@@ -57,7 +57,7 @@ function Row({ hit }: { hit: RawHitRow }) {
             <Badge>{hit.bot}</Badge>
           </span>
         ) : (
-          <span className="text-[13px]/[18px] text-neutral-900/66 dark:text-neutral-100/66">Human</span>
+          <span className="text-[13px]/[18px] text-muted">Human</span>
         )}
       </td>
       <td className={cell}>
@@ -71,7 +71,7 @@ function Row({ hit }: { hit: RawHitRow }) {
             <Badge tone="warn">Duplicate</Badge>
           </span>
         ) : (
-          <span className="text-[13px]/[18px] text-neutral-900/66 dark:text-neutral-100/66">-</span>
+          <span className="text-[13px]/[18px] text-muted">-</span>
         )}
       </td>
       <td className={cell}>
@@ -90,14 +90,16 @@ export function HitsSection({ data, filterError, error, loading, onApply, onRese
 
   return (
     <section id="raw-hits" aria-labelledby="raw-hits-heading" aria-busy={loading} className="min-w-0 scroll-mt-20">
-      <details open className="group min-w-0 overflow-hidden rounded-[var(--rb-r-lg,10px)] border border-neutral-900/10 bg-white dark:border-neutral-100/14 dark:bg-neutral-900">
-        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 p-4 select-none hover:bg-neutral-900/3 sm:p-5 dark:hover:bg-neutral-100/3">
-          <h2 id="raw-hits-heading" className="text-[20px]/[24px] font-[450] tracking-[-0.015em]">Raw hits</h2>
-          <span className="text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">Newest first · UTC</span>
+      <details open className="group min-w-0 overflow-hidden rounded-card border border-border bg-surface">
+        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 p-4 select-none hover:bg-surface-2/50 sm:px-6 sm:py-5">
+          <h2 id="raw-hits-heading" className="text-xl/[28px] font-semibold tracking-[-0.015em] text-ink">
+            Raw hits
+          </h2>
+          <span className="text-[13px]/[18px] text-muted">Newest first · UTC</span>
         </summary>
 
-        <div className="border-t border-neutral-900/8 p-4 sm:p-5 dark:border-neutral-100/8">
-          <p className="max-w-[70ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+        <div className="border-t border-border p-4 sm:px-6 sm:py-5">
+          <p className="max-w-[70ch] text-sm/[22px] text-muted">
             Every request that reached the redirect, bots and 30-second repeats included and labeled.
             The export carries the whole log, not just the rows below.
           </p>
@@ -116,30 +118,32 @@ export function HitsSection({ data, filterError, error, loading, onApply, onRese
             )}
           </div>
           {(error || filterError) && (
-            <p id="raw-hits-export-reason" className="mt-1 text-[13px]/[18px] text-neutral-900/66 dark:text-neutral-100/66">
+            <p id="raw-hits-export-reason" className="mt-1.5 text-[13px]/[18px] text-muted">
               Fix the filters or reload the page before exporting.
             </p>
           )}
 
           {barFilters && (
-            <FilterBar
-              idPrefix="raw-hits"
-              submitLabel="Filter hits"
-              filters={barFilters}
-              versions={versions}
-              active={barFilters.active}
-              errorField={filterError?.field ?? null}
-              errorId="raw-hits-filter-error"
-              kindLabels={{ all: 'All', human: 'Humans', bot: 'Bots' }}
-              onApply={onApply}
-              onReset={onReset}
-            />
+            <div className="mt-4 rounded-control border border-border bg-bg p-4">
+              <FilterBar
+                idPrefix="raw-hits"
+                submitLabel="Filter hits"
+                filters={barFilters}
+                versions={versions}
+                active={barFilters.active}
+                errorField={filterError?.field ?? null}
+                errorId="raw-hits-filter-error"
+                kindLabels={{ all: 'All', human: 'Humans', bot: 'Bots' }}
+                onApply={onApply}
+                onReset={onReset}
+              />
+            </div>
           )}
 
           {loading && !data ? (
             <div className="mt-3 space-y-2">
               {[0, 1, 2].map((index) => (
-                <div key={index} className="rounded-[var(--rb-r-sm,6px)] border border-neutral-900/10 p-3 dark:border-neutral-100/14">
+                <div key={index} className="rounded-control border border-border p-3">
                   <Skeleton className="h-3 w-1/3" />
                   <Skeleton className="mt-2 h-3 w-2/3" />
                 </div>
@@ -160,9 +164,9 @@ export function HitsSection({ data, filterError, error, loading, onApply, onRese
           )}
 
           {data && data.total === 0 && (
-            <div data-raw-hits-empty className="mt-3 rounded-[var(--rb-r-sm,6px)] border border-dashed border-neutral-900/16 p-6 dark:border-neutral-100/16">
-              <p className="text-[16px]/[24px] font-[450]">No raw hits</p>
-              <p className="mt-1 max-w-[60ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+            <div data-raw-hits-empty className="mt-3 rounded-control border border-dashed border-border-strong p-6">
+              <p className="text-base/[24px] font-semibold text-ink">No raw hits</p>
+              <p className="mt-1 max-w-[64ch] text-sm/[22px] text-muted">
                 {data.filteredEmpty
                   ? 'This link has hits outside the selected filters. Widen the date range, pick another kind or target version.'
                   : 'Once someone opens the short link, every request that reaches the redirect is logged here - bot previews and 30-second repeats included, labeled and never hidden.'}
@@ -173,22 +177,22 @@ export function HitsSection({ data, filterError, error, loading, onApply, onRese
           {data && data.total > 0 && (
             <>
               <p
-                className="mt-3 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66"
+                className="mt-4 text-[13px]/[18px] text-muted"
                 data-raw-hits-count
                 data-raw-hits-shown={data.shown}
                 data-raw-hits-total={data.total}
               >
-                Showing <span className="font-mono tabular-nums">{data.shown}</span> of{' '}
-                <span className="font-mono tabular-nums">{data.total}</span> hits
+                Showing <span className="font-mono tabular-nums text-ink">{data.shown}</span> of{' '}
+                <span className="font-mono tabular-nums text-ink">{data.total}</span> hits
                 {data.truncated && ' - export for the rest'}
               </p>
-              <div className="mt-3 min-w-0 overflow-x-auto">
-                <table className="block w-full text-left text-[14px]/[20px] sm:table">
+              <div className="mt-3 min-w-0 overflow-x-auto rounded-control border border-border">
+                <table className="block w-full text-left text-sm/[20px] sm:table">
                   <caption className="sr-only">Raw hits for this link, newest first</caption>
-                  <thead className="hidden border-b border-neutral-900/8 bg-neutral-900/4 sm:table-header-group dark:border-neutral-100/8 dark:bg-neutral-100/4">
+                  <thead className="hidden border-b border-border bg-surface-2/60 text-[12px]/[16px] uppercase text-muted sm:table-header-group">
                     <tr>
                       {['Timestamp', 'Method', 'Path', 'Status', 'Device', 'Bot', 'Version', 'Duplicate', 'Visitor hash'].map((column) => (
-                        <th key={column} scope="col" className="px-2 py-3 font-[450]">{column}</th>
+                        <th key={column} scope="col" className="px-3 py-2.5 font-medium">{column}</th>
                       ))}
                     </tr>
                   </thead>

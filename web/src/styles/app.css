@@ -4,12 +4,61 @@
    dark: utilities - the class strategy techa-ui components require. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Chart series colors (light values; dark overrides below). Utilities such as
-   fill-chart-human reference these variables, so an override retints them. */
-@theme {
+/* Self-hosted so the CSP stays same-origin (font-src 'self'). Variable fonts
+   cover the full 400-700 / 400-600 ranges in one request each. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/static/fonts/inter-latin-var.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/static/fonts/jetbrains-mono-latin-var.woff2") format("woff2");
+}
+
+/* DESIGN.md section 2 - the canonical token vocabulary. `static` keeps every
+   token in the output so components and the docs page share one source. */
+@theme static {
+  --color-bg: #fafafa;
+  --color-surface: #ffffff;
+  --color-ink: #171717;
+  --color-muted: #525252;
+  --color-border: #e5e5e5;
+  --color-accent: #6366f1;
+  --color-accent-ink: #ffffff;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
   --color-chart-human: #2563eb;
   --color-chart-bot: #94a3b8;
   --color-chart-duplicate: #f59e0b;
+
+  /* Extensions derived from the contract palette. */
+  --color-surface-2: #f5f5f5;
+  --color-border-strong: #a3a3a3;
+  --color-accent-hover: #4f46e5;
+  --color-scrim: rgb(23 23 23 / 0.5);
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  --container-shell: 1120px;
+
+  --text-display: 32px;
+  --text-display--line-height: 40px;
+  --text-display--letter-spacing: -0.02em;
+
+  --shadow-menu: 0 1px 2px rgb(23 23 23 / 0.08);
 }
 
 /* techa-ui extension tokens. Components read these with their own fallbacks;
@@ -18,21 +67,220 @@
   --rb-accent: #6366f1;
   --rb-accent-fg: #ffffff;
   --rb-r-xs: 6px;
-  --rb-r-sm: 10px;
-  --rb-r-lg: 16px;
+  --rb-r-sm: 8px;
+  --rb-r-lg: 12px;
   color-scheme: light;
 }
 
+/* Dark mode overrides the same names - it never adds a second vocabulary. */
 [data-theme="dark"] {
-  color-scheme: dark;
+  --color-bg: #0a0a0a;
+  --color-surface: #171717;
+  --color-surface-2: #262626;
+  --color-ink: #f5f5f5;
+  --color-muted: #a3a3a3;
+  --color-border: #262626;
+  --color-border-strong: #404040;
+  --color-accent: #818cf8;
+  --color-accent-hover: #a5b4fc;
+  --color-accent-ink: #171717;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
   --color-chart-human: #60a5fa;
   --color-chart-bot: #64748b;
   --color-chart-duplicate: #fbbf24;
+  --color-scrim: rgb(10 10 10 / 0.7);
+  --rb-accent: #818cf8;
+  --rb-accent-fg: #171717;
+  color-scheme: dark;
 }
 
-/* The account-menu row, matching the techa-ui menu item treatment. */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background-color: var(--color-bg);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-base text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  a,
+  button {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    @apply font-mono;
+  }
+}
+
 @layer components {
+  /* Buttons */
+  .btn {
+    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control px-4 text-sm font-medium transition-colors duration-150 ease-out select-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none sm:h-8 sm:px-3 sm:text-[13px];
+  }
+
+  .btn-primary {
+    @apply bg-accent text-accent-ink hover:bg-accent-hover;
+  }
+
+  .btn-secondary {
+    @apply border border-border bg-surface text-ink hover:border-border-strong hover:bg-surface-2;
+  }
+
+  .btn-ghost {
+    @apply text-muted hover:bg-surface-2 hover:text-ink;
+  }
+
+  .btn-danger {
+    @apply bg-danger text-accent-ink hover:bg-danger/90;
+  }
+
+  /* Surfaces */
+  .card {
+    @apply rounded-card border border-border bg-surface;
+  }
+
+  .field {
+    @apply h-10 w-full rounded-control border border-border bg-surface px-3 font-mono text-base text-ink transition-colors duration-150 ease-out placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none motion-reduce:transition-none sm:h-9 sm:text-sm;
+  }
+
+  .field[aria-invalid="true"] {
+    @apply border-danger focus:border-danger focus:ring-danger/30;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm leading-[18px] font-medium text-ink;
+  }
+
+  .hint {
+    @apply mt-1.5 text-[13px] leading-5 text-muted sm:text-sm;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 font-mono text-[13px] leading-5 text-muted;
+  }
+
+  .badge-ok {
+    @apply border-success/30 bg-success/10 text-success;
+  }
+
+  .badge-warn {
+    @apply border-warning/30 bg-warning/10 text-warning;
+  }
+
+  .badge-error {
+    @apply border-danger/30 bg-danger/10 text-danger;
+  }
+
+  .alert {
+    @apply rounded-control border px-3 py-2 text-sm;
+  }
+
+  .alert-danger {
+    @apply border-danger/40 bg-danger/10 text-danger;
+  }
+
+  .alert-warning {
+    @apply border-warning/40 bg-warning/10 text-warning;
+  }
+
+  .alert-success {
+    @apply border-success/40 bg-success/10 text-success;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-control bg-border motion-reduce:animate-none;
+  }
+
+  .nav-link {
+    @apply inline-flex h-10 items-center rounded-control px-3 text-sm font-medium text-muted transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-ink motion-reduce:transition-none sm:h-8;
+  }
+
+  .nav-link[aria-current="page"] {
+    @apply bg-surface-2 text-ink;
+  }
+
+  .menu-item {
+    @apply flex min-h-10 items-center gap-2 rounded-control px-3 text-sm text-ink transition-colors duration-150 ease-out hover:bg-surface-2 focus-visible:bg-surface-2 motion-reduce:transition-none;
+  }
+
+  .menu-item[aria-disabled="true"] {
+    @apply pointer-events-none text-muted;
+  }
+
+  /* The account-menu row, matching the techa-ui menu item treatment. */
   .app-menu-item {
-    @apply flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--rb-r-sm,6px)] px-2 py-1.5 text-left text-[14px]/[16px] font-[450] text-neutral-900 outline-none select-none hover:bg-neutral-900/5 focus-visible:bg-neutral-900/5 dark:text-neutral-100 dark:hover:bg-neutral-100/5 dark:focus-visible:bg-neutral-100/5;
+    @apply flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--rb-r-sm,8px)] px-2 py-1.5 text-left text-[14px]/[16px] font-[450] text-neutral-900 outline-none select-none hover:bg-neutral-900/5 focus-visible:bg-neutral-900/5 dark:text-neutral-100 dark:hover:bg-neutral-100/5 dark:focus-visible:bg-neutral-100/5;
+  }
+
+  /* Native <dialog> keeps focus trapping, Escape and the top layer; these are
+     only the 150ms entrance/exit from DESIGN.md section 6. */
+  .delete-dialog {
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out,
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+
+  .delete-dialog[open] {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .delete-dialog::backdrop {
+    background-color: var(--color-scrim);
+    opacity: 0;
+    transition:
+      opacity 150ms ease-out,
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+
+  .delete-dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .delete-dialog[open] {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+
+    .delete-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .delete-dialog,
+    .delete-dialog::backdrop {
+      transition: none;
+    }
   }
 }

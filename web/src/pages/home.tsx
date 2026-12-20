@@ -1,8 +1,12 @@
+import { Link } from 'react-router-dom';
 import Cta1 from '../components/techa/blocks/cta/Cta1.js';
 import Features6 from '../components/techa/blocks/features/Features6.js';
 import Footer1 from '../components/techa/blocks/footer/Footer1.js';
 import HeroSection36 from '../components/techa/blocks/hero-section/HeroSection36.js';
 import HowItWorks4 from '../components/techa/blocks/how-it-works/HowItWorks4.js';
+import { buttonClass } from '../components/ui/controls';
+import { ThemeToggle } from '../components/ui/theme-toggle';
+import { useSession } from '../lib/session';
 
 /**
  * The marketing page, assembled from vendored @techa/blocks sections:
@@ -10,32 +14,45 @@ import HowItWorks4 from '../components/techa/blocks/how-it-works/HowItWorks4.js'
  * shell on purpose; the footer block is the page footer.
  */
 export function HomePage() {
+  const { me, loading } = useSession();
+  const signedIn = Boolean(me?.user);
+
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="mx-auto flex h-14 w-full max-w-[1400px] items-center justify-between px-4 sm:h-16 sm:px-6 lg:px-8">
-        <a href="/" aria-label="Repoint home" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-[var(--rb-r-sm,6px)] bg-[var(--rb-accent,oklch(20.5%_0_0))] text-[14px]/[16px] font-[450] text-[var(--rb-accent-fg,oklch(100%_0_0))] dark:bg-[var(--rb-accent,oklch(100%_0_0))] dark:text-[var(--rb-accent-fg,oklch(20.5%_0_0))]"
-          >
-            R
-          </span>
-          <span className="text-[16px]/[20px] font-[450] tracking-[-0.015em]">Repoint</span>
-        </a>
-        <nav aria-label="Primary" className="flex items-center gap-1">
-          <a
-            href="/dashboard"
-            className="inline-flex h-8 items-center rounded-[var(--rb-r-sm,6px)] px-2 text-[14px]/[16px] font-[450] text-neutral-900/80 hover:bg-neutral-900/5 hover:text-neutral-900 dark:text-neutral-100/80 dark:hover:bg-neutral-100/5 dark:hover:text-neutral-100"
-          >
-            Dashboard
-          </a>
-          <a
-            href="/docs"
-            className="inline-flex h-8 items-center rounded-[var(--rb-r-sm,6px)] px-2 text-[14px]/[16px] font-[450] text-neutral-900/80 hover:bg-neutral-900/5 hover:text-neutral-900 dark:text-neutral-100/80 dark:hover:bg-neutral-100/5 dark:hover:text-neutral-100"
-          >
-            Docs
-          </a>
-        </nav>
+    <div className="flex min-h-dvh flex-col bg-bg text-ink">
+      <header className="sticky top-0 z-40 border-b border-border/80 bg-bg/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-4 px-4 sm:px-6">
+          <Link to="/" aria-label="Repoint home" className="inline-flex items-center gap-2.5 rounded-control">
+            <span
+              aria-hidden="true"
+              className="flex size-8 items-center justify-center rounded-control bg-accent text-sm font-semibold text-accent-ink"
+            >
+              R
+            </span>
+            <span className="text-[15px] font-semibold tracking-[-0.015em]">Repoint</span>
+          </Link>
+          <nav aria-label="Primary" className="flex items-center gap-1 sm:gap-2">
+            <Link to="/docs" className="nav-link hidden sm:inline-flex">
+              Docs
+            </Link>
+            {loading ? (
+              <span className="nav-link invisible" aria-hidden="true">
+                Dashboard
+              </span>
+            ) : signedIn ? (
+              <Link to="/dashboard" className={buttonClass('primary', 'md')}>
+                <span className="sm:hidden">Dashboard</span>
+                <span className="hidden sm:inline">Open dashboard</span>
+              </Link>
+            ) : (
+              <Link to="/login" className={buttonClass('primary', 'md')}>
+                Sign in
+              </Link>
+            )}
+            <span className="ml-1">
+              <ThemeToggle />
+            </span>
+          </nav>
+        </div>
       </header>
       <main className="flex-1">
         <HeroSection36 />

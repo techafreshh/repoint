@@ -4,6 +4,23 @@
 /* Theme attribute (set by public/js/theme.js) drives dark: utilities. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/static/fonts/inter-latin-var.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/static/fonts/jetbrains-mono-latin-var.woff2") format("woff2");
+}
+
+
 /* DESIGN.md section 2 - the canonical token vocabulary. Components use these
    names, never raw hex. `static` keeps every token in the output so the
    docs page and future screens can reference one without a utility. */

@@ -1,19 +1,23 @@
 import { Link } from 'react-router-dom';
+import { buttonClass } from '../components/ui/controls';
 
-/** Temporary page for routes whose techa-ui screen lands in a later phase. */
+/** Fallback page for SPA paths without a server document route. */
 export function PlaceholderPage({ title }: { title: string }) {
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-4 py-16 sm:px-6">
-      <h1 className="text-[24px]/[32px] font-[450] tracking-[-0.015em]">{title}</h1>
-      <p className="mt-2 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-        This screen is being rebuilt with techa-ui.
+    <div className="mx-auto w-full max-w-[720px] px-4 py-16 sm:px-6">
+      <p className="text-[13px]/[18px] font-medium tracking-[0.08em] text-muted uppercase">404</p>
+      <h1 className="mt-2 text-2xl/[32px] font-semibold tracking-[-0.02em] text-ink">{title}</h1>
+      <p className="mt-2 text-sm/[22px] text-muted">
+        That path is not a Repoint screen. Check the URL, or open your dashboard to manage links.
       </p>
-      <Link
-        to="/dashboard"
-        className="mt-6 inline-flex h-8 items-center rounded-[var(--rb-r-sm,6px)] border border-neutral-900/12 bg-white px-4 text-[14px]/[16px] font-[450] text-neutral-900 hover:border-neutral-900/32 dark:border-neutral-100/14 dark:bg-neutral-900 dark:text-neutral-100"
-      >
-        Back to the dashboard
-      </Link>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link to="/" className={buttonClass('secondary', 'lg')}>
+          Back home
+        </Link>
+        <Link to="/dashboard" className={buttonClass('primary', 'lg')}>
+          Open dashboard
+        </Link>
+      </div>
     </div>
   );
 }

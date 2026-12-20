@@ -61,14 +61,18 @@ export function LinkDetailPage() {
             : { heading: 'Could not load the link', message: 'Reload the page to try again.' };
     return (
       <div className="mx-auto w-full max-w-[720px] px-4 py-16 sm:px-6">
-        <p className="font-mono text-[12px]/[16px] tracking-widest text-neutral-900/66 uppercase dark:text-neutral-100/66">
+        <p className="text-[13px]/[18px] font-medium tracking-[0.08em] text-muted uppercase">
           {status === 0 ? 'Error' : status}
         </p>
-        <h1 className="mt-2 text-[24px]/[32px] font-[450] tracking-[-0.015em]">{copy.heading}</h1>
-        <p className="mt-3 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">{copy.message}</p>
+        <h1 className="mt-2 text-2xl/[32px] font-semibold tracking-[-0.02em] text-ink">{copy.heading}</h1>
+        <p className="mt-2 text-sm/[22px] text-muted">{copy.message}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/" className="text-[14px]/[20px] underline underline-offset-4">Back home</Link>
-          <Link to="/dashboard" className="text-[14px]/[20px] underline underline-offset-4">Open dashboard</Link>
+          <Link to="/" className="text-sm font-medium text-accent underline underline-offset-4">
+            Back home
+          </Link>
+          <Link to="/dashboard" className="text-sm font-medium text-accent underline underline-offset-4">
+            Open dashboard
+          </Link>
         </div>
       </div>
     );
@@ -92,13 +96,17 @@ export function LinkDetailPage() {
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-8 sm:px-6 sm:py-10">
       <nav aria-label="Breadcrumb" className="min-w-0">
-        <ol className="flex flex-wrap items-center gap-1.5 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+        <ol className="flex flex-wrap items-center gap-1.5 text-[13px]/[18px] text-muted">
           <li>
-            <Link to="/dashboard" className="text-[var(--rb-accent)] underline-offset-4 hover:underline">Dashboard</Link>
+            <Link to="/dashboard" className="font-medium text-accent underline-offset-4 hover:underline">
+              Dashboard
+            </Link>
           </li>
-          <li aria-hidden="true" className="font-mono">/</li>
+          <li aria-hidden="true" className="font-mono">
+            /
+          </li>
           <li className="min-w-0">
-            <span aria-current="page" className="block font-mono break-all text-neutral-900 dark:text-neutral-100">
+            <span aria-current="page" className="block font-mono break-all text-muted">
               {link.slug}
             </span>
           </li>
@@ -107,19 +115,21 @@ export function LinkDetailPage() {
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-[12px]/[16px] tracking-widest text-neutral-900/66 uppercase dark:text-neutral-100/66">
+          <p className="text-[13px]/[18px] font-medium tracking-[0.08em] text-muted uppercase">
             Link detail
           </p>
-          <h1 className="mt-1 font-mono text-[24px]/[32px] font-[450] tracking-[-0.015em] break-all">{link.slug}</h1>
+          <h1 className="mt-1 font-mono text-2xl/[32px] font-semibold tracking-[-0.02em] break-all text-ink">
+            {link.slug}
+          </h1>
         </div>
-        <p className="min-w-0 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-          Owner <span className="font-mono break-all text-neutral-900 dark:text-neutral-100">{link.ownerLogin}</span>
+        <p className="min-w-0 text-[13px]/[18px] text-muted">
+          Owner <span className="font-mono text-ink">{link.ownerLogin}</span>
         </p>
       </div>
 
       <SummaryCard link={link} slug={link.slug} />
 
-      <div className="mt-6 space-y-6">
+      <div className="mt-6 space-y-8">
         <RepointForm
           link={link}
           onRepointed={() => {

@@ -20,8 +20,7 @@ let b = (...e) => e.filter(Boolean).join(" "),
   k = "text-[12px]/[16px] font-normal tabular-nums",
   f =
     "relative inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,outline-color,scale,filter] duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.98] active:duration-[60ms] motion-reduce:active:scale-100 disabled:cursor-not-allowed aria-busy:cursor-progress focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rb-accent,oklch(20.5%_0_0))] dark:focus-visible:outline-[var(--rb-accent,oklch(100%_0_0))] border border-neutral-900/12 bg-white text-neutral-900 shadow-[0_1px_2px_-1px_rgb(0_0_0/0.12)] hover:not-disabled:border-neutral-900/32 hover:not-disabled:bg-linear-to-b hover:not-disabled:from-neutral-900/3 hover:not-disabled:to-neutral-900/3 active:shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] disabled:border-neutral-900/8 disabled:text-neutral-900/40 disabled:shadow-none dark:border-neutral-100/14 dark:bg-neutral-900 dark:text-neutral-100 dark:shadow-[0_1px_2px_-1px_rgb(0_0_0/0.36)] dark:hover:not-disabled:border-neutral-100/32 dark:hover:not-disabled:from-neutral-100/3 dark:hover:not-disabled:to-neutral-100/3 dark:active:shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)] dark:disabled:border-neutral-100/8 dark:disabled:text-neutral-100/40",
-  v =
-    "h-8 gap-2 rounded-[var(--rb-r-sm,6px)] px-4 text-[14px]/[16px] font-[450]",
+  v = "",
   g =
     "relative flex w-full min-w-0 cursor-text items-center rounded-[var(--rb-r-sm,6px)] data-concentric:rounded-[var(--rb-r-lg,10px)] border border-neutral-900/12 bg-white text-[14px]/[16px] font-[450] text-neutral-900 shadow-[0_1px_2px_-1px_rgb(0_0_0/0.12)] transition-[border-color,box-shadow,background-color] duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)] hover:not-focus-within:not-has-[[aria-invalid=true]]:not-has-[input:disabled]:border-neutral-900/32 focus-within:border-[var(--rb-accent,oklch(20.5%_0_0))] focus-within:ring-3 focus-within:ring-neutral-900/8 has-[[aria-invalid=true]]:border-[oklch(60%_0.236_26)] has-[input:disabled]:cursor-not-allowed has-[input:disabled]:border-neutral-900/8 has-[input:disabled]:text-neutral-900/40 has-[input:disabled]:shadow-none has-[input[readonly]]:cursor-default has-[input[readonly]]:border-transparent has-[input[readonly]]:bg-neutral-900/5 has-[input[readonly]]:shadow-none dark:border-neutral-100/14 dark:bg-neutral-900 dark:text-neutral-100 dark:shadow-[0_1px_2px_-1px_rgb(0_0_0/0.36)] dark:hover:not-focus-within:not-has-[[aria-invalid=true]]:not-has-[input:disabled]:border-neutral-100/32 dark:focus-within:border-[var(--rb-accent,oklch(100%_0_0))] dark:focus-within:ring-neutral-100/8 dark:has-[[aria-invalid=true]]:border-[oklch(65.2%_0.219_26)] dark:has-[input:disabled]:border-neutral-100/8 dark:has-[input:disabled]:text-neutral-100/40 dark:has-[input[readonly]]:bg-neutral-100/5",
   w =
@@ -35,8 +34,8 @@ let b = (...e) => e.filter(Boolean).join(" "),
     p,
     "rounded-[var(--rb-r-sm,6px)] hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rb-accent,oklch(20.5%_0_0))] dark:focus-visible:outline-[var(--rb-accent,oklch(100%_0_0))] dark:hover:text-neutral-100",
   );
-const A = "relative inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,outline-color,scale,filter] duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.98] active:duration-[60ms] motion-reduce:active:scale-100 disabled:cursor-not-allowed aria-busy:cursor-progress focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rb-accent,oklch(20.5%_0_0))] dark:focus-visible:outline-[var(--rb-accent,oklch(100%_0_0))] bg-[linear-gradient(180deg,color-mix(in_oklab,var(--rb-accent,oklch(20.5%_0_0))_84%,white),color-mix(in_oklab,var(--rb-accent,oklch(20.5%_0_0))_94%,black))] text-[var(--rb-accent-fg,oklch(100%_0_0))] shadow-[inset_0_2px_0_-1px_rgb(255_255_255/0.2),inset_0_-2px_0_-1px_rgb(0_0_0/0.3),inset_0_0_0_1px_color-mix(in_oklab,var(--rb-accent,oklch(20.5%_0_0))_88%,black),0_1px_1px_rgb(0_0_0/0.22),0_2px_5px_-2px_rgb(0_0_0/0.3)] hover:not-disabled:brightness-110 active:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--rb-accent,oklch(20.5%_0_0))_88%,black),inset_0_1px_2px_rgb(0_0_0/0.42)] disabled:opacity-40 disabled:shadow-none dark:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--rb-accent,oklch(100%_0_0))_84%,white),color-mix(in_oklab,var(--rb-accent,oklch(100%_0_0))_94%,black))] dark:text-[var(--rb-accent-fg,oklch(20.5%_0_0))] dark:shadow-[inset_0_2px_0_-1px_rgb(255_255_255/0.2),inset_0_-2px_0_-1px_rgb(0_0_0/0.3),inset_0_0_0_1px_color-mix(in_oklab,var(--rb-accent,oklch(100%_0_0))_88%,black),0_1px_1px_rgb(0_0_0/0.66),0_2px_5px_-2px_rgb(0_0_0/0.9)] dark:active:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--rb-accent,oklch(100%_0_0))_88%,black),inset_0_1px_2px_rgb(0_0_0/0.42)] dark:disabled:shadow-none",
-  E = "mt-5 rounded-[var(--rb-r-sm,6px)] border border-[oklch(60%_0.236_26)]/40 bg-[oklch(60%_0.236_26)]/8 px-3 py-2 text-[13px]/[18px] text-[oklch(51%_0.18_26)] dark:border-[oklch(65.2%_0.219_26)]/40 dark:bg-[oklch(65.2%_0.219_26)]/12 dark:text-[oklch(76%_0.14_26)]",
+const A = "relative inline-flex h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-accent px-4 text-sm font-medium whitespace-nowrap text-accent-ink transition-colors duration-150 ease-out select-none hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+  E = "mt-5 rounded-control border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger",
   MESSAGES = {
     state: "The sign-in request expired or did not match. Start again.",
     code: "GitHub did not return an authorization code. Start again.",
@@ -57,18 +56,14 @@ function C({ oauthConfigured = !0, loginError = null } = {}) {
     error = loginError ?? new URLSearchParams(window.location.search).get("error"),
     detail = error ? (MESSAGES[error] ?? "Sign-in failed. Start again.") : null;
   return (0, t.jsx)("div", {
-    className: b(
-      "bg-white dark:bg-neutral-950",
-      h,
-      "relative flex min-h-[640px] w-full flex-col overflow-hidden p-8 sm:p-10",
-    ),
+    className: b(h, "relative flex w-full flex-col"),
     children: (0, t.jsxs)("div", {
-      className: "mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center",
+      className: "flex w-full flex-col",
       children: [
         (0, t.jsxs)("div", {
           className: b(
-            "relative flex min-w-0 flex-col overflow-hidden rounded-[var(--rb-r-lg,10px)] border border-neutral-900/10 dark:border-neutral-100/14 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100",
-            "shrink-0 p-6 sm:p-7",
+            "relative flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface text-ink",
+            "shrink-0 p-6 shadow-[0_24px_60px_-36px_rgb(23_23_23/0.28)] sm:p-8",
           ),
           children: [
             (0, t.jsxs)("div", {
@@ -77,15 +72,15 @@ function C({ oauthConfigured = !0, loginError = null } = {}) {
                 (0, t.jsx)("span", {
                   "aria-hidden": "true",
                   className:
-                    "flex size-9 items-center justify-center rounded-[var(--rb-r-sm,6px)] bg-[var(--rb-accent,oklch(20.5%_0_0))] text-[14px]/[16px] font-[450] text-[var(--rb-accent-fg,oklch(100%_0_0))] dark:bg-[var(--rb-accent,oklch(100%_0_0))] dark:text-[var(--rb-accent-fg,oklch(20.5%_0_0))]",
+                    "flex size-10 items-center justify-center rounded-control bg-accent text-[15px] font-semibold text-accent-ink",
                   children: "R",
                 }),
                 (0, t.jsx)("h1", {
-                  className: b("text-[20px]/[24px] font-[450] tracking-[-0.015em]", h, "mt-4"),
+                  className: b("mt-4 text-2xl/[32px] font-semibold tracking-[-0.02em]", h),
                   children: "Sign in",
                 }),
                 (0, t.jsx)("p", {
-                  className: b(m, p, "mt-1"),
+                  className: b(m, p, "mt-1.5"),
                   children: "Continue with GitHub to manage your links.",
                 }),
               ],
@@ -143,11 +138,7 @@ function C({ oauthConfigured = !0, loginError = null } = {}) {
                   ],
                 }),
             (0, t.jsx)("p", {
-              className: b(
-                m,
-                p,
-                "mt-6 border-t border-neutral-900/8 pt-4 dark:border-neutral-100/8",
-              ),
+              className: b(m, p, "mt-6 border-t border-border pt-4"),
               children:
                 "Privacy: Repoint stores no raw IP addresses. The GitHub token is used once to read your profile and is never stored.",
             }),

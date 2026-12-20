@@ -17,15 +17,15 @@ interface AnalyticsSectionProps {
 
 function Stat({ label, value, attribute, hint }: { label: string; value: number; attribute: string; hint: string }) {
   return (
-    <Card className="min-w-0 p-4">
-      <p className="text-[14px]/[16px] text-neutral-900/66 dark:text-neutral-100/66">{label}</p>
+    <Card className="min-w-0 p-4 sm:p-5">
+      <p className="text-[13px]/[18px] font-medium text-muted">{label}</p>
       <p
-        className="mt-1 font-mono text-[32px]/[36px] font-[450] tabular-nums"
+        className="mt-1.5 font-mono text-[32px]/[38px] font-medium tracking-[-0.02em] tabular-nums text-ink"
         {...{ [attribute]: value }}
       >
         {value}
       </p>
-      <p className="mt-1 text-[13px]/[18px] text-neutral-900/66 dark:text-neutral-100/66">{hint}</p>
+      <p className="mt-1.5 text-[13px]/[18px] text-muted">{hint}</p>
     </Card>
   );
 }
@@ -57,8 +57,10 @@ export function AnalyticsSection({ data, filterError, error, loading, onApply, o
   return (
     <section id="analytics" aria-labelledby="analytics-heading" aria-busy={loading} className="min-w-0 scroll-mt-20">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="analytics-heading" className="text-[20px]/[24px] font-[450] tracking-[-0.015em]">Analytics</h2>
-        <p className="min-w-0 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+        <h2 id="analytics-heading" className="text-xl/[28px] font-semibold tracking-[-0.015em] text-ink">
+          Analytics
+        </h2>
+        <p className="min-w-0 text-[13px]/[18px] text-muted">
           Times are UTC
           {data && (
             <>
@@ -72,25 +74,27 @@ export function AnalyticsSection({ data, filterError, error, loading, onApply, o
       </div>
 
       {barFilters && (
-        <FilterBar
-          idPrefix="analytics"
-          submitLabel="Apply filters"
-          filters={barFilters}
-          versions={versions}
-          active={barFilters.active}
-          errorField={filterError?.field ?? null}
-          errorId="analytics-filter-error"
-          kindLabels={{ human: 'Humans', bot: 'Bots', all: 'All (stacked)' }}
-          onApply={onApply}
-          onReset={onReset}
-        />
+        <Card className="mt-3 p-4 sm:p-5">
+          <FilterBar
+            idPrefix="analytics"
+            submitLabel="Apply filters"
+            filters={barFilters}
+            versions={versions}
+            active={barFilters.active}
+            errorField={filterError?.field ?? null}
+            errorId="analytics-filter-error"
+            kindLabels={{ human: 'Humans', bot: 'Bots', all: 'All (stacked)' }}
+            onApply={onApply}
+            onReset={onReset}
+          />
+        </Card>
       )}
 
       {loading && !data ? (
-        <Card className="mt-3 space-y-3 p-4">
-          <Skeleton className="h-3 w-1/4" />
+        <Card className="mt-3 space-y-3 p-5">
+          <Skeleton className="h-3.5 w-1/4" />
           <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-3 w-1/2" />
+          <Skeleton className="h-3.5 w-1/2" />
         </Card>
       ) : null}
 
@@ -110,14 +114,12 @@ export function AnalyticsSection({ data, filterError, error, loading, onApply, o
 
       {data && !data.hasHits && (
         <Card className="mt-3 p-6" data-analytics-empty>
-          <p className="text-[16px]/[24px] font-[450]">No clicks yet</p>
-          <p className="mt-1 max-w-[60ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+          <p className="text-base/[24px] font-semibold text-ink">No clicks yet</p>
+          <p className="mt-1.5 max-w-[64ch] text-sm/[22px] text-muted">
             Once someone opens the short link, each request that reaches the redirect appears here as a
             click - bot previews and 30-second repeats included, labeled separately.
           </p>
-          <p className="mt-3 max-w-[60ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-            {data.caveat}
-          </p>
+          <p className="mt-3 max-w-[64ch] text-sm/[22px] text-muted">{data.caveat}</p>
         </Card>
       )}
 
@@ -149,14 +151,14 @@ export function AnalyticsSection({ data, filterError, error, loading, onApply, o
 
           <Card className="mt-3 min-w-0 p-4 sm:p-5" data-analytics-chart>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[16px]/[24px] font-[450]">
+              <h3 className="text-base/[24px] font-semibold text-ink">
                 {data.filters.kind === 'human'
                   ? 'Human clicks over time'
                   : data.filters.kind === 'bot'
                     ? 'Bot hits over time'
                     : 'All hits over time'}
               </h3>
-              <span className="text-[12px]/[16px] text-neutral-900/66 dark:text-neutral-100/66">
+              <span className="font-mono text-[13px]/[18px] text-muted">
                 {data.unit === 'hour' ? 'hourly' : 'daily'}
               </span>
             </div>
@@ -166,7 +168,7 @@ export function AnalyticsSection({ data, filterError, error, loading, onApply, o
                 data-y-axis
                 data-y-axis-chars={chart?.yAxisChars ?? 1}
                 aria-hidden="true"
-                className="mt-2 flex h-[202px] w-max min-w-8 shrink-0 flex-col justify-between text-right font-mono text-[14px]/[16px] leading-none text-neutral-900/66 dark:text-neutral-100/66"
+                className="mt-2 flex h-[202px] w-max min-w-8 shrink-0 flex-col justify-between text-right font-mono text-[14px]/[16px] leading-none text-muted"
               >
                 {(chart?.yTicks ?? [0]).map((tick) => (
                   <span key={tick} className="whitespace-nowrap">{tick}</span>
@@ -182,13 +184,13 @@ export function AnalyticsSection({ data, filterError, error, loading, onApply, o
             </div>
 
             {data.markers.length > 0 && (
-              <div data-marker-legend className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+              <div data-marker-legend className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[14px]/[20px] text-muted">
                 <span className="font-sans">Swaps:</span>
                 {data.markers.map((marker) => (
                   <span
                     key={marker.version}
                     data-marker-legend={`v${marker.version}`}
-                    className={marker.selected ? 'text-neutral-900 dark:text-neutral-100' : undefined}
+                    className={marker.selected ? 'text-ink' : undefined}
                   >
                     v{marker.version} · {formatTimestamp(marker.createdAt)}
                   </span>
@@ -196,27 +198,27 @@ export function AnalyticsSection({ data, filterError, error, loading, onApply, o
               </div>
             )}
 
-            <p data-analytics-caveat className="mt-3 max-w-[70ch] text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
+            <p data-analytics-caveat className="mt-3 max-w-[70ch] text-[13px]/[20px] text-muted">
               {data.caveat}
             </p>
 
-            <details className="mt-3 min-w-0">
-              <summary className="cursor-pointer text-[14px]/[20px] font-[450]">View as table</summary>
+            <details className="mt-3 min-w-0 border-t border-border pt-3">
+              <summary className="cursor-pointer text-sm font-medium text-ink">View as table</summary>
               <div className="mt-2 min-w-0 overflow-x-auto">
-                <table className="w-full min-w-[420px] text-left text-[14px]/[20px]">
+                <table className="w-full min-w-[420px] text-left text-sm/[20px]">
                   <caption className="sr-only">Clicks per {data.unit} bucket, in UTC</caption>
-                  <thead className="border-b border-neutral-900/8 bg-neutral-900/4 dark:border-neutral-100/8 dark:bg-neutral-100/4">
+                  <thead className="border-b border-border bg-surface-2/60 text-[12px]/[16px] uppercase text-muted">
                     <tr>
-                      <th scope="col" className="px-3 py-2 font-[450]">Bucket</th>
-                      <th scope="col" className="px-3 py-2 font-[450]">Version</th>
-                      <th scope="col" className="px-3 py-2 text-right font-[450]">Human</th>
-                      <th scope="col" className="px-3 py-2 text-right font-[450]">Bot</th>
-                      <th scope="col" className="px-3 py-2 text-right font-[450]">Duplicate</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Bucket</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Version</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">Human</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">Bot</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">Duplicate</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.buckets.map((bucket) => (
-                      <tr key={bucket.start} data-bucket-row className="border-b border-neutral-900/8 last:border-b-0 dark:border-neutral-100/8">
+                      <tr key={bucket.start} data-bucket-row className="border-b border-border last:border-b-0">
                         <td className="px-3 py-2 font-mono whitespace-nowrap">{formatTimestamp(bucket.start)}</td>
                         <td className="px-3 py-2 font-mono">{bucket.version === null ? '-' : `v${bucket.version}`}</td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums">{bucket.human}</td>
@@ -254,7 +256,7 @@ function Legend({ kind }: { kind: AnalyticsResponse['filters']['kind'] }) {
           key={entry.key}
           data-series={entry.key}
           data-series-visible="true"
-          className="inline-flex items-center gap-2 text-[14px]/[20px]"
+          className="inline-flex items-center gap-2 text-sm/[20px] text-ink"
         >
           <span className={cx('size-2.5 shrink-0 rounded-full', entry.swatch)} aria-hidden="true" />
           <span>{entry.label}</span>

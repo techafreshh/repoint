@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { LinkListItem, LinksResponse } from '../api/types';
-import { Alert, Card, EmptyState, Skeleton, buttonClass } from '../components/ui/controls';
+import { Alert, Card, EmptyState, PageHeader, Skeleton, buttonClass } from '../components/ui/controls';
 import { CreateLinkForm } from '../features/links/create-link-form';
 import { LinksTable } from '../features/links/links-table';
 import { useSession } from '../lib/session';
@@ -11,7 +11,7 @@ function LoadingRows() {
     <div id="links-loading" aria-hidden="true" className="mt-3 space-y-2">
       {[0, 1, 2].map((index) => (
         <Card key={index} className="space-y-3 p-4">
-          <Skeleton className="h-3 w-1/3" />
+          <Skeleton className="h-3.5 w-1/3" />
           <Skeleton className="h-3 w-2/3" />
           <Skeleton className="h-3 w-1/4" />
         </Card>
@@ -49,22 +49,28 @@ export function DashboardPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-8 sm:px-6 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono text-[12px]/[16px] tracking-widest text-neutral-900/66 uppercase dark:text-neutral-100/66">
-            Dashboard
-          </p>
-          <h1 className="mt-1 text-[24px]/[32px] font-[450] tracking-[-0.015em]">Your links</h1>
-        </div>
-        {me?.user && (
-          <p className="min-w-0 text-[14px]/[20px] text-neutral-900/66 dark:text-neutral-100/66">
-            Signed in as{' '}
-            <span className="font-mono break-all text-neutral-900 dark:text-neutral-100">{me.user.login}</span>
-          </p>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Dashboard"
+        title="Your links"
+        description="One stable short URL per submission. Repoint it whenever the target changes - every version stays on record."
+        actions={
+          me?.user && (
+            <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1 text-[13px]/[18px] text-muted">
+              <span
+                aria-hidden="true"
+                className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 font-mono text-[12px] font-medium text-ink"
+              >
+                {me.user.login.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="min-w-0 truncate">
+                Signed in as <span className="font-mono text-ink">{me.user.login}</span>
+              </span>
+            </span>
+          )
+        }
+      />
 
-      <div className="mt-8 space-y-6">
+      <div className="mt-8 space-y-8">
         <CreateLinkForm onCreated={afterCreate} />
 
         <section
@@ -73,14 +79,17 @@ export function DashboardPage() {
           aria-busy={pending}
           className="min-w-0"
         >
-          <h2 id="links-heading" className="text-[20px]/[24px] font-[450] tracking-[-0.015em]">
-            Links
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="links-heading" className="text-xl/[28px] font-semibold tracking-[-0.015em] text-ink">
+              Links
+              {items && items.length > 0 && (
+                <span className="ml-2 font-mono text-sm font-normal text-muted">{items.length}</span>
+              )}
+            </h2>
             {items && items.length > 0 && (
-              <span className="ml-1 font-mono text-[13px] font-normal text-neutral-900/66 dark:text-neutral-100/66">
-                {items.length}
-              </span>
+              <p className="text-[13px]/[18px] text-muted">Select a slug to open its evidence, repoint form and history.</p>
             )}
-          </h2>
+          </div>
 
           {failed ? (
             <div className="mt-3">
@@ -94,7 +103,7 @@ export function DashboardPage() {
             <div className="mt-3">
               <EmptyState
                 title="No links yet"
-                description="A link keeps one stable short URL while its target can change - create one and repoint it any time."
+                description="A link keeps one stable short URL while its target can change - create one above and repoint it any time."
                 action={
                   <a href="#create-link" className={buttonClass('primary', 'lg')}>
                     Create your first link
