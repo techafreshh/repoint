@@ -389,6 +389,36 @@ describe('link creation storage', () => {
     expect(response.statusCode).toBe(201);
   });
 
+  it('frees the free slot when the first link expires, and the replacement occupies it', async () => {
+    const cookie = await devCookie();
+    expect(
+      (
+        await post(cookie, {
+          slug: 'first-link',
+          targetUrl: 'https://example.com/a',
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        })
+      ).statusCode,
+    ).toBe(201);
+
+    // The API rejects past expiries, so an already-expired fixture is aged directly.
+    db.prepare('UPDATE links SET expires_at = ? WHERE slug = ?').run(
+      new Date(Date.now() - 60_000).toISOString(),
+      'first-link',
+    );
+    expect((await app.inject({ method: 'GET', url: '/first-link' })).statusCode).toBe(410);
+
+    const replacement = await post(cookie, {
+      slug: 'second-link',
+      targetUrl: 'https://example.com/b',
+    });
+    expect(replacement.statusCode).toBe(201);
+
+    const third = await post(cookie, { slug: 'third-link', targetUrl: 'https://example.com/c' });
+    expect(third.statusCode).toBe(409);
+    expect(third.json()).toEqual({ error: 'free_link_limit' });
+  });
+
   it('does not limit a non-free plan', async () => {
     const cookie = userCookie('u-pro', 'pro-user', 'pro');
     const first = await post(cookie, { slug: 'pro-one', targetUrl: 'https://example.com/a' });

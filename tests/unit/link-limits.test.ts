@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../../src/db/client.js';
 import { migrate } from '../../src/db/migrate.js';
 import {
+  activeLinkCount,
   assertCanCreateLink,
   effectiveLinkLimit,
   FreeLinkLimitError,
@@ -28,8 +29,12 @@ afterEach(() => {
   db.close();
 });
 
-function addActiveLink(slug: string): void {
-  db.prepare('INSERT INTO links (user_id, slug) VALUES (?, ?)').run(userId, slug);
+function addActiveLink(slug: string, expiresAt: string | null = null): void {
+  db.prepare('INSERT INTO links (user_id, slug, expires_at) VALUES (?, ?, ?)').run(
+    userId,
+    slug,
+    expiresAt,
+  );
 }
 
 function setOverride(value: number | null): void {
@@ -102,5 +107,29 @@ describe('active-link limit override', () => {
     expect(canCreate()).toBe(false);
     db.prepare("UPDATE links SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE slug = 'one'").run();
     expect(canCreate()).toBe(true);
+  });
+
+  it('does not count an expired link against the cap', () => {
+    addActiveLink('expired', '2020-01-01T00:00:00.000Z');
+    expect(canCreate()).toBe(true);
+  });
+
+  it('counts a link whose expiry is still ahead', () => {
+    addActiveLink('scheduled', '2999-01-01T00:00:00.000Z');
+    expect(canCreate()).toBe(false);
+  });
+
+  it('treats an expiry at now and an unreadable one as expired', () => {
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    addActiveLink('boundary', now.toISOString());
+    addActiveLink('unreadable', 'not-a-date');
+    expect(activeLinkCount(db, userId, now)).toBe(0);
+  });
+
+  it('keeps enforcing a numeric override after an expired link is replaced', () => {
+    addActiveLink('expired', '2020-01-01T00:00:00.000Z');
+    setOverride(1);
+    addActiveLink('live');
+    expect(canCreate()).toBe(false);
   });
 });

@@ -21,12 +21,22 @@ export function isUnlimitedPlan(plan: string): boolean {
   return plan !== 'free';
 }
 
-/** Soft-deleted links do not occupy a slot; expired links still do until the
- * expiry lifecycle is defined by its own issue. */
-export function activeLinkCount(db: Db, userId: number): number {
+/**
+ * Live links that still occupy a plan slot. Soft-deleted and expired links do
+ * not: both have stopped serving, while the row stays for the owner's dashboard
+ * and the redirect's 410. expires_at is the canonical UTC ISO string written by
+ * parseExpiresAt; julianday() compares it chronologically and yields NULL for an
+ * unreadable value, so a corrupt expiry counts as expired exactly as
+ * isExpired() decides it.
+ */
+export function activeLinkCount(db: Db, userId: number, now: Date = new Date()): number {
   const row = db
-    .prepare('SELECT COUNT(*) AS count FROM links WHERE user_id = ? AND deleted_at IS NULL')
-    .get(userId) as { count: number };
+    .prepare(
+      `SELECT COUNT(*) AS count FROM links
+       WHERE user_id = ? AND deleted_at IS NULL
+         AND (expires_at IS NULL OR julianday(expires_at) > julianday(?))`,
+    )
+    .get(userId, now.toISOString()) as { count: number };
   return row.count;
 }
 
