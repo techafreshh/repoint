@@ -55,8 +55,9 @@ export function AnalyticsDocPage() {
           <li>
             <strong className="font-semibold">Bot</strong> - a named crawler or preview rule matched, or
             the device classifier recognized a non-browser client such as curl, wget or headless
-            Chrome. The raw table and the export show the rule name, <DocMono>unlabeled</DocMono> for a
-            device-classified bot with no name, and an empty value for a non-bot.
+            Chrome. Both show the rule name, and <DocMono>unlabeled</DocMono> for a device-classified
+            bot with no name. For a non-bot the raw table says <DocMono>Human</DocMono>, while the
+            export leaves the field empty.
           </li>
           <li>
             <strong className="font-semibold">Duplicate</strong> - the same visitor hash and link
