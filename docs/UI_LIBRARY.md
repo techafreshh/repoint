@@ -20,8 +20,9 @@ components actually installed; `DESIGN.md` owns the visual contract.
     was replaced with Repoint's routes and a routed outlet. Repoint edits:
     React Router `NavLink`s instead of full-page anchors, a `h-dvh` layout so
     the shell fills the viewport, a section-context header (`Repoint /
-    Dashboard`), the privacy footer, overlay-close on navigation and
-    route-change scroll reset. Demo table/shipment data was removed.
+    Dashboard`, and `Repoint / Docs` on every `/docs/*` path), the privacy
+    footer, overlay-close on navigation and route-change scroll reset. Demo
+    table/shipment data was removed.
   - `Authentication1` (`app-ui/authentication`) - the sign-in card, adapted to
     Repoint's single GitHub provider, callback errors and the app's brand.
     Rendered standalone on `/login` (outside the shell) with the flat accent
@@ -32,7 +33,9 @@ components actually installed; `DESIGN.md` owns the visual contract.
     `--rb-section-min-h`/`100vh` sizing, replaced demo dead links and the
     oversized footer boxes, rebuilt `Footer1` on the semantic tokens and mapped
     all blocks onto the shared token palette (accent CTAs, semantic borders
-    and text, no Unsplash assets).
+    and text, no Unsplash assets). `Footer1`'s Evidence and Operations links
+    now point at their real docs pages (`/docs/analytics`, `/docs/export`,
+    `/docs/privacy`, `/docs/abuse`) instead of all landing on `/docs`.
 - Shared files live in `web/src/components/techa/app-ui/shared/` and
   `web/src/components/techa/blocks/shared/` and keep their `../shared/...`
   import paths. Never rename, flatten or move them.
@@ -80,9 +83,18 @@ components actually installed; `DESIGN.md` owns the visual contract.
 - Scope: after the 2026-12-20 SPA move, Preline markup remains only in the server-rendered shell (`src/dashboard/layout.ejs` + `components/`) used by the public error pages; the SPA does not import Preline.
 - JavaScript: no Preline plugin is bundled. `public/js/theme.js` sets the theme before first paint (the SPA document loads it too), `public/js/account-menu.js` drives the EJS shell's account-menu disclosure (toggle, outside click, Escape, focus return, focusout close), and `public/js/app.js` drives the shell's theme toggle.
 
+## components.json (added 2026-12-26, issue #170)
+
+- Why: the UI contract gate requires a shadcn-compatible registry file at the
+  repo root for React/Next UI changes. It declares the SPA's Tailwind entry
+  (`web/src/styles/app.css`), the `web/src` aliases and the approved `@coss`
+  registry (`https://raw.githubusercontent.com/cosscom/ui/main/apps/ui/public/r/{name}.json`).
+- Installed from it: none yet. techa-ui stays the vendored suite; a coss
+  primitive is added through `npx shadcn@latest add @coss/<name>` only when a
+  screen needs one, and is recorded here with that reason.
+
 ## Not used
 
-- `components.json` does not apply: it is a shadcn/React registry artifact and this is not a shadcn app.
 - No `@ui-sdk/*` behavior layer.
 - No second component library: techa-ui is the only vendored suite.
 - No MCP server for UI work.
