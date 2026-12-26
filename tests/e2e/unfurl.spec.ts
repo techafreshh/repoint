@@ -25,7 +25,11 @@ const UNFURLERS: readonly Unfurler[] = [
   { platform: 'Telegram', userAgent: 'TelegramBot (like TwitterBot)', botName: 'TelegramBot' },
 ];
 
-/** The subset of the owner JSON export this spec reads; `bot` is hits.bot_name. */
+/**
+ * The subset of the owner JSON export this spec reads. `bot` is the effective
+ * label `hitBotLabel()` derives - the named rule, else `unlabeled` for a
+ * device-classified bot, else null - not the raw `hits.bot_name` column.
+ */
 interface ExportedHit {
   ua: string | null;
   bot: string | null;
