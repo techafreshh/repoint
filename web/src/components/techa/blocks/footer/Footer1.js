@@ -17,8 +17,8 @@ const COLUMNS = [
   {
     title: "Evidence",
     links: [
-      { text: "Analytics", href: "/docs" },
-      { text: "Raw export", href: "/docs" },
+      { text: "Analytics", href: "/docs/analytics" },
+      { text: "Raw export", href: "/docs/export" },
       { text: "GitHub repository", href: "https://github.com/techafreshh/repoint", external: !0 },
     ],
   },
@@ -26,8 +26,8 @@ const COLUMNS = [
     title: "Operations",
     links: [
       { text: "Health check", href: "/healthz" },
-      { text: "Privacy", href: "/docs" },
-      { text: "Abuse contact", href: "/docs" },
+      { text: "Privacy", href: "/docs/privacy" },
+      { text: "Abuse contact", href: "/docs/abuse" },
     ],
   },
 ];

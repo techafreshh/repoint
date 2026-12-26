@@ -20,8 +20,9 @@ components actually installed; `DESIGN.md` owns the visual contract.
     was replaced with Repoint's routes and a routed outlet. Repoint edits:
     React Router `NavLink`s instead of full-page anchors, a `h-dvh` layout so
     the shell fills the viewport, a section-context header (`Repoint /
-    Dashboard`), the privacy footer, overlay-close on navigation and
-    route-change scroll reset. Demo table/shipment data was removed.
+    Dashboard`, and `Repoint / Docs` on every `/docs/*` path), the privacy
+    footer, overlay-close on navigation and route-change scroll reset. Demo
+    table/shipment data was removed.
   - `Authentication1` (`app-ui/authentication`) - the sign-in card, adapted to
     Repoint's single GitHub provider, callback errors and the app's brand.
     Rendered standalone on `/login` (outside the shell) with the flat accent
@@ -32,7 +33,9 @@ components actually installed; `DESIGN.md` owns the visual contract.
     `--rb-section-min-h`/`100vh` sizing, replaced demo dead links and the
     oversized footer boxes, rebuilt `Footer1` on the semantic tokens and mapped
     all blocks onto the shared token palette (accent CTAs, semantic borders
-    and text, no Unsplash assets).
+    and text, no Unsplash assets). `Footer1`'s Evidence and Operations links
+    now point at their real docs pages (`/docs/analytics`, `/docs/export`,
+    `/docs/privacy`, `/docs/abuse`) instead of all landing on `/docs`.
 - Shared files live in `web/src/components/techa/app-ui/shared/` and
   `web/src/components/techa/blocks/shared/` and keep their `../shared/...`
   import paths. Never rename, flatten or move them.

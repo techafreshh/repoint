@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, EmptyState, Field, HealthBadge, PageHeader, Skeleton } from '../components/ui/controls';
+import { Alert, Badge, Button, Card, EmptyState, Field, HealthBadge, PageHeader, Skeleton } from '../../components/ui/controls';
 
 const COLORS = [
   { name: '--color-bg', value: '#FAFAFA', className: 'bg-bg' },
@@ -31,9 +31,9 @@ const NAV = [
 ];
 
 /** The visual contract, rendered with the same primitives the app uses. */
-export function DocsPage() {
+export function DesignReferencePage() {
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-4 py-8 sm:px-6 sm:py-10">
+    <div className="min-w-0">
       <PageHeader
         eyebrow="Docs"
         title="Design reference"

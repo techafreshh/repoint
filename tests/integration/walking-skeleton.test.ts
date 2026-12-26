@@ -162,11 +162,26 @@ describe('GET /dashboard', () => {
 });
 
 describe('GET /docs', () => {
-  it('serves the SPA document for the design reference', async () => {
-    const response = await app.inject({ method: 'GET', url: '/docs' });
+  const DOCS_PATHS = [
+    '/docs',
+    '/docs/analytics',
+    '/docs/export',
+    '/docs/privacy',
+    '/docs/abuse',
+    '/docs/design',
+  ];
+
+  it.each(DOCS_PATHS)('serves the SPA document for %s', async (path) => {
+    const response = await app.inject({ method: 'GET', url: path });
     expect(response.statusCode).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toContain('<div id="root"');
+  });
+
+  it('keeps an unknown docs path a real 404', async () => {
+    const response = await app.inject({ method: 'GET', url: '/docs/nope' });
+    expect(response.statusCode).toBe(404);
+    expect(response.body).not.toContain('<div id="root"');
   });
 
   it('reserves docs as a slug', async () => {

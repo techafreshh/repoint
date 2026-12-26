@@ -650,7 +650,7 @@ function HeaderTitle() {
   if (pathname === "/") label = "Home";
   else if (pathname.startsWith("/links/")) label = "Link detail";
   else if (pathname.startsWith("/account/sessions")) label = "Sessions";
-  else if (pathname === "/docs") label = "Docs";
+  else if (pathname === "/docs" || pathname.startsWith("/docs/")) label = "Docs";
   else if (pathname === "/login") label = "Sign in";
   return (0, t.jsxs)("div", {
     className: HEADER_TITLE,

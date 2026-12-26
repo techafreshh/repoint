@@ -196,6 +196,11 @@ tokens above (see `docs/UI_LIBRARY.md`).
   `Export JSON` buttons, a latest-window table and stacked card rows below
   `sm` - the export always carries the whole log.
 - **QR actions** - compact `QR SVG` / `QR PNG` secondary-button group beside the short URL on dashboard rows and the link-detail summary. Below `sm` it collapses into a `QR` disclosure with an in-flow menu panel; controls go busy/disabled while generating and a failure shows the danger `QR failed` toast.
+- **Docs page** - the docs layout owns one wrapped sub-nav (Overview, Analytics,
+  Raw export, Privacy, Abuse contact, Design reference) and each document owns
+  its content. Prose sits in a 720px reading column in the serif face; field
+  names and copyable values stay mono. The active sub-nav item is the only
+  interactive state (`aria-current` from `NavLink`).
 - **Toast** - bottom right, `4s`, success/info/danger.
 - **Dialog** - for destructive actions; the repoint health confirmation is an
   inline warning alert with an explicit checkbox, not a dialog. The delete-link
@@ -220,7 +225,9 @@ tokens above (see `docs/UI_LIBRARY.md`).
 
 Two HTML worlds share this contract:
 
-- **The SPA** (`web/`) owns the app and public pages: `/`, `/login`, `/docs`,
+- **The SPA** (`web/`) owns the app and public pages: `/`, `/login`,
+  `/docs` (the documentation index, with `/docs/analytics`, `/docs/export`,
+  `/docs/privacy`, `/docs/abuse` and `/docs/design`),
   `/dashboard`, `/links/:slug`, `/account/sessions`. Its shell is the vendored
   techa-ui `AppShell1` (`web/src/components/techa/app-ui/app-shell/AppShell1.js`):
   brand, primary nav using React Router links, section-context header, theme
@@ -245,7 +252,7 @@ The ASCII map below describes the SPA's information architecture.
 | Workspace     |    /dashboard  -> your links, create form     |
 |  Dashboard    |    /links/:slug -> summary, repoint, evidence |
 |  Sessions     |    /account/sessions -> live sessions        |
-|  Docs         |    /docs       -> design reference           |
+|  Docs         |    /docs       -> documentation index         |
 |  Home         |                                              |
 | [ account ]   |                                              |
 +---------------+----------------------------------------------+
@@ -277,7 +284,8 @@ header and footer (techa-ui blocks).
   existed.
 - `/login` hosts GitHub sign-in and is linked from the home hero and the
   signed-out account menu. A signed-in visitor is sent straight to Dashboard.
-- Footer carries the privacy statement.
+- Footer carries the privacy statement and links to the analytics,
+  raw-export, privacy and abuse docs.
 - `/dashboard` requires a session; signed-out visitors land on `/login`.
 - `/account/sessions` is signed-in only: it lists each live session (this one vs others, signed in, last active, expires) and revokes one session or every other one. Revoking this session signs out.
 

@@ -30,6 +30,16 @@ export function sendSpaPage(
     .send(readSpaDocument(options.state));
 }
 
+/** Every SPA-owned docs path. Exact routes keep an unknown docs path a real 404. */
+const DOCS_PATHS = [
+  '/docs',
+  '/docs/analytics',
+  '/docs/export',
+  '/docs/privacy',
+  '/docs/abuse',
+  '/docs/design',
+];
+
 /**
  * Document routes for the SPA. Each keeps the server-side guard the EJS route
  * had, so access control never depends on client-side routing. Registered
@@ -44,7 +54,9 @@ export function registerSpaRoutes(app: FastifyInstance, deps: SpaDeps): void {
 
   app.get('/', async (_request: FastifyRequest, reply: FastifyReply) => sendSpaPage(reply));
 
-  app.get('/docs', async (_request: FastifyRequest, reply: FastifyReply) => sendSpaPage(reply));
+  for (const path of DOCS_PATHS) {
+    app.get(path, async (_request: FastifyRequest, reply: FastifyReply) => sendSpaPage(reply));
+  }
 
   app.get('/dashboard', async (request: FastifyRequest, reply: FastifyReply) => {
     const session = resolveRequestSession(request, reply, deps);
