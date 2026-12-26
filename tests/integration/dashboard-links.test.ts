@@ -95,13 +95,15 @@ function linkIds(slug: string): { linkId: number; targetId: number } {
     .get(slug) as { linkId: number; targetId: number };
 }
 
-function insertHit(linkId: number, targetId: number, kind: 'human' | 'bot' | 'duplicate'): void {
-  db.prepare('INSERT INTO hits (link_id, target_id, bot_name, is_duplicate) VALUES (?, ?, ?, ?)').run(
-    linkId,
-    targetId,
-    kind === 'bot' ? 'googlebot' : null,
-    kind === 'duplicate' ? 1 : 0,
-  );
+function insertHit(
+  linkId: number,
+  targetId: number,
+  kind: 'human' | 'bot' | 'duplicate',
+  deviceClass: string | null = null,
+): void {
+  db.prepare(
+    'INSERT INTO hits (link_id, target_id, device_class, bot_name, is_duplicate) VALUES (?, ?, ?, ?, ?)',
+  ).run(linkId, targetId, deviceClass, kind === 'bot' ? 'googlebot' : null, kind === 'duplicate' ? 1 : 0);
 }
 
 beforeEach(async () => {
@@ -173,10 +175,17 @@ describe('GET /api/links list', () => {
     insertHit(linkId, targetId, 'bot');
     insertHit(linkId, targetId, 'duplicate');
     insertHit(linkId, targetId, 'duplicate');
+    // A curl hit: the device classifier says bot, no named rule matched and it
+    // is not a duplicate, so the pre-fix predicate counted it as a human.
+    insertHit(linkId, targetId, 'human', 'bot');
 
+    // Restates HUMAN_HIT_SQL from src/hits/metrics.ts; importing it would move
+    // both sides of the reconciliation together and hide a regression.
     const expected = (
       db
-        .prepare('SELECT COUNT(*) AS count FROM hits WHERE link_id = ? AND bot_name IS NULL AND is_duplicate = 0')
+        .prepare(
+          "SELECT COUNT(*) AS count FROM hits WHERE link_id = ? AND COALESCE(device_class, '') <> 'bot' AND bot_name IS NULL AND is_duplicate = 0",
+        )
         .get(linkId) as { count: number }
     ).count;
     expect(expected).toBe(2);
