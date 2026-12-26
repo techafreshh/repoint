@@ -1,6 +1,6 @@
 import type { Db } from '../db/client.js';
 import { recordAdminResetLimit, recordAdminResetRepoints } from '../events/audit.js';
-import { UNLIMITED_LINK_OVERRIDE } from './limits.js';
+import { activeLinkCount, UNLIMITED_LINK_OVERRIDE } from './limits.js';
 
 // Operator-only use cases behind scripts/admin.ts. Nothing here is reachable
 // from an HTTP route: the per-user override must never surface in the web UI.
@@ -150,7 +150,9 @@ interface LimitUserRow {
 /**
  * Grants unlimited active links. "Clears the limit" must survive the next
  * create, so it is the unlimited sentinel, not a one-slot bump; no link is
- * touched or soft-deleted and users.plan stays as it is.
+ * touched or soft-deleted and users.plan stays as it is. The recorded
+ * activeLinks snapshot is the plan-slot count creation enforces (soft-deleted
+ * and expired links excluded), not a raw row count.
  */
 export function resetLinkLimit(db: Db, login: string): ResetLinkLimitOutcome {
   const reset = db.transaction((): ResetLinkLimitOutcome => {
@@ -167,9 +169,7 @@ export function resetLinkLimit(db: Db, login: string): ResetLinkLimitOutcome {
       .prepare('SELECT id, login, link_limit_override AS override FROM users WHERE id = ?')
       .get(resolution.user.id) as LimitUserRow;
 
-    const { count: activeLinks } = db
-      .prepare('SELECT COUNT(*) AS count FROM links WHERE user_id = ? AND deleted_at IS NULL')
-      .get(user.id) as { count: number };
+    const activeLinks = activeLinkCount(db, user.id);
 
     db.prepare('UPDATE users SET link_limit_override = ? WHERE id = ?').run(
       UNLIMITED_LINK_OVERRIDE,

@@ -96,8 +96,9 @@ npm run admin -- reset-limit <github_login>
 - `reset-repoints` sets a link's `repoint_count` to `0` and records an
   `admin_reset_repoints` event.
 - `reset-limit` grants one account unlimited active links and records an
-  `admin_reset_limit` event. The override is operator-only and never appears in
-  the web UI.
+  `admin_reset_limit` event. `active_links` in its output and audit payload is
+  the plan-slot count creation enforces: links that are not soft-deleted and
+  not expired. The override is operator-only and never appears in the web UI.
 - An ambiguous login (two accounts sharing one GitHub login after a
   reassignment) prints every matching account id to stderr and exits `1`
   without changing anything; the stale account releases the login on its next
