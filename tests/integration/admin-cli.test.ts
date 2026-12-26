@@ -303,6 +303,48 @@ describe('admin CLI reset-limit', () => {
     expect(active.count).toBe(3);
   });
 
+  it('reports only links that still occupy a plan slot', () => {
+    seedLink(aliceId, 'expired', {
+      targetUrl: 'https://example.com/expired',
+      expiresAt: '2020-01-01T00:00:00.000Z',
+    });
+    seedLink(aliceId, 'scheduled', {
+      targetUrl: 'https://example.com/scheduled',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+
+    const result = runAdmin('reset-limit', 'alice');
+
+    expect(result.status).toBe(0);
+    expect(linkOverride('alice')).toBe(-1);
+    // alpha (no expiry) and scheduled count; expired and the soft-deleted beta do not.
+    expect(jsonLines(result.stdout)).toEqual([
+      {
+        login: 'alice',
+        previous_override: null,
+        link_limit_override: -1,
+        active_links: 2,
+      },
+    ]);
+
+    const recorded = events('admin_reset_limit');
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.payload).toEqual({
+      login: 'alice',
+      previousOverride: null,
+      newOverride: -1,
+      activeLinks: 2,
+    });
+
+    // Excluded from the count, not deleted or hidden: support can still see it.
+    const listed = runAdmin('list-links', '--user', 'alice');
+    expect(listed.status).toBe(0);
+    expect(jsonLines(listed.stdout).find((row) => row.slug === 'expired')).toMatchObject({
+      slug: 'expired',
+      expires_at: '2020-01-01T00:00:00.000Z',
+    });
+  });
+
   it('exits 1 for an unknown login and changes nothing', () => {
     const result = runAdmin('reset-limit', 'nobody');
     expect(result.status).toBe(1);
