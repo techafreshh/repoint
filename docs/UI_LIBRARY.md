@@ -83,9 +83,18 @@ components actually installed; `DESIGN.md` owns the visual contract.
 - Scope: after the 2026-12-20 SPA move, Preline markup remains only in the server-rendered shell (`src/dashboard/layout.ejs` + `components/`) used by the public error pages; the SPA does not import Preline.
 - JavaScript: no Preline plugin is bundled. `public/js/theme.js` sets the theme before first paint (the SPA document loads it too), `public/js/account-menu.js` drives the EJS shell's account-menu disclosure (toggle, outside click, Escape, focus return, focusout close), and `public/js/app.js` drives the shell's theme toggle.
 
+## components.json (added 2026-12-26, issue #170)
+
+- Why: the UI contract gate requires a shadcn-compatible registry file at the
+  repo root for React/Next UI changes. It declares the SPA's Tailwind entry
+  (`web/src/styles/app.css`), the `web/src` aliases and the approved `@coss`
+  registry (`https://raw.githubusercontent.com/cosscom/ui/main/apps/ui/public/r/{name}.json`).
+- Installed from it: none yet. techa-ui stays the vendored suite; a coss
+  primitive is added through `npx shadcn@latest add @coss/<name>` only when a
+  screen needs one, and is recorded here with that reason.
+
 ## Not used
 
-- `components.json` does not apply: it is a shadcn/React registry artifact and this is not a shadcn app.
 - No `@ui-sdk/*` behavior layer.
 - No second component library: techa-ui is the only vendored suite.
 - No MCP server for UI work.
