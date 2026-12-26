@@ -31,16 +31,23 @@ Honest limits, kept next to the chart and in the PRD:
 ## Categories
 
 The three categories partition the raw log. Bot first: a bot that repeats
-inside the dedupe window is a bot hit, never a duplicate.
+inside the dedupe window is a bot hit, never a duplicate. A request is a bot
+when either signal says so: a named bot rule matched (`bot_name`) or the
+device classifier recognized a non-browser client (`device_class = 'bot'`,
+which covers curl, wget and headless Chrome). A `NULL` device class - rows
+written before the column existed - counts as non-bot.
 
 | Category | Predicate | Meaning |
 |---|---|---|
-| Human | `bot_name IS NULL AND is_duplicate = 0` | A request that was not bot-labeled and not a 30-second repeat. |
-| Bot | `bot_name IS NOT NULL` | A crawler, preview unfurler or other labeled bot. |
-| Duplicate | `bot_name IS NULL AND is_duplicate = 1` | Same visitor hash and link within 30 seconds of an earlier hit; across UTC midnight the previous day's hash also counts. |
+| Human | `COALESCE(device_class, '') <> 'bot' AND bot_name IS NULL AND is_duplicate = 0` | A request that was neither bot-classified nor a 30-second repeat. |
+| Bot | `device_class = 'bot' OR bot_name IS NOT NULL` | A crawler, preview unfurler or other bot, named or only device-classified. |
+| Duplicate | `COALESCE(device_class, '') <> 'bot' AND bot_name IS NULL AND is_duplicate = 1` | Same visitor hash and link within 30 seconds of an earlier hit; across UTC midnight the previous day's hash also counts. |
 
 The predicates live once in `src/hits/metrics.ts`; the dashboard link list and
-the analytics queries both interpolate them.
+the analytics queries both interpolate them. The same module owns the
+best-effort label the raw table and exports show: the named rule when it
+matched, `unlabeled` for a device-classified bot with no name, and `null` for
+a non-bot row.
 
 ## Buckets and swap markers
 
@@ -116,22 +123,25 @@ against the raw log inside its range; the dashboard row is the all-time count:
 ```sql
 -- Human clicks inside the analytics range :from..:to (chart and summary)
 SELECT count(*) FROM hits
-WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 0
+WHERE link_id = L AND COALESCE(device_class, '') <> 'bot'
+  AND bot_name IS NULL AND is_duplicate = 0
   AND ts >= :from AND ts <= :to;
 
 -- Bot hits inside the range
 SELECT count(*) FROM hits
-WHERE link_id = L AND bot_name IS NOT NULL
+WHERE link_id = L AND (device_class = 'bot' OR bot_name IS NOT NULL)
   AND ts >= :from AND ts <= :to;
 
 -- Duplicates inside the range
 SELECT count(*) FROM hits
-WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 1
+WHERE link_id = L AND COALESCE(device_class, '') <> 'bot'
+  AND bot_name IS NULL AND is_duplicate = 1
   AND ts >= :from AND ts <= :to;
 
 -- The dashboard link row: the same predicates, no range clause
 SELECT count(*) FROM hits
-WHERE link_id = L AND bot_name IS NULL AND is_duplicate = 0;
+WHERE link_id = L AND COALESCE(device_class, '') <> 'bot'
+  AND bot_name IS NULL AND is_duplicate = 0;
 ```
 
 The first three equal the rendered summary for the same range; the last equals
@@ -179,7 +189,7 @@ reached the redirect - bots and duplicates included, labeled and never hidden:
 | Method / Path | `hits.method`, `hits.path` (query string stripped) |
 | Status | `hits.status` |
 | Device | `hits.device_class` |
-| Bot | `hits.bot_name` (best-effort) or `Human` |
+| Bot | `hits.bot_name` (best-effort) else `unlabeled` when `hits.device_class = 'bot'`, else `Human` |
 | Version | the immutable `link_targets.version` that answered |
 | Duplicate | `hits.is_duplicate` - same visitor hash within 30 seconds (the previous day's hash also counts across UTC midnight) |
 | Visitor hash | `hits.visitor_hash`, truncated in the cell with the full value in `title` |
@@ -216,5 +226,7 @@ Rows are newest first in both formats (`ts DESC, id DESC`), the same order as
 the raw-hit table.
 
 Values are exported verbatim for fidelity - no spreadsheet-formula rewriting.
-Open an export from an untrusted link with the same care as any untrusted
-spreadsheet.
+The one derived field is `bot`: it is the effective best-effort label from the
+categories above (named rule, else `unlabeled` for a device-classified bot,
+else `null`), while `ua` and `device` stay exactly as stored. Open an export
+from an untrusted link with the same care as any untrusted spreadsheet.

@@ -4,6 +4,7 @@ import { createLink, signIn, uniqueSlug } from '../helpers/repoint.js';
 const DESKTOP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const SLACKBOT_UA = 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)';
+const CURL_UA = 'curl/7.88.1';
 const CSV_HEADER =
   'ts,method,path,status,ua,referer,device,bot,target_version,visitor_hash,duplicate';
 
@@ -45,6 +46,38 @@ test('lists every raw hit and exports the log as CSV', async ({ page }) => {
   await expect(page).toHaveURL(/kind=bot/);
   await expect(page.locator('#raw-hits [data-hit-row]')).toHaveCount(1);
   await expect(page.locator('#raw-hits [data-hit-bot="1"]')).toHaveCount(1);
+});
+
+test('labels a device-classified bot without a named rule as a bot, not a human', async ({ page }) => {
+  await signIn(page);
+  const slug = uniqueSlug('raw-curl');
+  await createLink(page, slug);
+  await hit(page, slug, CURL_UA);
+
+  await page.goto(`/links/${slug}`);
+  await expect(
+    page.locator('[data-analytics-summary] [data-human-clicks]'),
+  ).toHaveAttribute('data-human-clicks', '0');
+  await expect(page.locator('[data-analytics-summary] [data-bot-hits]')).toHaveAttribute(
+    'data-bot-hits',
+    '1',
+  );
+
+  const section = page.locator('#raw-hits');
+  await expect(section.locator('[data-hit-row]')).toHaveCount(1);
+  await expect(section.locator('[data-hit-bot="1"]')).toHaveCount(1);
+  await expect(section.locator('[data-hit-bot-label]')).toHaveText('unlabeled');
+  await expect(section.getByText('Human', { exact: true })).toHaveCount(0);
+
+  await section.getByText('Bots', { exact: true }).click();
+  await section.getByRole('button', { name: 'Filter hits' }).click();
+  await expect(page).toHaveURL(/kind=bot/);
+  await expect(page.locator('#raw-hits [data-hit-row]')).toHaveCount(1);
+
+  await page.goto('/dashboard');
+  await expect(
+    page.locator(`[data-link-row][data-slug="${slug}"] [data-human-clicks]`),
+  ).toHaveAttribute('data-human-clicks', '0');
 });
 
 test('stacks the raw-hit rows at 390px and 360px without horizontal scroll', async ({ page }) => {

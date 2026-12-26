@@ -340,6 +340,41 @@ describe('countRawHits', () => {
   });
 });
 
+describe('device-classified bots without a named rule', () => {
+  it('is a bot in every filter, label and export, never a human click', async () => {
+    const ids = await seedDataset();
+    insertHit(ids.linkId, ids.v2, {
+      ts: seedInstant(1, 18, 5),
+      kind: 'bot',
+      botName: null,
+      deviceClass: 'bot',
+      userAgent: 'curl/7.88.1',
+    });
+    const cookie = await devCookie();
+
+    const all = (await hitsApi(cookie)).json();
+    expect(all.total).toBe(16);
+    expect((await hitsApi(cookie, 'acme-demo', '?kind=human')).json().total).toBe(10);
+
+    const bot = (await hitsApi(cookie, 'acme-demo', '?kind=bot')).json();
+    expect(bot.total).toBe(4);
+    const botRows = bot.rows as HitRow[];
+    expect(botRows.every((row) => row.bot !== null)).toBe(true);
+    expect(botRows.filter((row) => row.bot === 'unlabeled')).toHaveLength(1);
+
+    const exported = (await exportRequest('/api/links/acme-demo/hits.json', cookie)).json() as Record<
+      string,
+      unknown
+    >[];
+    expect(exported).toContainEqual(
+      expect.objectContaining({ device: 'bot', ua: 'curl/7.88.1', bot: 'unlabeled' }),
+    );
+
+    const csv = await exportRequest('/api/links/acme-demo/hits.csv', cookie);
+    expect(csv.body.split('\n').some((line) => line.includes(',bot,unlabeled,'))).toBe(true);
+  });
+});
+
 describe('hit exports', () => {
   it('downloads CSV with the exact header and both raw rows', async () => {
     await seedExportLink();

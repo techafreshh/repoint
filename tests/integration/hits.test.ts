@@ -21,6 +21,7 @@ const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const SLACKBOT_UA = 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)';
 const WHATSAPP_UA = 'WhatsApp/2.23.20.0 A';
+const CURL_UA = 'curl/7.88.1';
 
 let dir: string;
 let db: Db;
@@ -176,6 +177,19 @@ describe('raw hit logging on the redirect path', () => {
     await app.inject({ method: 'GET', url: '/walk', headers: { 'user-agent': IPHONE_UA } });
 
     expect(hitRows()[0]).toMatchObject({ device_class: 'mobile', bot_name: null });
+  });
+
+  it('stores a non-browser client as a device bot without inventing a named rule', async () => {
+    const cookie = await devCookie();
+    await createLink(cookie, 'walk');
+
+    await app.inject({ method: 'GET', url: '/walk', headers: { 'user-agent': CURL_UA } });
+
+    expect(hitRows()[0]).toMatchObject({
+      user_agent: CURL_UA,
+      device_class: 'bot',
+      bot_name: null,
+    });
   });
 
   it('labels bot hits and marks a same-visitor repeat as duplicate', async () => {
