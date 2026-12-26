@@ -14,6 +14,7 @@ const IPHONE_UA =
 const ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 const SLACKBOT_UA = 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)';
+const CURL_UA = 'curl/7.88.1';
 
 const CSV_HEADER =
   'ts,method,path,status,ua,referer,device,bot,target_version,visitor_hash,duplicate';
@@ -45,8 +46,9 @@ async function csvLines(page: Page, href: string): Promise<string[]> {
 
 /**
  * The black-box counterpart of the canonical human predicate
- * (`bot_name IS NULL AND is_duplicate = 0`): the dashboard number must equal
- * what the owner's own export says, not a separately computed guess.
+ * (`COALESCE(device_class, '') <> 'bot' AND bot_name IS NULL AND is_duplicate = 0`):
+ * the dashboard number must equal what the owner's own export says, not a
+ * separately computed guess.
  */
 test('dashboard human clicks reconcile with the raw export on a synthetic dataset', async ({
   page,
@@ -61,14 +63,16 @@ test('dashboard human clicks reconcile with the raw export on a synthetic datase
   await hit(page, slug, SLACKBOT_UA);
   // Same desktop family inside the 30 s window: kept raw, excluded from humans.
   await hit(page, slug, DESKTOP_UA);
+  // A device-classified bot with no named rule (curl): still a bot, not a human.
+  await hit(page, slug, CURL_UA);
 
   const rows = await exportHits(page, slug);
-  expect(rows).toHaveLength(5);
+  expect(rows).toHaveLength(6);
   const humanCount = rows.filter((row) => row.bot === null && !row.duplicate).length;
   expect(humanCount).toBe(3);
   const bots = rows.filter((row) => row.bot !== null);
-  expect(bots).toHaveLength(1);
-  expect(bots[0]?.bot).toBe('Slackbot-LinkExpanding');
+  expect(bots).toHaveLength(2);
+  expect(bots.map((row) => row.bot).sort()).toEqual(['Slackbot-LinkExpanding', 'unlabeled']);
   expect(rows.filter((row) => row.bot === null && row.duplicate)).toHaveLength(1);
 
   await page.goto('/dashboard');
@@ -81,7 +85,7 @@ test('dashboard human clicks reconcile with the raw export on a synthetic datase
     page.locator('[data-analytics-summary] [data-human-clicks]'),
   ).toHaveAttribute('data-human-clicks', String(humanCount));
 
-  // The raw table and both exports carry the same five rows, bots and duplicate included.
+  // The raw table and both exports carry the same six rows, bots and duplicate included.
   await expect(page.locator('#raw-hits [data-hit-row]')).toHaveCount(rows.length);
   const csvHref = await page.locator('#raw-hits [data-export="csv"]').getAttribute('href');
   expect(csvHref).toBeTruthy();

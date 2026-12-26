@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { parseHitTableFilters } from '../hits/filters.js';
+import { hitBotLabel } from '../hits/metrics.js';
 import { hitExtent, loadRawHits, type RawHit } from '../hits/raw.js';
 import { listTargetMarkers } from '../links/targets.js';
 import { resolveOwnedLink } from './owned-link.js';
@@ -53,7 +54,7 @@ export function toExportHit(hit: RawHit): ExportHit {
     ua: hit.userAgent,
     referer: hit.referer,
     device: hit.deviceClass,
-    bot: hit.botName,
+    bot: hitBotLabel(hit.deviceClass, hit.botName),
     target_version: hit.targetVersion,
     visitor_hash: hit.visitorHash,
     duplicate: hit.isDuplicate,

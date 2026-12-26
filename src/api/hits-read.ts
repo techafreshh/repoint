@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { analyticsExtent, linkHasHits } from '../hits/analytics.js';
 import { hasQueryValue, parseHitTableFilters, type AnalyticsFilters } from '../hits/filters.js';
+import { hitBotLabel } from '../hits/metrics.js';
 import { countRawHits, loadRawHits, RAW_HIT_ROW_LIMIT } from '../hits/raw.js';
 import { listTargetMarkers } from '../links/targets.js';
 import { filtersJson } from './analytics-read.js';
@@ -78,7 +79,7 @@ export function registerHitsReadRoutes(app: FastifyInstance, deps: { db: Db; con
           path: hit.path,
           status: hit.status,
           device: hit.deviceClass,
-          bot: hit.botName,
+          bot: hitBotLabel(hit.deviceClass, hit.botName),
           version: hit.targetVersion,
           duplicate: hit.isDuplicate,
           visitorHash: hit.visitorHash,

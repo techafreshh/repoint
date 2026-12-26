@@ -106,10 +106,23 @@ function linkTargets(slug: string): { linkId: number; v1: number; v2: number } {
   return { linkId: first.linkId, v1: first.targetId, v2: second.targetId };
 }
 
-function insertHit(linkId: number, targetId: number, ts: string, kind: HitKind): void {
+function insertHit(
+  linkId: number,
+  targetId: number,
+  ts: string,
+  kind: HitKind,
+  deviceClass: string | null = null,
+): void {
   db.prepare(
-    'INSERT INTO hits (link_id, target_id, ts, bot_name, is_duplicate) VALUES (?, ?, ?, ?, ?)',
-  ).run(linkId, targetId, ts, kind === 'bot' ? 'Slackbot-LinkExpanding' : null, kind === 'duplicate' ? 1 : 0);
+    'INSERT INTO hits (link_id, target_id, ts, device_class, bot_name, is_duplicate) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(
+    linkId,
+    targetId,
+    ts,
+    deviceClass,
+    kind === 'bot' ? 'Slackbot-LinkExpanding' : null,
+    kind === 'duplicate' ? 1 : 0,
+  );
 }
 
 /**
@@ -189,6 +202,22 @@ describe('summary and markers', () => {
       { human: 0, bot: 0, duplicate: 0 },
     );
     expect(sums).toEqual(body.summary);
+  });
+
+  it('counts a device-classified bot with no named rule as a bot, not a human or duplicate', async () => {
+    const ids = await seedDataset();
+    // A curl hit: the device classifier says bot, no named rule matches, and
+    // it repeats inside the dedupe window - bot still wins over duplicate.
+    insertHit(ids.linkId, ids.v2, seedInstant(1, 18, 5), 'duplicate', 'bot');
+    const cookie = await devCookie();
+
+    const body = await analyticsBody(cookie);
+    expect(body.summary).toEqual({ human: 10, bot: 4, duplicate: 2 });
+
+    const list = await app.inject({ method: 'GET', url: '/api/links', headers: { cookie } });
+    expect(list.json().items).toContainEqual(
+      expect.objectContaining({ slug: 'acme-demo', humanClicks: 10 }),
+    );
   });
 
   it('marks each target version at its creation timestamp', async () => {
@@ -311,7 +340,9 @@ describe('analytics reconciliation', () => {
 
     const expected = (
       db
-        .prepare('SELECT COUNT(*) AS count FROM hits WHERE link_id = ? AND bot_name IS NULL AND is_duplicate = 0')
+        .prepare(
+          "SELECT COUNT(*) AS count FROM hits WHERE link_id = ? AND COALESCE(device_class, '') <> 'bot' AND bot_name IS NULL AND is_duplicate = 0",
+        )
         .get(linkId) as { count: number }
     ).count;
     expect(expected).toBe(10);
