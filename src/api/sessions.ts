@@ -26,25 +26,34 @@ function sendError(reply: FastifyReply, status: number, error: string): FastifyR
   return reply.code(status).header('cache-control', 'no-store').send({ error });
 }
 
-/**
- * Counts one mutation; returns the 429 reply when the caller is over budget.
- * Signed-in callers are keyed by account so one noisy address cannot lock out
- * another account, anonymous ones by daily-salted address. The JSON 429 is the
- * same shape the other /api routes send.
- */
-function limitMutation(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  deps: SessionApiDeps,
-  session: ResolvedSession | null,
-): FastifyReply | null {
-  const limit = session
-    ? deps.limits.sessionMutationByAccount(session.user.id)
-    : deps.limits.sessionMutationByAddress(request.ip);
-  return limit.allowed ? null : sendRateLimited(reply, limit);
-}
-
 export function registerSessionApiRoutes(app: FastifyInstance, deps: SessionApiDeps): void {
+  // The guard resolves the session to pick the bucket; the handler needs the
+  // same session, and resolveSession also slides the expiry, so it runs once.
+  const resolvedSessions = new WeakMap<FastifyRequest, ResolvedSession | null>();
+
+  /**
+   * Counts one mutation in onRequest, before the CSRF preHandler can reject it,
+   * so every request to the route spends budget. Signed-in callers are keyed by
+   * account so one noisy address cannot lock out another account, anonymous
+   * ones by daily-salted address. The JSON 429 is the same shape the other
+   * /api routes send.
+   */
+  const rateLimitSessionMutation = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<void> => {
+    const session = resolveSession(
+      deps.db,
+      deps.config.sessionSecret,
+      request.cookies[SESSION_COOKIE],
+    );
+    resolvedSessions.set(request, session);
+    const limit = session
+      ? deps.limits.sessionMutationByAccount(session.user.id)
+      : deps.limits.sessionMutationByAddress(request.ip);
+    if (!limit.allowed) sendRateLimited(reply, limit);
+  };
+
   app.get('/api/account/sessions', async (request, reply) => {
     const session = resolveRequestSession(request, reply, deps);
     if (!session) return sendError(reply, 401, 'unauthorized');
@@ -57,11 +66,9 @@ export function registerSessionApiRoutes(app: FastifyInstance, deps: SessionApiD
   });
 
   // Registered before the :id route so the literal segment is unambiguous.
-  app.post('/api/account/sessions/revoke-others', async (request, reply) => {
+  app.post('/api/account/sessions/revoke-others', { onRequest: rateLimitSessionMutation }, async (request, reply) => {
     // No cookie slide on a mutation: the next GET refreshes it.
-    const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
-    const limited = limitMutation(request, reply, deps, session);
-    if (limited) return limited;
+    const session = resolvedSessions.get(request);
     if (!session) return sendError(reply, 401, 'unauthorized');
 
     return reply
@@ -69,10 +76,8 @@ export function registerSessionApiRoutes(app: FastifyInstance, deps: SessionApiD
       .send({ revoked: revokeOtherSessions(deps.db, session.user.id, session.id) });
   });
 
-  app.post('/api/account/sessions/:id/revoke', async (request, reply) => {
-    const session = resolveSession(deps.db, deps.config.sessionSecret, request.cookies[SESSION_COOKIE]);
-    const limited = limitMutation(request, reply, deps, session);
-    if (limited) return limited;
+  app.post('/api/account/sessions/:id/revoke', { onRequest: rateLimitSessionMutation }, async (request, reply) => {
+    const session = resolvedSessions.get(request);
     if (!session) return sendError(reply, 401, 'unauthorized');
 
     const params = sessionParams.safeParse(request.params);

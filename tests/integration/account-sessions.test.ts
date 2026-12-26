@@ -293,6 +293,18 @@ describe('session mutation rate limit', () => {
     expect((await revokeOthers(bobCookie, await fetchCsrfToken(app, bobCookie))).statusCode).toBe(200);
   });
 
+  it('counts requests the CSRF guard rejects against the mutation budget', async () => {
+    const current = await devLogin();
+
+    for (let attempt = 1; attempt <= SESSION_MUTATION_LIMIT; attempt += 1) {
+      expect((await revoke(current, 'f'.repeat(64))).statusCode).toBe(403);
+    }
+    const limited = await revoke(current, 'f'.repeat(64), await fetchCsrfToken(app, current));
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toEqual({ error: 'rate_limited' });
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
   it('limits anonymous attempts per address without touching the login throttle', async () => {
     const anonymous = () => app.inject({ method: 'POST', url: '/api/account/sessions/revoke-others' });
 
@@ -309,6 +321,18 @@ describe('session mutation rate limit', () => {
     // A signed-in caller is keyed by account, not by the exhausted address.
     const current = await devLogin();
     expect((await revokeOthers(current, await fetchCsrfToken(app, current))).statusCode).toBe(200);
+  });
+
+  it('limits anonymous :id revokes per address', async () => {
+    const anonymous = () =>
+      app.inject({ method: 'POST', url: `/api/account/sessions/${'a'.repeat(64)}/revoke` });
+
+    for (let attempt = 1; attempt <= SESSION_MUTATION_LIMIT; attempt += 1) {
+      expect((await anonymous()).statusCode).toBe(401);
+    }
+    const limited = await anonymous();
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toEqual({ error: 'rate_limited' });
   });
 
   it('keys anonymous attempts by forwarded address when TRUST_PROXY is on, without exposing the address', async () => {
